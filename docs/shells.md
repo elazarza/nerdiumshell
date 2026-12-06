@@ -157,4 +157,35 @@ Both take `implicitWidth` and `implicitHeight`; unset, the content sizes the win
 
 Each `Workspaces` workspace (a Windows virtual desktop) has `windows`, the handles (`hwnd`) of its windows.
 Join them with the taskbar rows, whose `hwnd`, `exe`, `className` and `monitorHandle` roles carry the
-window data.
+window data.
+
+### Sockets are named pipes
+
+`Quickshell.Io`'s `Socket` and `SocketServer` work over Windows named pipes. A `path` such as
+`/tmp/shell.sock` or `shell` becomes `\\.\pipe\/tmp/shell.sock` or `\\.\pipe\shell`; a full
+`\\.\pipe\...` name is used as is. A server only accepts connections from the same user.
+
+### Lock screens, greeters and privilege prompts
+
+Windows keeps sign-in, the lock screen and UAC on its own secure desktop, which no shell can draw
+on. So:
+
+- `WlSessionLock { locked: true }` locks the workstation (as Win+L) and Windows checks the password;
+  the `surface` is never shown, and `locked` returns to false once Windows holds the lock.
+- `PamContext.start()` fails with `PamError.StartFailed`; `Greetd.available` is false;
+  `PolkitAgent` never registers. The modules load so the rest of a shell runs.
+
+### Blur, opacity, window previews and audio levels
+
+- `BackgroundEffect.blurRegion` blurs behind the whole window (DWM has no blur region): a region
+  sets `Backdrop.Blur`, null restores the window's backdrop.
+- `HyprlandWindow.opacity` fades the whole native window.
+- `ScreencopyView` previews a `Toplevel` live through a DWM thumbnail (same limits as
+  `WindowThumbnail`); a screen as `captureSource` shows nothing.
+- `PwNodePeakMonitor` reads the Windows endpoint meter: a source node meters the default input,
+  any other node the default output. An input only meters while some program captures from it.
+
+### Modules for other platforms
+
+`Quickshell.X11` (`XPanelWindow` is a `PanelWindow`) and `Quickshell.I3` (empty models, like
+`Quickshell.Hyprland`) load, so shells written for X11 or Sway run with their Windows fallbacks.

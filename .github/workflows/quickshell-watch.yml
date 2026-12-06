@@ -74,7 +74,7 @@ jobs:
             echo '```diff'
             { git diff -U0 "$range" -- ':(glob)src/**/*.hpp' ':(glob)src/**/*.h' ':(glob)src/**/*.qml' \
                 | grep -E '^(\+\+\+ |[-+].*(QML_ELEMENT|QML_NAMED_ELEMENT|QML_SINGLETON|QML_UNCREATABLE|Q_PROPERTY|Q_INVOKABLE|signals:|property |signal ))' \
-                | sed 's|^+++ b/|\n// |' > ../api.diff; } || true
+                | awk '/^\+\+\+ b\// { file = substr($0, 7); next } { if (file != "") { print "\n// " file; file = "" } print }' > ../api.diff; } || true
             head -400 ../api.diff
             echo '```'
             echo

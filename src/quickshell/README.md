@@ -30,6 +30,11 @@ a child with `anchors.fill: parent` fills it. Both are sized by `implicitWidth` 
 | `services/upower/` | `Quickshell.Services.UPower` | `waku_quickshell_qml_module()` |
 | `services/pipewire/` | `Quickshell.Services.Pipewire` | `waku_quickshell_qml_module()` |
 | `services/systemtray/` | `Quickshell.Services.SystemTray` | `waku_quickshell_qml_module()` |
+| `services/greetd/` | `Quickshell.Services.Greetd` | `waku_quickshell_qml_module()` |
+| `services/pam/` | `Quickshell.Services.Pam` | `waku_quickshell_qml_module()` |
+| `services/polkit/` | `Quickshell.Services.Polkit` | `waku_quickshell_qml_module()` |
+| `i3/` | `Quickshell.I3` | `waku_quickshell_qml_module()` |
+| `x11/` | `Quickshell.X11` | `waku_quickshell_qml_module()` |
 | `io/` | `Quickshell.Io` | `waku_quickshell_service_module()` |
 | `services/mpris/` | `Quickshell.Services.Mpris` | `waku_quickshell_service_module()` |
 | `services/notifications/` | `Quickshell.Services.Notifications` | `waku_quickshell_service_module()` |
@@ -80,6 +85,19 @@ and limits per type: the QML module table in `docs/architecture.md`.
 | `SystemTray`, `SystemTrayItem`, `Status` | `Quickshell.Services.SystemTray` | `waku.services` `Systray` | `services/systemtray/SystemTray.qml`, `services/systemtray/qml/system_tray_item.*` |
 | `Bluetooth`, `BluetoothAdapter`, `BluetoothDevice` and their state enums | `Quickshell.Bluetooth` | `waku.services` `Bluetooth` | `bluetooth/*.qml` |
 | `Networking` (`wifiEnabled`, `wifiHardwareEnabled`) | `Quickshell.Networking` (a octalia-qs addition) | `waku.services` `Network` | `networking/Networking.qml` |
+| `EasingCurve`, `ColorQuantizer` | `Quickshell` | `src/features/quickshell_io/qml/easing_curve.*`, `color_quantizer.*` | `core/qml/quickshell_types_core.h` |
+| `Socket`, `SocketServer` (Windows named pipes) | `Quickshell.Io` | `src/features/quickshell_io/qml/qs_socket.*` | `io/qml/quickshell_types_io.h` |
+| `PwNodePeakMonitor`, `PwAudioChannel`, `PwNodeType`, `PwLinkState` | `Quickshell.Services.Pipewire` | `waku.services` `AudioPeakMeter` (`src/features/audio/qml/audio_peak_meter.*`, WASAPI meter) | `services/pipewire/*.qml` |
+| `BackgroundEffect` | `Quickshell.Wayland` | `src/host/qml/background_effect.*` (the window's `Backdrop.Blur`) | `wayland/qml/wayland_types.h` |
+| `ScreencopyView` | `Quickshell.Wayland` | `waku` `WindowThumbnail` (DWM thumbnail of a Toplevel) | `wayland/ScreencopyView.qml` |
+| `WlSessionLock`, `WlSessionLockSurface` | `Quickshell.Wayland` | `waku.services` `ControlCenter` (`LockWorkStation`) | `wayland/WlSessionLock.qml`, `wayland/WlSessionLockSurface.qml` |
+| `ShortcutInhibitor` | `Quickshell.Wayland` | plain QML (never active) | `wayland/ShortcutInhibitor.qml` |
+| `HyprlandWindow` | `Quickshell.Hyprland` | `src/host/qml/hyprland_window.*` (native window opacity) | `hyprland/qml/hyprland_types.h` |
+| `XPanelWindow` | `Quickshell.X11` | `PanelWindow` | `x11/XPanelWindow.qml` |
+| `I3`, `I3Monitor`, `I3Workspace`, `I3Event`, `I3IpcListener` | `Quickshell.I3` | plain QML (empty models, no-op `dispatch`) | `i3/*.qml` |
+| `Greetd`, `GreetdState` | `Quickshell.Services.Greetd` | plain QML (`available` false) | `services/greetd/*.qml` |
+| `PamContext`, `PamResult`, `PamError` | `Quickshell.Services.Pam` | plain QML (`start()` fails) | `services/pam/*.qml` |
+| `PolkitAgent`, `AuthFlow` | `Quickshell.Services.Polkit` | plain QML (never registers) | `services/polkit/*.qml` |
 
 `src/app/waku/quickshell_glue.h` joins the `Quickshell` singleton to the shell host (`shellDir`,
 `reload()`). It stays in `app/`: it is composition-root wiring, not a registration.

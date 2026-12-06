@@ -11,6 +11,8 @@
 #include <QObject>
 
 #include "features/apps/qml/desktop_entry.h"
+#include "features/quickshell_io/qml/color_quantizer.h"
+#include "features/quickshell_io/qml/easing_curve.h"
 #include "features/quickshell_io/qml/quickshell_singleton.h"
 
 namespace waku::quickshell {
@@ -33,6 +35,18 @@ struct QsElapsedTimer {
   Q_GADGET
   QML_FOREIGN(waku::quickshell_io::ElapsedTimer)
   QML_NAMED_ELEMENT(ElapsedTimer)
+};
+
+struct QsEasingCurve {
+  Q_GADGET
+  QML_FOREIGN(waku::quickshell_io::EasingCurve)
+  QML_NAMED_ELEMENT(EasingCurve)
+};
+
+struct QsColorQuantizer {
+  Q_GADGET
+  QML_FOREIGN(waku::quickshell_io::ColorQuantizer)
+  QML_NAMED_ELEMENT(ColorQuantizer)
 };
 
 }  // namespace waku::quickshell

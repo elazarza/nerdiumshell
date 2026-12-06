@@ -929,3 +929,128 @@ Item {
   EXPECT_FALSE(l.get("fullscreen").toBool());
   EXPECT_EQ(l.get("screenCount").toInt(), 0);
 }
+
+// ---- Quickshell.X11, Quickshell.I3, Greetd, Pam, Polkit, session lock ----
+
+TEST(QuickshellI3, TheSingletonIsInert) {
+  Loaded l(R"(
+import QtQuick
+import Quickshell.I3
+Item {
+    property int workspaces: I3.workspaces.values.length
+    property int monitors: I3.monitors.values.length
+    property bool noFocus: I3.focusedWorkspace === null && I3.focusedMonitor === null
+    property bool noLookup: I3.findWorkspaceByName("1") === null && I3.monitorFor(null) === null
+    property I3Workspace ws: null
+    property I3Monitor mon: null
+    I3IpcListener { id: listener; subscriptions: ["workspace"] }
+    property int subscriptions: listener.subscriptions.length
+    Component.onCompleted: I3.dispatch("workspace 2")
+}
+)");
+  ASSERT_NE(l.root, nullptr);
+  EXPECT_EQ(l.get("workspaces").toInt(), 0);
+  EXPECT_EQ(l.get("monitors").toInt(), 0);
+  EXPECT_TRUE(l.get("noFocus").toBool());
+  EXPECT_TRUE(l.get("noLookup").toBool());
+  EXPECT_EQ(l.get("subscriptions").toInt(), 1);
+}
+
+TEST(QuickshellGreetd, UnavailableAndEveryRequestReportsAnError) {
+  Loaded l(R"(
+import QtQuick
+import Quickshell.Services.Greetd
+Item {
+    property bool available: Greetd.available
+    property bool inactive: Greetd.state === GreetdState.Inactive
+    property string launchedName: GreetdState.toString(GreetdState.Launched)
+    property int errors: 0
+    Connections { target: Greetd; function onError(e) { errors++ } }
+    Component.onCompleted: Greetd.createSession("user")
+}
+)");
+  ASSERT_NE(l.root, nullptr);
+  EXPECT_FALSE(l.get("available").toBool());
+  EXPECT_TRUE(l.get("inactive").toBool());
+  EXPECT_EQ(l.get("launchedName").toString(), QStringLiteral("Launched"));
+  EXPECT_EQ(l.get("errors").toInt(), 1);
+}
+
+TEST(QuickshellPam, StartFailsWithStartFailed) {
+  Loaded l(R"(
+import QtQuick
+import Quickshell.Services.Pam
+Item {
+    PamContext {
+        id: pam
+        onError: e => lastError = e
+        onCompleted: r => lastResult = r
+    }
+    property int lastError: -1
+    property int lastResult: -1
+    property bool started: true
+    property int success: PamResult.Success
+    Component.onCompleted: started = pam.start()
+}
+)");
+  ASSERT_NE(l.root, nullptr);
+  EXPECT_FALSE(l.get("started").toBool());
+  EXPECT_TRUE(QTest::qWaitFor([&] { return l.get("lastError").toInt() == 1; }, 2000));
+  EXPECT_EQ(l.get("lastResult").toInt(), 2);
+  EXPECT_EQ(l.get("success").toInt(), 0);
+}
+
+TEST(QuickshellPolkit, TheAgentNeverRegisters) {
+  Loaded l(R"(
+import QtQuick
+import Quickshell.Services.Polkit
+Item {
+    PolkitAgent { id: agent }
+    property bool registered: agent.isRegistered
+    property bool noFlow: agent.flow === null
+    property AuthFlow flow: null
+}
+)");
+  ASSERT_NE(l.root, nullptr);
+  EXPECT_FALSE(l.get("registered").toBool());
+  EXPECT_TRUE(l.get("noFlow").toBool());
+}
+
+TEST(QuickshellWayland, ScreencopyViewWithoutASourceHasNoContent) {
+  Loaded l(R"(
+import QtQuick
+import Quickshell.Wayland
+Item {
+    ScreencopyView { id: view; live: true }
+    property bool hasContent: view.hasContent
+    property int sourceWidth: view.sourceSize.width
+}
+)");
+  ASSERT_NE(l.root, nullptr);
+  EXPECT_FALSE(l.get("hasContent").toBool());
+  EXPECT_EQ(l.get("sourceWidth").toInt(), 0);
+}
+
+// `locked` is never set here: on a live desktop it would lock the machine running the tests.
+TEST(QuickshellWayland, SessionLockAndShortcutInhibitorLoad) {
+  Loaded l(R"(
+import QtQuick
+import Quickshell.Wayland
+Item {
+    WlSessionLock {
+        id: lock
+        WlSessionLockSurface { color: "black" }
+    }
+    ShortcutInhibitor { id: inhibitor; enabled: true }
+    property bool locked: lock.locked
+    property bool secure: lock.secure
+    property bool hasSurface: lock.surface !== null
+    property bool inhibiting: inhibitor.active
+}
+)");
+  ASSERT_NE(l.root, nullptr);
+  EXPECT_FALSE(l.get("locked").toBool());
+  EXPECT_FALSE(l.get("secure").toBool());
+  EXPECT_TRUE(l.get("hasSurface").toBool());
+  EXPECT_FALSE(l.get("inhibiting").toBool());
+}

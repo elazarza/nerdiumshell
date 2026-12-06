@@ -80,12 +80,16 @@ qt_add_qml_module(waku_host
   NO_GENERATE_EXTRA_QMLDIRS
   QML_FILES ${host_qml_files}
   SOURCES
+    qml/background_effect.h
+    qml/background_effect.cpp
     qml/control_handler.h
     qml/control_handler.cpp
     qml/floating_window.h
     qml/floating_window.cpp
     qml/global_shortcut.h
     qml/global_shortcut.cpp
+    qml/hyprland_window.h
+    qml/hyprland_window.cpp
     qml/ipc_handler.h
     qml/ipc_handler.cpp
     qml/lazy_loader.h

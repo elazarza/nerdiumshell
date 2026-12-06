@@ -90,6 +90,11 @@ add_subdirectory(services/notifications)
 add_subdirectory(services/upower)
 add_subdirectory(services/pipewire)
 add_subdirectory(services/systemtray)
+add_subdirectory(services/greetd)
+add_subdirectory(services/pam)
+add_subdirectory(services/polkit)
+add_subdirectory(i3)
+add_subdirectory(x11)
 
 # The tests load the modules through `import Quickshell...` in the bar Harness (host/testing/).
 waku_contribute(

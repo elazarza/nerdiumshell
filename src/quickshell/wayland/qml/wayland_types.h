@@ -9,10 +9,18 @@
 #include <QObject>
 
 #include "features/desktop_state/qml/idle_inhibitor.h"
+#include "host/qml/background_effect.h"
 #include "host/qml/window_enums.h"
 #include "host/qml/wlr_layershell.h"
 
 namespace waku::quickshell {
+
+struct QsBackgroundEffect {
+  Q_GADGET
+  QML_FOREIGN(waku::host::BackgroundEffect)
+  QML_NAMED_ELEMENT(BackgroundEffect)
+  QML_UNCREATABLE("BackgroundEffect is an attached property of a shell window")
+};
 
 struct QsWlrLayershell {
   Q_GADGET

@@ -3,7 +3,43 @@
 #include <gtest/gtest.h>
 
 #include "host/qml/panel_window.h"
+#include "host/qml/qs_window.h"
+#include "host/qml/window_enums.h"
 #include "host/testing/shell_fixtures.h"
+
+// Quickshell.X11's XPanelWindow is a PanelWindow; HyprlandWindow.opacity fades the native window;
+// BackgroundEffect.blurRegion turns the DWM blur on and off.
+TEST(QuickshellModule, X11PanelHyprlandOpacityAndBackgroundEffect) {
+  Harness h;
+  h.start(QStringLiteral(R"(
+import QtQuick
+import Quickshell
+import Quickshell.X11
+import Quickshell.Wayland
+import Quickshell.Hyprland
+
+ShellRoot {
+    XPanelWindow {
+        anchors { top: true; left: true; right: true }
+        implicitHeight: 24
+        HyprlandWindow.opacity: 0.5
+        BackgroundEffect.blurRegion: blur ? blurArea : null
+        property bool blur: true
+        property Region blurArea: Region {}
+    }
+}
+)"));
+  ASSERT_TRUE(h.host->reload()) << qPrintable(h.host->error());
+  QQuickWindow* native = h.window();
+  ASSERT_NE(native, nullptr);
+  auto* panel = waku::host::QsWindow::of(native);
+  ASSERT_NE(panel, nullptr);
+  EXPECT_NE(qobject_cast<waku::host::PanelWindow*>(panel), nullptr);
+  EXPECT_NEAR(native->opacity(), 0.5, 0.01);
+  EXPECT_EQ(panel->backdrop(), waku::host::Backdrop::Blur);
+  panel->setProperty("blur", false);
+  EXPECT_EQ(panel->backdrop(), waku::host::Backdrop::None);
+}
 
 TEST(QuickshellModule, APortedShellLoads) {
   Harness h;

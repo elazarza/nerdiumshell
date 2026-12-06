@@ -12,6 +12,7 @@
 #include "features/quickshell_io/qml/file_view.h"
 #include "features/quickshell_io/qml/json_adapter.h"
 #include "features/quickshell_io/qml/qs_process.h"
+#include "features/quickshell_io/qml/qs_socket.h"
 
 namespace waku::quickshell {
 
@@ -63,6 +64,18 @@ struct QsJsonAdapter {
   Q_GADGET
   QML_FOREIGN(waku::quickshell_io::JsonAdapter)
   QML_NAMED_ELEMENT(JsonAdapter)
+};
+
+struct QsSocket {
+  Q_GADGET
+  QML_FOREIGN(waku::quickshell_io::QsSocket)
+  QML_NAMED_ELEMENT(Socket)
+};
+
+struct QsSocketServer {
+  Q_GADGET
+  QML_FOREIGN(waku::quickshell_io::QsSocketServer)
+  QML_NAMED_ELEMENT(SocketServer)
 };
 
 // FileViewError again as a namespace of the module, with the same values: the registrar needs the

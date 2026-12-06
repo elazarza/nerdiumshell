@@ -1,7 +1,8 @@
 # Processes, files and launches for QML. Quickshell.Io and the Quickshell singleton's window-free
 # members, so QML written for Quickshell loads: Process, StdioCollector, SplitParser, FileView,
-# JsonAdapter, JsonObject, FileViewError, ElapsedTimer and QuickshellSingleton. waku's own Shell
-# (start, command, open) and ShellProcess. See design.md.
+# JsonAdapter, JsonObject, FileViewError, Socket, SocketServer (named pipes), ElapsedTimer,
+# EasingCurve, ColorQuantizer and QuickshellSingleton. waku's own Shell (start, command, open) and
+# ShellProcess. See design.md.
 waku_feature(NAME quickshell_io
   SOURCES
     command_spec.h
@@ -15,6 +16,10 @@ waku_feature(NAME quickshell_io
   QML_SOURCES
     qml/clipboard_text.h
     qml/clipboard_text.cpp
+    qml/color_quantizer.h
+    qml/color_quantizer.cpp
+    qml/easing_curve.h
+    qml/easing_curve.cpp
     qml/data_stream_parsers.h
     qml/data_stream_parsers.cpp
     qml/file_view.h
@@ -23,6 +28,8 @@ waku_feature(NAME quickshell_io
     qml/json_adapter.cpp
     qml/qs_process.h
     qml/qs_process.cpp
+    qml/qs_socket.h
+    qml/qs_socket.cpp
     qml/quickshell_singleton.h
     qml/quickshell_singleton.cpp
     qml/shell_process.h
@@ -32,6 +39,8 @@ waku_feature(NAME quickshell_io
   TESTS
     tests/test_quickshell_file_view.cpp
     tests/test_quickshell_process.cpp
+    tests/test_quickshell_socket.cpp
+    tests/test_quickshell_extras.cpp
     tests/test_quickshell_singleton.cpp
     tests/test_shell_process.cpp
     tests/test_shell_service.cpp)
