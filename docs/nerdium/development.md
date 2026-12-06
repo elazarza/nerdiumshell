@@ -64,6 +64,8 @@ finds it).
 | `tools/nerdium/` | the `nerdium` command, `package.ps1` |
 | `tools/theme/` | `waku-theme` (themes, fonts), `sync-themes.ps1`, `check-themes.ps1` |
 | `themes/` | the theme library |
-| `examples/nerdium/` | the default bar |
+| `examples/nerdium/` | the default config: `shell.qml` and the Nerdium shell in `nerdium/` (Bar, Dock, Menu, Carousel, Monitor, Settings, Icons, Tool); lint it with the `all_qmllint` target |
+| `iconpacks/`, `tools/iconpacks/` | the icon packs; the generator and the glyph check |
+| `tools/nerdium/sampler.ps1` | the monitor's process sampler |
 | `docs/nerdium/`, `docs/agents/`, `skills/nerdium/`, `llms.txt` | documentation |
 | `src/quickshell/{x11,i3,services/greetd,services/pam,services/polkit}`, and the types listed at the end of `src/quickshell/README.md` | Quickshell compatibility added by Nerdium |

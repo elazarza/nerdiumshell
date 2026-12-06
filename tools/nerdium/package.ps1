@@ -32,6 +32,8 @@ Copy-Item -Recurse -Force (Join-Path $Dist '*') $Out
 $bin = New-Item -ItemType Directory -Force (Join-Path $Out 'bin')
 Copy-Item (Join-Path $root 'tools\nerdium\nerdium.ps1') $bin
 Copy-Item (Join-Path $root 'tools\theme\waku-theme.ps1') $bin
+# The monitor's process list.
+Copy-Item (Join-Path $root 'tools\nerdium\sampler.ps1') $bin
 foreach ($name in 'nerdium', 'waku-theme') {
     $cmd = "@echo off`r`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"%~dp0$name.ps1`" %*`r`n"
     [IO.File]::WriteAllText((Join-Path $bin "$name.cmd"), $cmd, (New-Object Text.ASCIIEncoding))
@@ -45,6 +47,9 @@ foreach ($item in 'sources.json', 'CREDITS.md', 'README.md', 'bundled', 'config-
 
 $examples = New-Item -ItemType Directory -Force (Join-Path $Out 'examples')
 Copy-Item -Recurse (Join-Path $root 'examples\nerdium') $examples
+
+# Icon packs: one JSON per pack, read by the Nerdium shell.
+Copy-Item -Recurse (Join-Path $root 'iconpacks') $Out
 
 # `nerdium theme new` copies templates\theme.
 $templates = New-Item -ItemType Directory -Force (Join-Path $Out 'templates')

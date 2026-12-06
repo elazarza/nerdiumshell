@@ -188,6 +188,23 @@ try {
         }
     }
 
+    # The nerdium folder in the config home is Nerdium's own (bar, dock, menu, pickers, monitor):
+    # it is replaced on every install and update. shell.qml, nerdium.json and themes are yours.
+    $module = Join-Path $ConfigHome 'nerdium'
+    if (Test-Path -LiteralPath $module) { Remove-Item -LiteralPath $module -Recurse -Force }
+    Copy-Item -Recurse (Join-Path $Dest 'examples\nerdium\nerdium') $module
+
+    # A shell.qml written by Nerdium 0.1 or 0.2 (the bar in one file) moves to the Nerdium shell;
+    # the old one is kept beside it. A shell.qml you wrote yourself is left alone.
+    $shellQml = Join-Path $ConfigHome 'shell.qml'
+    $oldText = if (Test-Path $shellQml) { [IO.File]::ReadAllText($shellQml) } else { '' }
+    if ($oldText -match '// Your bar: one bar on the bottom edge of every screen, standing in for the Windows taskbar\.') {
+        $backup = "$shellQml.nerdium-0.2.bak"
+        Copy-Item -Force $shellQml $backup
+        Copy-Item -Force (Join-Path $Dest 'examples\nerdium\shell.qml') $shellQml
+        Step "Moved your bar to the Nerdium shell (the old shell.qml is in $(Split-Path -Leaf $backup))"
+    }
+
     $themeTool = Join-Path $Dest 'bin\waku-theme.ps1'
     if (-not $NoFonts) {
         Step 'Installing JetBrainsMono Nerd Font'

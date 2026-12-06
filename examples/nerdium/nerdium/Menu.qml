@@ -1,0 +1,664 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import QtQuick.Window
+import waku
+import waku.services as S
+
+// The Nerdium menu: a card in the middle of the screen, in the theme's colours. Type to filter,
+// Up/Down to move, Enter or a click to pick, Right to open a submenu, Left or Backspace (with an
+// empty filter) to go back, Escape or a click outside to close.
+//
+// A page is { title, items } or { title, load(done) } for lists that come from a tool. An item is
+// { label, glyph, page } (opens a submenu), { label, glyph, run } (runs; returns true to keep the
+// menu open), with `checked` for the current choice, or { label, image } for apps.
+Window {
+    id: root
+
+    required property var settings
+    required property var icons
+    required property var tool
+    required property string configHome
+
+    signal themesRequested
+    signal backgroundsRequested
+    signal monitorRequested
+
+    property var stack: []
+    property string pageTitle: ""
+    property var allItems: []
+    property var shown: []
+    property bool loading: false
+    property bool wasActive: false
+
+    readonly property int cardWidth: 340
+    readonly property int rowHeight: 46
+    readonly property int maxRows: 10
+
+    flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+    color: "transparent"
+    visible: false
+
+    function g(name) {
+        return root.icons.g(name);
+    }
+
+    function check(on) {
+        return on === true;
+    }
+
+    // ---------------------------------------------------------------- navigation
+
+    function open(page) {
+        const s = Qt.application.screens.length > 0 ? Qt.application.screens[0] : null;
+        if (s) {
+            x = s.virtualX;
+            y = s.virtualY;
+            width = s.width;
+            height = s.height;
+        }
+        stack = [page !== undefined ? page : "main"];
+        filter.text = "";
+        refresh();
+        wasActive = false;
+        visible = true;
+        requestActivate();
+        S.Wallpapers.focusWindow(root);
+        filter.forceActiveFocus();
+    }
+
+    function close() {
+        visible = false;
+    }
+
+    function toggle(page) {
+        if (visible)
+            close();
+        else
+            open(page);
+    }
+
+    function push(page) {
+        stack = stack.concat([page]);
+        filter.text = "";
+        refresh();
+    }
+
+    function back() {
+        if (stack.length > 1) {
+            stack = stack.slice(0, -1);
+            filter.text = "";
+            refresh();
+        } else {
+            close();
+        }
+    }
+
+    function refresh() {
+        const name = stack[stack.length - 1];
+        const page = pages()[name];
+        pageTitle = page.title;
+        if (page.load !== undefined) {
+            loading = true;
+            allItems = [];
+            applyFilter();
+            const ticket = stack.length + ":" + name;
+            page.load(items => {
+                if (stack.length + ":" + stack[stack.length - 1] !== ticket)
+                    return;
+                loading = false;
+                allItems = items;
+                applyFilter();
+            });
+        } else {
+            loading = false;
+            allItems = page.items;
+            applyFilter();
+        }
+    }
+
+    function applyFilter() {
+        const name = stack[stack.length - 1];
+        if (name === "apps") {
+            shown = appItems(filter.text);
+        } else {
+            const q = filter.text.toLowerCase();
+            shown = q === "" ? allItems : allItems.filter(i => i.label.toLowerCase().indexOf(q) >= 0);
+        }
+        list.currentIndex = shown.length > 0 ? 0 : -1;
+    }
+
+    function activate(item) {
+        if (item === undefined || item === null || item.disabled === true)
+            return;
+        if (item.page !== undefined) {
+            push(item.page);
+            return;
+        }
+        if (item.run !== undefined) {
+            const keep = item.run();
+            if (keep === true)
+                refresh();
+            else
+                close();
+        }
+    }
+
+    // ---------------------------------------------------------------- helpers for pages
+
+    function setting(path, value) {
+        root.settings.set(path, value);
+    }
+
+    function choice(label, glyph, path, value) {
+        return {
+            "label": label,
+            "glyph": glyph,
+            "checked": root.settings.get(path) === value,
+            "run": () => {
+                root.setting(path, value);
+                return true;
+            }
+        };
+    }
+
+    function toggleItem(label, glyph, path) {
+        return {
+            "label": label,
+            "glyph": glyph,
+            "checked": root.settings.get(path) === true,
+            "run": () => {
+                root.settings.toggle(path);
+                return true;
+            }
+        };
+    }
+
+    function action(id) {
+        // Restart, shut down and sign out ask the service twice: the second call runs them.
+        if (!S.ControlCenter.requestAction(id))
+            S.ControlCenter.requestAction(id);
+    }
+
+    function appItems(query) {
+        const found = S.AppsService.search(query, 40);
+        const out = [];
+        for (let i = 0; i < found.length; ++i) {
+            const e = found[i];
+            out.push({
+                "label": e.name,
+                "image": "image://appicon/" + encodeURIComponent(e.id),
+                "run": () => {
+                    S.AppsService.launch(e.id);
+                }
+            });
+        }
+        return out;
+    }
+
+    function minutesLabel(m) {
+        return m < 60 ? m + " min" : (m / 60) + (m === 60 ? " hour" : " hours");
+    }
+
+    // ---------------------------------------------------------------- pages
+
+    function pages() {
+        const s = root.settings;
+        const bar = s.data.bar;
+        const dock = s.data.dock;
+        const rot = s.data.rotation;
+        return {
+            "main": {
+                "title": "Go",
+                "items": [
+                    { "label": "Apps", "glyph": g("apps"), "page": "apps" },
+                    { "label": "Appearance", "glyph": g("appearance"), "page": "appearance" },
+                    { "label": "Monitor", "glyph": g("monitor"), "run": () => { root.monitorRequested(); } },
+                    { "label": "Trigger", "glyph": g("trigger"), "page": "trigger" },
+                    { "label": "Setup", "glyph": g("setup"), "page": "setup" },
+                    { "label": "Install", "glyph": g("install"), "page": "install" },
+                    { "label": "Remove", "glyph": g("remove"), "page": "remove" },
+                    { "label": "Update", "glyph": g("update"), "page": "update" },
+                    { "label": "Learn", "glyph": g("learn"), "page": "learn" },
+                    { "label": "System", "glyph": g("system"), "page": "system" }
+                ]
+            },
+            "apps": { "title": "Apps", "items": [] },
+            "appearance": {
+                "title": "Appearance",
+                "items": [
+                    { "label": "Theme", "glyph": g("theme"), "run": () => { root.themesRequested(); } },
+                    { "label": "Background", "glyph": g("background"), "run": () => { root.backgroundsRequested(); } },
+                    { "label": "Background Rotation", "glyph": g("rotate"), "page": "rotation" },
+                    { "label": "Font", "glyph": g("font"), "page": "font" },
+                    { "label": "Icons", "glyph": g("icons"), "page": "icons" },
+                    { "label": "Menu Bar", "glyph": g("bar"), "page": "bar" },
+                    { "label": "Dock", "glyph": g("dock"), "page": "dock" }
+                ]
+            },
+            "rotation": {
+                "title": "Background Rotation",
+                "items": [
+                    toggleItem("Rotate Backgrounds", g("rotate"), "rotation.enabled"),
+                    { "label": "Every " + minutesLabel(rot.minutes), "glyph": g("timer"), "page": "rotationEvery" },
+                    toggleItem("Different on Each Screen", g("screens"), "rotation.perMonitor"),
+                    toggleItem("Shuffle", g("shuffle"), "rotation.shuffle"),
+                    { "label": "Rotate Now", "glyph": g("reload"), "run": () => {
+                            root.tool.theme(["rotate"].concat(rot.perMonitor ? ["-PerMonitor"] : []).concat(rot.shuffle ? [] : ["-NoShuffle"]));
+                            return true;
+                        } },
+                    { "label": "Add Backgrounds…", "glyph": g("add"), "run": () => { root.tool.theme(["wallpaper", "add"]); } },
+                    { "label": "Open Backgrounds Folder", "glyph": g("folder"), "run": () => { root.tool.theme(["wallpaper", "folder"]); } }
+                ]
+            },
+            "rotationEvery": {
+                "title": "Rotate Every",
+                "items": [5, 15, 30, 60, 180, 720, 1440].map(m => choice(minutesLabel(m), g("timer"), "rotation.minutes", m))
+            },
+            "font": {
+                "title": "Font",
+                "items": [{ "label": "Theme Default", "glyph": g("font"), "run": () => { root.tool.theme(["font", "default"]); } }].concat(
+                    Qt.fontFamilies().filter(f => f.charAt(0) !== "@" && f.indexOf("Segoe Fluent") < 0 && f.indexOf("MDL2") < 0 && f.indexOf("Symbol") < 0 && f.indexOf("Emoji") < 0).map(f => ({
+                        "label": f,
+                        "glyph": g("font"),
+                        "checked": f === Theme.fontFamily,
+                        "run": () => { root.tool.theme(["font", f]); }
+                    })))
+            },
+            "icons": {
+                "title": "Icons",
+                "load": done => {
+                    listPacks.callback = names => done(names.map(n => ({
+                        "label": n.charAt(0).toUpperCase() + n.slice(1),
+                        "glyph": g("icons"),
+                        "checked": s.data.icons === n,
+                        "run": () => { root.setting("icons", n); return true; }
+                    })));
+                    listPacks.run();
+                }
+            },
+            "bar": {
+                "title": "Menu Bar",
+                "items": [
+                    { "label": bar.visible ? "Hide Bar" : "Show Bar", "glyph": bar.visible ? g("hide") : g("show"), "run": () => { s.toggle("bar.visible"); return true; } },
+                    { "label": "Position Bar", "glyph": g("bar"), "page": "barPosition" },
+                    { "label": "Bar Background", "glyph": g("glassy"), "page": "barStyle" },
+                    { "label": "Bar Size", "glyph": g("size"), "page": "barSize" },
+                    { "label": "Bar Indicators", "glyph": g("clock"), "page": "indicators" }
+                ]
+            },
+            "barPosition": {
+                "title": "Position Bar",
+                "items": [
+                    choice("Top Bar", g("up"), "bar.edge", "top"),
+                    choice("Bottom Bar", g("down"), "bar.edge", "bottom"),
+                    choice("Left Bar", g("left"), "bar.edge", "left"),
+                    choice("Right Bar", g("right"), "bar.edge", "right")
+                ]
+            },
+            "barStyle": {
+                "title": "Bar Background",
+                "items": [
+                    choice("Opaque Bar", g("opaque"), "bar.style", "opaque"),
+                    choice("Glassy Bar", g("glassy"), "bar.style", "glassy"),
+                    choice("Clear Bar", g("clear"), "bar.style", "clear")
+                ]
+            },
+            "barSize": {
+                "title": "Bar Size",
+                "items": [
+                    choice("Small", g("size"), "bar.thickness", 32),
+                    choice("Medium", g("size"), "bar.thickness", 40),
+                    choice("Large", g("size"), "bar.thickness", 48)
+                ]
+            },
+            "indicators": {
+                "title": "Bar Indicators",
+                "items": [
+                    { "label": "Clock", "glyph": g("clock"), "page": "clock", "checked": bar.indicators.clock },
+                    toggleItem("Desktops", g("apps"), "bar.indicators.workspaces"),
+                    toggleItem("Music", g("music"), "bar.indicators.media"),
+                    toggleItem("Tray", g("chevron"), "bar.indicators.tray"),
+                    toggleItem("Wi-Fi", g("link"), "bar.indicators.wifi"),
+                    toggleItem("Bluetooth", g("bluetooth"), "bar.indicators.bluetooth"),
+                    toggleItem("Volume", g("volume"), "bar.indicators.volume"),
+                    toggleItem("Battery", g("system"), "bar.indicators.battery"),
+                    toggleItem("CPU", g("cpu"), "bar.indicators.cpu"),
+                    toggleItem("RAM", g("memory"), "bar.indicators.memory"),
+                    toggleItem("Notifications", g("notifications"), "bar.indicators.notifications"),
+                    toggleItem("Control Center", g("controlCenter"), "bar.indicators.controlCenter"),
+                    toggleItem("Nerdium Button", g("nerdium"), "bar.indicators.nerdium")
+                ]
+            },
+            "clock": {
+                "title": "Clock",
+                "items": [toggleItem("Show Clock", g("clock"), "bar.indicators.clock")].concat(
+                    ["dddd HH:mm", "dddd h:mm AP", "dddd HH:mm:ss", "dddd h:mm:ss AP", "HH:mm", "h:mm AP", "ddd d MMM   HH:mm", "ddd d MMM   h:mm AP", "d MMM yyyy   HH:mm"].map(f => {
+                        const c = choice(Qt.formatDateTime(new Date(), f).replace(/\s+/g, " "), g("clock"), "bar.clockFormat", f);
+                        return c;
+                    }))
+            },
+            "dock": {
+                "title": "Dock",
+                "items": [
+                    { "label": dock.visible ? "Hide Dock" : "Show Dock", "glyph": dock.visible ? g("hide") : g("show"), "run": () => { s.toggle("dock.visible"); return true; } },
+                    toggleItem("Merge with Bar", g("merge"), "dock.merged"),
+                    { "label": "Position Dock", "glyph": g("dock"), "page": "dockPosition", "disabled": dock.merged },
+                    { "label": "Icon Size", "glyph": g("size"), "page": "dockSize" },
+                    toggleItem("Group Windows", g("group"), "dock.grouping"),
+                    toggleItem("Start Button", g("start") !== "" ? g("start") : g("apps"), "dock.showStart")
+                ]
+            },
+            "dockPosition": {
+                "title": "Position Dock",
+                "items": [
+                    choice("Top Dock", g("up"), "dock.edge", "top"),
+                    choice("Bottom Dock", g("down"), "dock.edge", "bottom"),
+                    choice("Left Dock", g("left"), "dock.edge", "left"),
+                    choice("Right Dock", g("right"), "dock.edge", "right")
+                ]
+            },
+            "dockSize": {
+                "title": "Icon Size",
+                "items": [
+                    choice("Small", g("size"), "dock.iconSize", 16),
+                    choice("Medium", g("size"), "dock.iconSize", 18),
+                    choice("Large", g("size"), "dock.iconSize", 24),
+                    choice("Huge", g("size"), "dock.iconSize", 32)
+                ]
+            },
+            "trigger": {
+                "title": "Trigger",
+                "items": [
+                    { "label": "Screenshot", "glyph": g("screenshot"), "run": () => { S.ControlCenter.screenshot(); } },
+                    { "label": "Do Not Disturb", "glyph": g("dnd"), "run": () => { S.ControlCenter.toggleDnd(); } },
+                    { "label": "Light / Dark Mode", "glyph": g("darkmode"), "run": () => { S.ControlCenter.toggleTheme(); } },
+                    { "label": "Next Background", "glyph": g("background"), "run": () => { root.tool.theme(["wallpaper", "next"]); } },
+                    { "label": "Reload Nerdium", "glyph": g("reload"), "run": () => { root.tool.nerdium(["reload"]); } }
+                ]
+            },
+            "setup": {
+                "title": "Setup",
+                "items": [
+                    { "label": "Start at Sign-in", "glyph": g("check"), "run": () => { root.tool.nerdium(["autostart", "on"]); } },
+                    { "label": "Don't Start at Sign-in", "glyph": g("quit"), "run": () => { root.tool.nerdium(["autostart", "off"]); } },
+                    { "label": "Open Config Folder", "glyph": g("folder"), "run": () => { S.Shell.open(root.configHome); } },
+                    { "label": "Edit Bar (shell.qml)", "glyph": g("edit"), "run": () => { S.Shell.start("notepad.exe", [root.configHome + "\\shell.qml"]); } },
+                    { "label": "Edit Settings (nerdium.json)", "glyph": g("edit"), "run": () => { S.Shell.start("notepad.exe", [root.configHome + "\\nerdium.json"]); } },
+                    { "label": "Edit Theme Tweaks", "glyph": g("edit"), "run": () => { S.Shell.start("notepad.exe", [root.configHome + "\\theme.overrides.toml"]); } },
+                    { "label": "Check the Install (doctor)", "glyph": g("setup"), "run": () => { root.tool.console_(["doctor"]); } }
+                ]
+            },
+            "install": {
+                "title": "Install",
+                "items": [
+                    { "label": "Theme", "glyph": g("theme"), "page": "installTheme" },
+                    { "label": "Background", "glyph": g("background"), "run": () => { root.tool.theme(["wallpaper", "add"]); } },
+                    { "label": "JetBrainsMono Nerd Font", "glyph": g("font"), "run": () => { root.tool.theme(["fonts"]); } },
+                    { "label": "Community Themes (search)", "glyph": g("community"), "run": () => { root.tool.console_(["theme", "search"]); } }
+                ]
+            },
+            "installTheme": {
+                "title": "Install Theme",
+                "load": done => root.tool.json(["catalog"], list => done((list || []).filter(t => !t.installed).map(t => ({
+                    "label": t.title + (t.tier === "bundled" ? "" : t.tier === "config-only" ? "  · wallpapers from author" : "  · from author"),
+                    "glyph": g("theme"),
+                    "run": () => { root.tool.theme(["install", t.name]); }
+                }))))
+            },
+            "remove": {
+                "title": "Remove",
+                "items": [
+                    { "label": "Theme", "glyph": g("theme"), "page": "removeTheme" },
+                    { "label": "Background", "glyph": g("background"), "page": "removeBackground" }
+                ]
+            },
+            "removeTheme": {
+                "title": "Remove Theme",
+                "load": done => root.tool.json(["list"], list => done((list || []).filter(t => !t.current).map(t => ({
+                    "label": t.title,
+                    "glyph": g("remove"),
+                    "run": () => { root.tool.theme(["remove", t.name]); }
+                }))))
+            },
+            "removeBackground": {
+                "title": "Remove Background",
+                "load": done => root.tool.json(["wallpaper", "list"], w => done((w ? w.files : []).filter(f => f.extra).map(f => ({
+                    "label": f.name,
+                    "glyph": g("remove"),
+                    "run": () => { root.tool.theme(["wallpaper", "remove", f.path]); }
+                }))))
+            },
+            "update": {
+                "title": "Update",
+                "items": [
+                    { "label": "Nerdium", "glyph": g("update"), "run": () => { root.tool.console_(["update"]); } },
+                    { "label": "Themes", "glyph": g("theme"), "run": () => { root.tool.theme(["update"]); } }
+                ]
+            },
+            "learn": {
+                "title": "Learn",
+                "items": [
+                    { "label": "Nerdium Manual", "glyph": g("docs"), "run": () => { S.Shell.open("https://github.com/elazarza/nerdiumshell#readme"); } },
+                    { "label": "Make a Theme", "glyph": g("theme"), "run": () => { S.Shell.open("https://github.com/elazarza/nerdiumshell/blob/main/docs/community/theme-guide.md"); } },
+                    { "label": "Community", "glyph": g("community"), "run": () => { S.Shell.open("https://github.com/elazarza/nerdiumshell/discussions"); } },
+                    { "label": "Keyboard: " + s.data.menu.hotkey + " opens this menu", "glyph": g("keyboard"), "run": () => true },
+                    { "label": "Omarchy Themes", "glyph": g("link"), "run": () => { S.Shell.open("https://omarchy.org/"); } }
+                ]
+            },
+            "system": {
+                "title": "System",
+                "items": [
+                    { "label": "Lock", "glyph": g("lock"), "run": () => { root.action("lock"); } },
+                    { "label": "Sleep", "glyph": g("sleep"), "run": () => { root.action("sleep"); } },
+                    { "label": "Sign Out", "glyph": g("signout"), "run": () => { root.action("signOut"); } },
+                    { "label": "Restart", "glyph": g("restart"), "run": () => { root.action("restart"); } },
+                    { "label": "Shut Down", "glyph": g("shutdown"), "run": () => { root.action("shutdown"); } },
+                    { "label": "Restart Nerdium", "glyph": g("reload"), "run": () => { root.tool.nerdium(["restart"]); } },
+                    { "label": "Quit Nerdium", "glyph": g("quit"), "run": () => { root.tool.nerdium(["stop"]); } }
+                ]
+            }
+        };
+    }
+
+    // The icon packs installed beside Nerdium (iconpacks\*.json).
+    property S.ShellProcess listPacks: S.ShellProcess {
+        id: listPacks
+        property var callback: null
+        program: "cmd.exe"
+        arguments: ["/c", "dir", "/b", "/on", (root.tool.home + "\\iconpacks\\*.json")]
+        onFinished: {
+            const names = listPacks.output.split(/\r?\n/).filter(l => l.trim() !== "").map(l => l.trim().replace(/\.json$/i, ""));
+            if (listPacks.callback)
+                listPacks.callback(names);
+        }
+    }
+
+    // ---------------------------------------------------------------- the card
+
+    onActiveChanged: {
+        if (active)
+            wasActive = true;
+        else if (visible && wasActive)
+            close();
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        onClicked: root.close()
+    }
+
+    Rectangle {
+        id: card
+
+        anchors.centerIn: parent
+        width: root.cardWidth
+        height: header.height + Math.max(1, Math.min(root.maxRows, Math.max(1, root.shown.length))) * root.rowHeight + 24
+        color: Qt.alpha(Theme.popupSurface, 1)
+        radius: Theme.popupRadius
+        border.width: 2
+        border.color: Qt.alpha(Theme.accent, 0.9)
+
+        // Clicks on the card stay on the card.
+        MouseArea {
+            anchors.fill: parent
+        }
+
+        Item {
+            id: header
+
+            x: 12
+            y: 12
+            width: parent.width - 24
+            height: 44
+
+            Text {
+                id: backGlyph
+                visible: root.stack.length > 1
+                anchors.verticalCenter: parent.verticalCenter
+                x: 8
+                color: Qt.alpha(Theme.text, 0.55)
+                font.family: root.icons.font
+                font.pixelSize: 13
+                text: root.g("back") !== "" ? root.g("back") : "←"
+
+                TapHandler {
+                    onTapped: root.back()
+                }
+            }
+
+            TextInput {
+                id: filter
+
+                anchors.verticalCenter: parent.verticalCenter
+                x: backGlyph.visible ? backGlyph.x + backGlyph.width + 10 : 8
+                width: parent.width - x - 8
+                color: Theme.text
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize + 1
+                clip: true
+                focus: true
+                selectByMouse: true
+                onTextChanged: root.applyFilter()
+
+                Keys.onEscapePressed: root.close()
+                Keys.onUpPressed: list.decrementCurrentIndex()
+                Keys.onDownPressed: list.incrementCurrentIndex()
+                Keys.onReturnPressed: root.activate(root.shown[list.currentIndex])
+                Keys.onEnterPressed: root.activate(root.shown[list.currentIndex])
+                Keys.onPressed: event => {
+                    const item = root.shown[list.currentIndex];
+                    if (event.key === Qt.Key_Right && text === "" && item !== undefined && item.page !== undefined) {
+                        root.push(item.page);
+                        event.accepted = true;
+                    } else if ((event.key === Qt.Key_Left || event.key === Qt.Key_Backspace) && text === "" && root.stack.length > 1) {
+                        root.back();
+                        event.accepted = true;
+                    }
+                }
+
+                Text {
+                    visible: filter.text === ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Qt.alpha(Theme.text, 0.45)
+                    font: filter.font
+                    text: root.pageTitle + "…"
+                }
+            }
+        }
+
+        ListView {
+            id: list
+
+            x: 12
+            y: header.y + header.height + 4
+            width: parent.width - 24
+            height: Math.min(root.maxRows, Math.max(1, root.shown.length)) * root.rowHeight
+            clip: true
+            model: root.shown
+            boundsBehavior: Flickable.StopAtBounds
+            highlightMoveDuration: 0
+            currentIndex: 0
+            keyNavigationWraps: true
+
+            delegate: Rectangle {
+                id: row
+
+                required property var modelData
+                required property int index
+                readonly property bool selected: ListView.isCurrentItem
+                readonly property bool off: modelData.disabled === true
+
+                width: list.width
+                height: root.rowHeight
+                radius: Math.max(0, Theme.popupRadius - 6)
+                color: selected ? Qt.alpha(Theme.text, 0.07) : "transparent"
+                opacity: off ? 0.4 : 1
+
+                Text {
+                    id: glyph
+                    visible: row.modelData.image === undefined
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: 16
+                    width: 20
+                    horizontalAlignment: Text.AlignHCenter
+                    color: row.selected ? Theme.accent : Theme.text
+                    font.family: root.icons.font
+                    font.pixelSize: 15
+                    text: row.modelData.glyph !== undefined ? row.modelData.glyph : ""
+                }
+
+                Image {
+                    visible: row.modelData.image !== undefined
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: 14
+                    width: 22
+                    height: 22
+                    sourceSize: Qt.size(44, 44)
+                    asynchronous: true
+                    source: row.modelData.image !== undefined ? row.modelData.image : ""
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: 50
+                    width: parent.width - x - 40
+                    elide: Text.ElideRight
+                    color: row.selected ? Theme.accent : Theme.text
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSize + 1
+                    text: row.modelData.label + (row.modelData.checked === true ? "  ✓" : "")
+                }
+
+                Text {
+                    visible: row.modelData.page !== undefined
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.right: parent.right
+                    anchors.rightMargin: 14
+                    color: Qt.alpha(Theme.text, 0.4)
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.fontSize
+                    text: "›"
+                }
+
+                HoverHandler {
+                    onHoveredChanged: if (hovered)
+                        list.currentIndex = row.index
+                }
+
+                TapHandler {
+                    onTapped: root.activate(row.modelData)
+                }
+            }
+        }
+
+        Text {
+            visible: root.shown.length === 0
+            anchors.horizontalCenter: list.horizontalCenter
+            y: list.y + (root.rowHeight - height) / 2
+            color: Qt.alpha(Theme.text, 0.5)
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSize
+            text: root.loading ? "Loading…" : "Nothing here"
+        }
+    }
+}

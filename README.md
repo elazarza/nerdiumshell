@@ -18,6 +18,10 @@ to any [Omarchy](https://omarchy.org/) theme, and it runs shells written for
 | **Outpost** | **Rosé Pine Moon** |
 | ![Outpost](docs/screenshots/outpost.jpg) | ![Rosé Pine Moon](docs/screenshots/rose-pine-moon.jpg) |
 
+| The Nerdium menu | Theme picker |
+| --- | --- |
+| ![The Nerdium menu](docs/screenshots/menu.png) | ![Theme picker](docs/screenshots/theme-picker.jpg) |
+
 | The bar | Control center | Calendar |
 | --- | --- | --- |
 | ![The bar](docs/screenshots/bar.png) | ![Control center](docs/screenshots/control-center.png) | ![Calendar](docs/screenshots/calendar.png) |
@@ -27,7 +31,7 @@ archer-clawbot, Matrix by BVisagie, Outpost by simoz, Rosé Pine Moon by Memnoc 
 and ng-hai, CC0); all credits in [themes/CREDITS.md](themes/CREDITS.md).</sub>
 
 - [Install](#install) · [For AI agents](#for-ai-agents) · [First steps](#first-steps) ·
-  [Themes](#themes) · [Your bar](#your-bar) · [Commands](#commands) ·
+  [Themes](#themes) · [The Nerdium menu](#the-nerdium-menu) · [Your bar](#your-bar) · [Commands](#commands) ·
   [Update and uninstall](#update-and-uninstall) · [Troubleshooting](#troubleshooting) ·
   [Community](#community) · [Development](#development) · [Credits and licences](#credits-and-licences)
 
@@ -65,39 +69,75 @@ While Nerdium runs, the Windows taskbar is hidden; it comes back when Nerdium st
 
 ### For AI agents
 
-Instructions for an AI agent (Claude Code, Codex, Cursor, ...) installing or operating Nerdium on a
-user's PC. The long form is [docs/agents/README.md](docs/agents/README.md).
+Using Claude Code, Codex, Cursor or another agent? Copy a prompt (the copy button on the right of the
+box) and paste it into your agent. The long form is [docs/agents/README.md](docs/agents/README.md).
 
-1. **Ask first.** Installing hides the Windows taskbar, sets the wallpaper, installs a font, changes
-   the user PATH and, unless `-NoAutostart`, starts Nerdium at sign-in. Get the user's yes, and ask
-   about autostart separately.
-2. **No elevation.** Everything is per user. If the Microsoft Visual C++ runtime is missing, Windows
-   shows a UAC prompt that **only the user** can approve: tell them to expect it, never try to
-   approve or bypass it.
-3. **Install** (PowerShell; from a POSIX shell wrap it in `powershell -NoProfile -Command "..."`):
+**Install Nerdium for me:**
 
-   ```powershell
-   irm https://raw.githubusercontent.com/elazarza/nerdiumshell/main/install.ps1 -OutFile $env:TEMP\nerdium-install.ps1
-   powershell -NoProfile -ExecutionPolicy Bypass -File $env:TEMP\nerdium-install.ps1 -NoAutostart
-   ```
+```text
+Install NerdiumShell (Nerdium), a Windows desktop shell that runs Omarchy themes, on this PC. Its
+repository is https://github.com/elazarza/nerdiumshell.
 
-   Success ends with `Nerdium <version> is installed.`; a failure throws with the reason.
-4. **Verify.** Until a new shell starts, call the command by full path:
+Rules:
+1. Ask me before installing. Tell me it hides the Windows taskbar while it runs, sets the wallpaper,
+   installs a font for my account and changes my user PATH. Ask separately whether it should start
+   when I sign in.
+2. Never run anything elevated. If Windows shows a permission (UAC) prompt for the Microsoft Visual
+   C++ runtime, tell me to approve it myself; never approve or bypass it.
+3. Install with PowerShell (from a POSIX shell, wrap each line in powershell -NoProfile -Command "..."):
+     irm https://raw.githubusercontent.com/elazarza/nerdiumshell/main/install.ps1 -OutFile $env:TEMP\nerdium-install.ps1
+     powershell -NoProfile -ExecutionPolicy Bypass -File $env:TEMP\nerdium-install.ps1 -NoAutostart
+   (leave out -NoAutostart only if I said yes to starting at sign-in). Success ends with
+   "Nerdium <version> is installed."
+4. Verify, calling the command by full path until a new shell starts:
+     & "$env:LOCALAPPDATA\Programs\Nerdium\bin\nerdium.cmd" doctor
+   Every line must say "ok" and the running line must end in "error=none"; each FAIL line prints
+   its fix. Take a screenshot of the bar if you can.
+5. Tell me what you verified and what you could not. Then show me how to open the Nerdium menu:
+   Win+Alt+Space, the NerdiumShell button in the control center, or a right click on Start.
+Full guide: https://github.com/elazarza/nerdiumshell/blob/main/docs/agents/README.md
+```
 
-   ```powershell
-   & "$env:LOCALAPPDATA\Programs\Nerdium\bin\nerdium.cmd" doctor
-   ```
+**Make a theme with me and share it:**
 
-   Every line must say `ok` (exit code 0), and the running line must end in `error=none`. Each
-   `FAIL` line prints its fix.
-5. **Operate** with `nerdium theme catalog | install <name> | set <name>`, `nerdium status`,
-   `nerdium reload`, `nerdium stop`. The bar is `%USERPROFILE%\.config\nerdium\shell.qml` (saving
-   reloads it; keep `exclusive: true` on the panel). Never edit the generated `theme.qml`; put
-   tweaks in `theme.overrides.toml` and run `nerdium theme apply`.
-6. **Report honestly.** Say what you verified (doctor output, a screenshot of the bar) and what you
-   could not ("not checked visually"). A wallpaper reset by a work policy is not yours to fix.
-7. **Licences.** Do not bundle theme wallpapers without a proven licence (`themes/README.md`), and do
-   not copy Quickshell source code (`docs/nerdium/upstream.md`).
+```text
+Help me make a theme for NerdiumShell (Nerdium) on Windows and share it with the community. A Nerdium
+theme is an Omarchy theme. Guide: https://github.com/elazarza/nerdiumshell/blob/main/docs/community/theme-guide.md
+
+1. Ask me what I want: a mood, colours, a wallpaper or a picture to take the palette from, light or
+   dark, how transparent the bar should be.
+2. Run `nerdium theme new <name>` in a folder I choose. Fill in colors.toml (accent, background,
+   lighter_background, foreground, selection, muted, red, green, yellow and the rest), shell.bar.toml
+   and shell.popups.toml. Check contrast: text must read clearly on background and on
+   lighter_background.
+3. Wallpapers go in backgrounds\ (1-name.png, 2-name.png, ...). Only use images I made, images you
+   generate for me, or images under a licence that allows sharing (CC0, CC BY, MIT). Never take
+   images from wallpaper sites or search results. Credit every image in the README (file, author,
+   source, licence).
+4. Try it: `nerdium theme install <folder>`; after a change `nerdium theme remove <name>`, then
+   install again. Show me a screenshot and adjust until I am happy.
+5. Fill in README.md and LICENSE (MIT unless I choose otherwise) with my name.
+6. Share it, asking before each step that publishes anything: create a GitHub repository named
+   omarchy-<name>-theme, push it, add the topics nerdium-theme and omarchy-theme, add a preview.png
+   screenshot, and post it in https://github.com/elazarza/nerdiumshell/discussions/categories/show-and-tell.
+   If I want it in Nerdium's built-in library, open
+   https://github.com/elazarza/nerdiumshell/issues/new?template=theme-submission.yml with the
+   licence of the configuration and of every wallpaper.
+```
+
+**Change my setup** (anything the Nerdium menu can do, from a sentence):
+
+```text
+I use NerdiumShell (Nerdium) on Windows. Change my setup as I describe below. Settings live in
+%USERPROFILE%\.config\nerdium\nerdium.json (bar position/style/size/indicators, dock position and
+merge with the bar, icon pack, background rotation, menu hotkey); edit that file and the bar updates
+by itself. Themes: `nerdium theme catalog`, `nerdium theme install <name>`, `nerdium theme set <name>`.
+Never edit theme.qml (it is generated); put theme tweaks in theme.overrides.toml and run
+`nerdium theme apply`. After a change run `nerdium status` (it must end in error=none) and tell me
+what changed. Reference: https://github.com/elazarza/nerdiumshell/blob/main/docs/agents/README.md
+
+What I want:
+```
 
 Skills for Claude Code (`nerdium` to install and operate, `waku-shell` to build or port a shell):
 
@@ -121,7 +161,8 @@ nerdium theme set hermarchy
 nerdium theme wallpaper next
 ```
 
-Click the Windows mark on the left of the bar for the Start menu (or press the Windows key).
+Click the Windows mark on the left of the bar for the Start menu (or press the Windows key). Press
+**Win+Alt+Space** (or right-click the Windows mark) for the [Nerdium menu](#the-nerdium-menu).
 
 ## Themes
 
@@ -157,35 +198,38 @@ fontSize = 14
 
 How themes are chosen and checked, and how to add one: [docs/nerdium/themes.md](docs/nerdium/themes.md).
 
+## The Nerdium menu
+
+**Win+Alt+Space**, the **NerdiumShell** button in the control center, or a **right click on Start**
+opens the Nerdium menu, Omarchy style, in your theme's colours:
+
+| Menu | Inside |
+| --- | --- |
+| Apps | search and start any app |
+| Appearance | **Theme** and **Background** pickers (big preview cards), **Background Rotation** (a timer, a different picture per screen, shuffle, add your own), **Font**, **Icons** (Fluent, Classic, Nerd, Text), **Menu Bar** (position top/bottom/left/right, opaque/glassy/clear, size, which indicators and the clock format), **Dock** (merged into the bar like the Windows taskbar, or a separate dock on any edge; icon size) |
+| Monitor | a btop-style system monitor: CPU and every core, memory, disks, network, processes |
+| Trigger, Setup, Install, Remove, Update, Learn, System | screenshot and toggles, start at sign-in and config files, themes and fonts, updates, docs, lock / sleep / restart / shut down |
+
+The choices are saved in `%USERPROFILE%\.config\nerdium\nerdium.json`, which you can also edit by
+hand. Everything about the menu, its settings, the rotator, icon packs and the monitor:
+[docs/nerdium/menu.md](docs/nerdium/menu.md).
+
 ## Your bar
 
-The bar is `%USERPROFILE%\.config\nerdium\shell.qml`. Save the file and the bar reloads. The default:
+The bar is built by the Nerdium shell (the `nerdium` folder in your config, replaced on update) and
+set up from the menu. `%USERPROFILE%\.config\nerdium\shell.qml` just loads it:
 
 ```qml
-import waku
-import waku.widgets
-import "widgets"
+import "nerdium" as Nerdium
 
-ShellRoot {
-    Panel {
-        edge: Panel.Bottom          // Top, Bottom, Left or Right
-        thickness: 40
-        exclusive: true             // maximised windows stop at the bar
-        backdrop: Backdrop.Blur
-        content: PanelLayout {
-            start:  [ StartButton {}, Workspaces { hideEmpty: true }, Taskbar { iconSize: 18 } ]
-            center: [ Clock {} ]
-            end:    [ Tray {}, Media {}, Wifi {}, Bluetooth {}, Volume {}, Battery {},
-                      Cpu {}, Memory {}, Notifications {}, ControlCenter {} ]
-        }
-    }
-}
+Nerdium.Shell {}
 ```
 
-Built-in widgets: `ActiveLayout`, `Battery`, `Bluetooth`, `Calendar`, `Clock`, `ControlCenter`,
-`Cpu`, `GitHub`, `Media`, `Memory`, `Notifications`, `Taskbar`, `Tray`, `Volume`,
-`WallpaperGallery`, `Wallpapers`, `Wifi`, `Workspaces`. Your own widgets go in `widgets\`
-(`StartButton.qml` is one). `nerdium reset-config` restores the default bar.
+To build a bar of your own, replace `shell.qml` with any waku shell. Built-in widgets:
+`ActiveLayout`, `Battery`, `Bluetooth`, `Calendar`, `Clock`, `ControlCenter`, `Cpu`, `GitHub`,
+`Media`, `Memory`, `Notifications`, `Taskbar`, `Tray`, `Volume`, `WallpaperGallery`, `Wallpapers`,
+`Wifi`, `Workspaces`; your own go in `widgets\`. `nerdium reset-config` restores the Nerdium shell
+and default settings.
 
 Nerdium also runs **Quickshell shells**: copy one into the config home. What maps to Windows and
 what cannot: [docs/shells.md](docs/shells.md). Ready-made ports:
@@ -198,6 +242,10 @@ what cannot: [docs/shells.md](docs/shells.md). Ready-made ports:
 | --- | --- |
 | `nerdium start` / `stop` / `restart` | start or stop the shell (stopping brings the taskbar back) |
 | `nerdium reload` | reload `shell.qml` and `theme.qml` |
+| `nerdium menu` / `themes` / `backgrounds` / `monitor` | open the Nerdium menu, the theme or background picker, the monitor |
+| `nerdium theme rotate [-PerMonitor]` | rotate the background now (the menu sets up automatic rotation) |
+| `nerdium theme wallpaper add` / `folder` | add your own backgrounds to the active theme |
+| `nerdium theme font "<family>"` / `default` | the bar's font |
 | `nerdium status` | running state and the last config error |
 | `nerdium doctor` | check the whole install |
 | `nerdium theme catalog` | the theme library, with what is installed and active |

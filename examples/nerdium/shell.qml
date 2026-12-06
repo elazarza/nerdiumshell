@@ -1,48 +1,8 @@
-// Your bar: one bar on the bottom edge of every screen, standing in for the Windows taskbar.
-// The look (colours, fonts, wallpaper) comes from the active theme: `nerdium theme set <name>`
-// rewrites theme.qml and never touches this file.
-import waku
-import waku.widgets
-import "widgets"
+// Nerdium. The bar, dock, menu and the rest are in the nerdium folder beside this file (Nerdium's
+// own, replaced on update); what you can change is in nerdium.json, which the Nerdium menu edits
+// (Win+Alt+Space, the NerdiumShell button in the control center, or a right click on Start).
+//
+// To build your own bar instead, replace this file: any waku or Quickshell shell runs here.
+import "nerdium" as Nerdium
 
-ShellRoot {
-    Panel {
-        edge: Panel.Bottom
-        thickness: 40
-        // Reserve the strip, so maximised windows stop above the bar instead of under it.
-        exclusive: true
-        backdrop: Backdrop.Blur
-        content: PanelLayout {
-            start: [
-                StartButton {},
-                // qmllint disable required
-                Workspaces { hideEmpty: true },
-                // qmllint enable required
-                Taskbar {
-                    iconSize: 18
-                    grouping: true
-                    tooltip: true
-                    indicator: true
-                    idleOpacity: 0.55
-                    showOnlyVisible: true
-                }
-            ]
-            center: [
-                Clock { format: "ddd d MMM   HH:mm" }
-            ]
-            end: [
-                Tray { iconSize: 16; unpinnedInPopup: true },
-                Media {},
-                // Its icons are drawn in JetBrainsMono Nerd Font ("waku-theme fonts").
-                Wifi {},
-                Bluetooth {},
-                Volume {},
-                Battery {},
-                Cpu {},
-                Memory {},
-                Notifications {},
-                ControlCenter {}
-            ]
-        }
-    }
-}
+Nerdium.Shell {}

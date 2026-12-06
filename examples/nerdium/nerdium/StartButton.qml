@@ -1,24 +1,32 @@
-// The Start button: a Windows mark drawn in the theme's accent. A click opens the Start menu,
-// the same as the Windows key. Drawn with rectangles, so it needs no icon font.
-//
-//     StartButton { size: 14 }
 pragma ComponentBehavior: Bound
 import QtQuick
 import waku
 import waku.widgets
 import waku.services
 
+// The Start button: the icon pack's Windows glyph in the theme's accent, or a drawn four-square
+// mark when the pack has none. A click opens the Start menu (as the Windows key does); a right
+// click opens the Nerdium menu.
 Pill {
     id: root
 
+    property string glyph: ""
+    property string glyphFont: ""
     property int size: 14
     property color markColor: Theme.accent
     readonly property int gap: Math.max(1, Math.round(size / 10))
 
-    tooltip: "Start"
+    signal menuRequested
+
+    tooltip: "Start (right click: Nerdium)"
+    icon: glyph
+    iconFont: glyphFont !== "" ? glyphFont : Theme.iconFont
+    iconColor: markColor
     onClicked: opener.run()
+    onRightClicked: root.menuRequested()
 
     Item {
+        visible: root.glyph === ""
         anchors.verticalCenter: parent.verticalCenter
         width: root.size
         height: root.size
@@ -40,7 +48,7 @@ Pill {
         }
     }
 
-    // Ctrl+Esc opens Start even while waku hides the Windows taskbar.
+    // Ctrl+Esc opens Start even while the Windows taskbar is hidden.
     ShellProcess {
         id: opener
         program: "powershell.exe"

@@ -14,6 +14,7 @@ Install for the current user, no admin: `irm https://raw.githubusercontent.com/e
 
 - [README](README.md): install, themes, the bar, commands, troubleshooting
 - [Installing](docs/nerdium/install.md)
+- [The Nerdium menu and nerdium.json settings](docs/nerdium/menu.md): bar, dock, icon packs, background rotation, monitor
 - [Themes](docs/nerdium/themes.md) and the [theme library policy](themes/README.md)
 - [Quickshell compatibility](docs/shells.md)
 - [QML reference](docs/wiki/QML-reference.md)

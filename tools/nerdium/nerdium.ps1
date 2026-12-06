@@ -13,6 +13,7 @@
 
 .EXAMPLE
     nerdium start | stop | restart | reload | status
+    nerdium menu | themes | backgrounds | monitor   # open them on the running shell
     nerdium theme catalog | install <name> | set <name> | list | wallpaper next
     nerdium theme search <term> | new <name>   # community themes; start your own
     nerdium autostart on | off
@@ -115,7 +116,8 @@ function Reset-Config {
     $example = Join-Path $Home_ 'examples\nerdium'
     New-Item -ItemType Directory -Force $ConfigHome | Out-Null
     Copy-Item -Recurse -Force (Join-Path $example '*') $ConfigHome
-    Write-Host "Wrote the default bar to $ConfigHome (themes and theme.qml were kept)."
+    Remove-Item -LiteralPath (Join-Path $ConfigHome 'nerdium.json') -ErrorAction SilentlyContinue
+    Write-Host "Wrote the default bar to $ConfigHome and reset nerdium.json (themes and theme.qml were kept)."
 }
 
 switch ($Command) {
@@ -123,6 +125,10 @@ switch ($Command) {
     'stop' { Stop-Nerdium }
     'restart' { Stop-Nerdium; Start-Nerdium }
     'reload' { & $Wakuc reload }
+    { $_ -in 'menu', 'themes', 'backgrounds', 'monitor' } {
+        if (-not (Test-Running)) { throw 'Nerdium is not running (nerdium start).' }
+        & $Wakuc call nerdium $Command
+    }
     'status' { if (Test-Running) { & $Wakuc status } else { Write-Host 'Nerdium is not running.' } }
     'theme' { & $ThemeTool @Rest }
     'autostart' { Set-Autostart $(if ($Rest) { $Rest[0] } else { '' }) }

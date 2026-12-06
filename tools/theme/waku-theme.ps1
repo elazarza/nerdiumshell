@@ -33,16 +33,29 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('install', 'set', 'list', 'catalog', 'search', 'new', 'current', 'update', 'remove', 'wallpaper', 'apply', 'fonts', 'help')]
+    [ValidateSet('install', 'set', 'list', 'catalog', 'search', 'new', 'current', 'update', 'remove', 'wallpaper', 'rotate', 'font', 'apply', 'fonts', 'help')]
     [string]$Command = 'help',
 
     [Parameter(Position = 1)]
     [string]$Target,
 
+    # wallpaper set|add|remove: the files.
+    [Parameter(Position = 2, ValueFromRemainingArguments = $true)]
+    [string[]]$Rest,
+
     # install: download only, do not switch to the theme.
     [switch]$NoSet,
     # set/apply: keep the current wallpaper.
-    [switch]$NoWallpaper
+    [switch]$NoWallpaper,
+    # list, catalog, wallpaper list: machine-readable output (the Nerdium menu reads it).
+    [switch]$Json,
+    # rotate: only when the last rotation is at least -Minutes old.
+    [switch]$IfDue,
+    [double]$Minutes = 30,
+    # rotate: a different wallpaper on each screen.
+    [switch]$PerMonitor,
+    # rotate: in name order instead of a shuffled playlist.
+    [switch]$NoShuffle
 )
 
 $ErrorActionPreference = 'Stop'
@@ -309,11 +322,19 @@ $($lines -join "`n")
 
 # ---------------------------------------------------------------- wallpaper
 
+# Your own extra wallpapers for a theme live beside the config, so updating or reinstalling the
+# theme keeps them: <config home>\backgrounds\<theme>.
+function Get-ExtrasDir([string]$Theme) { return (Join-Path (Join-Path $ConfigHome 'backgrounds') $Theme) }
+
+# The theme's wallpapers, then your extras, each in name order.
 function Get-Wallpapers([string]$Dir) {
-    $bg = Join-Path $Dir 'backgrounds'
-    if (-not (Test-Path $bg)) { return @() }
-    return @(Get-ChildItem $bg -File | Where-Object { $_.Extension -match '^\.(png|jpe?g|bmp|webp)$' } |
-             Sort-Object Name | Select-Object -ExpandProperty FullName)
+    $out = @()
+    foreach ($bg in @((Join-Path $Dir 'backgrounds'), (Get-ExtrasDir (Split-Path -Leaf $Dir)))) {
+        if (-not (Test-Path $bg)) { continue }
+        $out += @(Get-ChildItem $bg -File | Where-Object { $_.Extension -match '^\.(png|jpe?g|bmp|webp)$' } |
+                  Sort-Object Name | Select-Object -ExpandProperty FullName)
+    }
+    return $out
 }
 
 function Test-WakuRunning { return [bool](Get-Process waku -ErrorAction SilentlyContinue) }
@@ -619,31 +640,230 @@ function Invoke-Update([string]$Name) {
     if ($current -and $names -contains $current) { $script:NoWallpaper = $true; Invoke-Apply $current }
 }
 
-function Invoke-Wallpaper([string]$Which) {
+function Write-Json($Value) {
+    # One line of UTF-8 JSON on stdout, for the Nerdium menu.
+    [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+    [Console]::Out.WriteLine(($Value | ConvertTo-Json -Depth 6 -Compress))
+}
+
+# Picks image files: the paths given, or an Open dialog when none are.
+function Select-Images([string[]]$Paths) {
+    if ($Paths) { return @($Paths | Where-Object { Test-Path -LiteralPath $_ } | ForEach-Object { (Resolve-Path -LiteralPath $_).Path }) }
+    Add-Type -AssemblyName System.Windows.Forms
+    $dialog = New-Object System.Windows.Forms.OpenFileDialog
+    $dialog.Title = 'Add backgrounds'
+    $dialog.Filter = 'Images (*.png;*.jpg;*.jpeg;*.bmp;*.webp)|*.png;*.jpg;*.jpeg;*.bmp;*.webp'
+    $dialog.Multiselect = $true
+    $dialog.InitialDirectory = [Environment]::GetFolderPath('MyPictures')
+    if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return @() }
+    return @($dialog.FileNames)
+}
+
+function Invoke-Wallpaper([string]$Which, [string[]]$Files) {
     $current = Get-CurrentTheme
     if (-not $current) { throw 'No theme is active.' }
-    $walls = Get-Wallpapers (Get-ThemeDir $current)
-    if ($walls.Count -eq 0) { throw "'$current' has no backgrounds." }
+    $walls = @(Get-Wallpapers (Get-ThemeDir $current))
+    $extras = Get-ExtrasDir $current
     $now = if (Test-Path $StateFile) { ([IO.File]::ReadAllText($StateFile)).Trim() } else { '' }
-    $i = [Array]::IndexOf($walls, $now)
     switch ($Which) {
-        'previous' { $i = if ($i -le 0) { $walls.Count - 1 } else { $i - 1 } }
-        'list' { $walls | ForEach-Object { if ($_ -eq $now) { "* $(Split-Path -Leaf $_)" } else { "  $(Split-Path -Leaf $_)" } }; return }
-        default { $i = ($i + 1) % $walls.Count }
+        'list' {
+            if ($Json) {
+                Write-Json ([ordered]@{
+                    theme   = $current
+                    current = $now
+                    extras  = $extras
+                    files   = @($walls | ForEach-Object { [ordered]@{ path = $_; name = (Split-Path -Leaf $_); extra = $_.StartsWith($extras, [StringComparison]::OrdinalIgnoreCase) } })
+                })
+            } else {
+                $walls | ForEach-Object { if ($_ -eq $now) { "* $(Split-Path -Leaf $_)" } else { "  $(Split-Path -Leaf $_)" } }
+            }
+            return
+        }
+        'set' {
+            $file = @($Files)[0]
+            if (-not $file -or -not (Test-Path -LiteralPath $file)) { throw 'Give an image file: waku-theme wallpaper set <file>' }
+            Set-Wallpaper (Resolve-Path -LiteralPath $file).Path
+            Write-Host "Wallpaper: $(Split-Path -Leaf $file)"
+            return
+        }
+        'add' {
+            $picked = Select-Images $Files
+            if ($picked.Count -eq 0) { Write-Host 'Nothing added.'; return }
+            New-Item -ItemType Directory -Force $extras | Out-Null
+            foreach ($f in $picked) { Copy-Item -LiteralPath $f -Destination $extras -Force }
+            Write-Host "Added $($picked.Count) background(s) to '$current' ($extras)."
+            return
+        }
+        'remove' {
+            foreach ($f in @($Files)) {
+                if (-not $f.StartsWith($extras, [StringComparison]::OrdinalIgnoreCase)) { throw "Only your own backgrounds can be removed (those in $extras)." }
+                Remove-Item -LiteralPath $f -Force
+                Write-Host "Removed $(Split-Path -Leaf $f)."
+            }
+            return
+        }
+        'folder' { New-Item -ItemType Directory -Force $extras | Out-Null; Invoke-Item $extras; return }
     }
+    if ($walls.Count -eq 0) { throw "'$current' has no backgrounds." }
+    $i = [Array]::IndexOf($walls, $now)
+    if ($Which -eq 'previous') { $i = if ($i -le 0) { $walls.Count - 1 } else { $i - 1 } } else { $i = ($i + 1) % $walls.Count }
     Set-Wallpaper $walls[$i]
     Write-Host "Wallpaper: $(Split-Path -Leaf $walls[$i])"
 }
 
+# ---------------------------------------------------------------- rotation (from wallrotate)
+#
+# The same bookkeeping as github.com/elazarza/wallrotate: a shuffled playlist kept as a seed and a
+# cursor (no repeats until every wallpaper has been shown, then a new shuffle), the time of the
+# last rotation (so a rotation missed while the PC was off happens on the next start), and per
+# screen wallpapers through the shell's IDesktopWallpaper.
+
+$RotateFile = Join-Path $ThemesDir '.rotate.json'
+
+function Initialize-DesktopWallpaper {
+    if ('NerdiumDesktopWallpaper' -as [type]) { return }
+    Add-Type -TypeDefinition @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+[StructLayout(LayoutKind.Sequential)] public struct NerdiumRect { public int Left, Top, Right, Bottom; }
+[ComImport, Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IDesktopWallpaper {
+    void SetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string monitorID, [MarshalAs(UnmanagedType.LPWStr)] string wallpaper);
+    [return: MarshalAs(UnmanagedType.LPWStr)] string GetWallpaper([MarshalAs(UnmanagedType.LPWStr)] string monitorID);
+    [return: MarshalAs(UnmanagedType.LPWStr)] string GetMonitorDevicePathAt(uint monitorIndex);
+    uint GetMonitorDevicePathCount();
+    NerdiumRect GetMonitorRECT([MarshalAs(UnmanagedType.LPWStr)] string monitorID);
+    void SetBackgroundColor(uint color);
+    uint GetBackgroundColor();
+    void SetPosition(int position);
+    int GetPosition();
+}
+[ComImport, Guid("C2CF3110-460E-4fc1-B9D0-8A1C0C9CC4BD")] class DesktopWallpaperClass { }
+public static class NerdiumDesktopWallpaper {
+    static IDesktopWallpaper Api() { return (IDesktopWallpaper)new DesktopWallpaperClass(); }
+    // Active screens, left to right then top to bottom (detached ones have no rectangle).
+    public static string[] Monitors() {
+        var api = Api();
+        var list = new List<KeyValuePair<NerdiumRect, string>>();
+        uint n = api.GetMonitorDevicePathCount();
+        for (uint i = 0; i < n; i++) {
+            string id = api.GetMonitorDevicePathAt(i);
+            if (string.IsNullOrEmpty(id)) continue;
+            try {
+                NerdiumRect r = api.GetMonitorRECT(id);
+                if (r.Right > r.Left && r.Bottom > r.Top) list.Add(new KeyValuePair<NerdiumRect, string>(r, id));
+            } catch { }
+        }
+        list.Sort((a, b) => a.Key.Left != b.Key.Left ? a.Key.Left.CompareTo(b.Key.Left) : a.Key.Top.CompareTo(b.Key.Top));
+        var ids = new string[list.Count];
+        for (int i = 0; i < list.Count; i++) ids[i] = list[i].Value;
+        return ids;
+    }
+    public static void Set(string monitor, string file) { var api = Api(); api.SetPosition(4 /* fill */); api.SetWallpaper(monitor, file); }
+}
+'@
+}
+
+# The playlist order for a seed: Fisher-Yates over the pool in name order.
+function Get-Shuffled([string[]]$Pool, [int]$Seed) {
+    $order = [string[]]$Pool.Clone()
+    $rng = New-Object System.Random $Seed
+    for ($i = $order.Length - 1; $i -gt 0; $i--) {
+        $j = $rng.Next($i + 1)
+        $t = $order[$i]; $order[$i] = $order[$j]; $order[$j] = $t
+    }
+    return , $order
+}
+
+function Invoke-Rotate {
+    $current = Get-CurrentTheme
+    if (-not $current) { throw 'No theme is active.' }
+    $pool = @(Get-Wallpapers (Get-ThemeDir $current))
+    if ($pool.Count -eq 0) { Write-Host "'$current' has no backgrounds."; return }
+
+    $state = if (Test-Path $RotateFile) { Get-Content -Raw -Encoding UTF8 $RotateFile | ConvertFrom-Json } else { $null }
+    $nowUnix = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    if ($IfDue -and $state -and $state.theme -eq $current -and ($nowUnix - [long]$state.lastRotate) -lt ($Minutes * 60)) { return }
+
+    # A new theme or a changed pool starts a new playlist.
+    $fresh = -not $state -or $state.theme -ne $current -or [int]$state.poolLen -ne $pool.Count -or [bool]$state.shuffle -ne (-not $NoShuffle)
+    $seed = if ($fresh) { Get-Random -Maximum ([int]::MaxValue) } else { [int]$state.seed }
+    $cursor = if ($fresh) { 0 } else { [int]$state.cursor }
+
+    $screens = @('')
+    if ($PerMonitor) {
+        try { Initialize-DesktopWallpaper; $screens = @([NerdiumDesktopWallpaper]::Monitors()) } catch { $screens = @('') }
+        if ($screens.Count -eq 0) { $screens = @('') }
+    }
+    $order = if ($NoShuffle) { $pool } else { Get-Shuffled $pool $seed }
+    $chosen = @()
+    foreach ($screen in $screens) {
+        if ($cursor -ge $order.Count) {
+            # End of the playlist: shuffle again, so the next cycle has a new order.
+            $seed = Get-Random -Maximum ([int]::MaxValue); $cursor = 0
+            $order = if ($NoShuffle) { $pool } else { Get-Shuffled $pool $seed }
+        }
+        $file = $order[$cursor]; $cursor++
+        if ($screen) { [NerdiumDesktopWallpaper]::Set($screen, $file) } else { Set-Wallpaper $file }
+        $chosen += $file
+    }
+    Write-Utf8 $StateFile $chosen[0]
+    $newState = [ordered]@{ theme = $current; seed = $seed; cursor = $cursor; poolLen = $pool.Count; shuffle = (-not $NoShuffle); lastRotate = $nowUnix; screens = $chosen }
+    Write-Utf8 $RotateFile (($newState | ConvertTo-Json -Depth 4) + "`n")
+    Write-Host ("Rotated: " + (($chosen | ForEach-Object { Split-Path -Leaf $_ }) -join ', '))
+}
+
+# ---------------------------------------------------------------- font
+
+# fontFamily in theme.overrides.toml (kept across themes), then the active theme again.
+function Set-ThemeFont([string]$Family) {
+    if (-not $Family) { throw 'Give a font family, or "default": waku-theme font "JetBrainsMono NF"' }
+    $file = Join-Path $ConfigHome 'theme.overrides.toml'
+    $lines = if (Test-Path $file) { @([IO.File]::ReadAllLines($file) | Where-Object { $_ -notmatch '^\s*fontFamily\s*=' }) } else { @() }
+    if ($Family -ne 'default') { $lines += "fontFamily = `"$Family`"" }
+    Write-Utf8 $file (($lines -join "`n") + "`n")
+    $c = Get-CurrentTheme
+    if ($c) { $script:NoWallpaper = $true; Invoke-Apply $c }
+    Write-Host $(if ($Family -eq 'default') { 'Font: the theme default.' } else { "Font: $Family" })
+}
+
 switch ($Command) {
     'install' { Invoke-Install $Target }
-    'catalog' { Show-Catalog }
+    'catalog' {
+        if ($Json) {
+            $installed = Get-ThemeNames
+            Write-Json @(Get-Library | ForEach-Object { [ordered]@{ name = $_.name; title = $_.title; tier = $_.tier; repo = $_.repo; stars = $_.stars; installed = ($installed -contains $_.name) } })
+        } else { Show-Catalog }
+    }
     'search' { Find-Themes $Target }
     'new' { New-Theme $Target }
     'set' { Invoke-Apply $Target }
     'apply' { $n = if ($Target) { $Target } else { Get-CurrentTheme }; Invoke-Apply $n }
     'list' {
         $current = Get-CurrentTheme
+        if ($Json) {
+            $lib = Get-Library
+            Write-Json @(Get-ThemeNames | ForEach-Object {
+                $dir = Get-ThemeDir $_
+                $entry = $lib | Where-Object name -eq $_ | Select-Object -First 1
+                $walls = @(Get-Wallpapers $dir)
+                $preview = @('preview.png', 'preview.jpg', 'preview.webp', 'preview-full.png') | ForEach-Object { Join-Path $dir $_ } | Where-Object { Test-Path $_ } | Select-Object -First 1
+                $p = try { Get-Palette $dir } catch { $null }
+                [ordered]@{
+                    name       = $_
+                    title      = if ($entry) { $entry.title } else { (Get-Culture).TextInfo.ToTitleCase(($_ -replace '-', ' ')) }
+                    current    = ($_ -eq $current)
+                    preview    = if ($preview) { $preview } else { '' }
+                    wallpaper  = if ($walls.Count) { $walls[0] } else { '' }
+                    wallpapers = $walls.Count
+                    accent     = if ($p) { Format-Color $p.Accent } else { '' }
+                    background = if ($p) { Format-Color $p.Background } else { '' }
+                    foreground = if ($p) { Format-Color $p.Foreground } else { '' }
+                }
+            })
+            return
+        }
         foreach ($n in Get-ThemeNames) { if ($n -eq $current) { "* $n" } else { "  $n" } }
     }
     'current' { $c = Get-CurrentTheme; if ($c) { $c } else { Write-Host 'No theme is active.'; exit 1 } }
@@ -654,7 +874,9 @@ switch ($Command) {
         Remove-Item -Recurse -Force $dir
         Write-Host "Removed '$Target'."
     }
-    'wallpaper' { Invoke-Wallpaper $(if ($Target) { $Target } else { 'next' }) }
+    'wallpaper' { Invoke-Wallpaper $(if ($Target) { $Target } else { 'next' }) $Rest }
+    'rotate' { Invoke-Rotate }
+    'font' { Set-ThemeFont $Target }
     'fonts' {
         Install-NerdFont
         # Re-apply in a new process: this one's font list predates the install.

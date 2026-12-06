@@ -68,7 +68,10 @@ height shrinks by the bar's thickness when `exclusive: true`).
 | --- | --- | --- |
 | `%LOCALAPPDATA%\Programs\Nerdium` (`$env:NERDIUM_HOME`) | installer | replaced on update; do not edit |
 | `%USERPROFILE%\.config\nerdium` (`$env:WAKU_CONFIG_HOME`) | user | config home |
-| `...\shell.qml` | user | the bar layout; saving reloads the bar |
+| `...\nerdium.json` | user, the Nerdium menu | **the settings**: bar position/style/size/indicators/clock, dock (merged or separate, edge, icon size), icon pack, background rotation, menu hotkey. Saving applies it live. Reference: `docs\nerdium\menu.md` |
+| `...\shell.qml` | user | loads the Nerdium shell (`Nerdium.Shell {}`); replace it only to build a bar from scratch |
+| `...\nerdium\` | installer | the Nerdium shell (bar, dock, menu, pickers, monitor); **replaced on update, do not edit** |
+| `...\backgrounds\<theme>\` | user | backgrounds the user added to a theme (kept across theme updates) |
 | `...\theme.qml` | `nerdium theme` | **generated**; edits are overwritten on the next `theme set` |
 | `...\theme.overrides.toml` | user | ThemeSpec keys applied on top of every theme |
 | `...\widgets\*.qml` | user | custom widgets, used as `TypeName {}` after `import "widgets"` |
@@ -84,13 +87,21 @@ sets the wallpaper and reloads the bar. Verify: `nerdium theme current`.
 **Install an outside theme.** `nerdium theme install https://github.com/<owner>/<repo>`. It must
 have `colors.toml` (Omarchy 4) or `alacritty.toml` (Omarchy 3), else it is refused.
 
-**Change the bar.** Edit `shell.qml`. Keep `exclusive: true` on the panel that replaces the
-taskbar, or maximised windows go under it. After saving, `nerdium status` must end in
-`error=none`; on an error the previous bar stays and the message names the file and line. Widgets
-and their properties: the QML files in `%LOCALAPPDATA%\Programs\Nerdium\modules\waku\widgets`
-(each has a usage comment at the top) and `docs\wiki\QML-reference.md`.
+**Change the bar or dock.** Edit `nerdium.json` (read it first; keep it valid JSON; change only
+the keys asked for). Examples: bar on top `{"bar":{"edge":"top"}}`; a separate dock at the bottom
+`{"dock":{"merged":false,"edge":"bottom"}}`; hide the CPU `{"bar":{"indicators":{"cpu":false}}}`;
+12-hour clock `{"bar":{"clockFormat":"ddd d MMM   h:mm AP"}}`; Nerd icons `{"icons":"nerd"}`;
+rotate backgrounds every hour on each screen `{"rotation":{"enabled":true,"minutes":60,"perMonitor":true}}`.
+The bar follows on save. Then `nerdium status` must end in `error=none`. All keys:
+`docs\nerdium\menu.md`.
 
-**Move the bar.** `edge: Panel.Top | Panel.Bottom | Panel.Left | Panel.Right` on the `Panel`.
+**Open the menu, pickers or monitor for the user.** `nerdium menu`, `nerdium themes`,
+`nerdium backgrounds`, `nerdium monitor`.
+
+**Build a bar from scratch** (only when asked): replace `shell.qml` with a waku shell. Keep
+`exclusive: true` on the panel that replaces the taskbar. On an error the previous bar stays and
+`nerdium status` names the file and line. Widgets: the QML files in
+`%LOCALAPPDATA%\Programs\Nerdium\modules\waku\widgets` and `docs\wiki\QML-reference.md`.
 
 **Tweak a theme.** Put keys in `theme.overrides.toml`, then `nerdium theme apply`. Do not edit
 `theme.qml`.

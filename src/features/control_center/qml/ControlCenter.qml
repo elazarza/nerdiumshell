@@ -45,6 +45,11 @@ Pill {
     property int thumbnailSize: 64
     property string powerPlanTitle: "Power Plan"
     property string powerModeTitle: "Power Mode"
+    // Extra round buttons in the account row, before Settings and Power: each { id, glyph } (a
+    // glyph of Theme.iconFont). A click closes the panel and emits extraButtonClicked(id).
+    property var extraButtons: []
+
+    signal extraButtonClicked(string id)
 
     // The panel is 360 px wide, as in Python YASB (.control-center-menu min-width).
     readonly property int panelWidth: 360
@@ -610,6 +615,20 @@ Pill {
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 8
+
+                    Repeater {
+                        model: root.extraButtons
+
+                        RoundButton {
+                            required property var modelData
+                            glyph: modelData.glyph
+                            onClicked: {
+                                root.openList = "";
+                                panel.close();
+                                root.extraButtonClicked(modelData.id);
+                            }
+                        }
+                    }
 
                     RoundButton {
                         glyph: ""

@@ -1,0 +1,114 @@
+import QtQuick
+import Quickshell.Io
+
+// Nerdium's settings: <config home>\nerdium.json, read over the defaults below. The menu changes
+// them with set(); the file is watched, so an edit by hand applies too.
+QtObject {
+    id: root
+
+    required property string path
+
+    readonly property var defaults: ({
+            "bar": {
+                "visible": true,
+                "edge": "bottom",
+                "style": "glassy",
+                "thickness": 40,
+                "clockFormat": "ddd d MMM   HH:mm",
+                "indicators": {
+                    "workspaces": true,
+                    "clock": true,
+                    "tray": true,
+                    "media": true,
+                    "wifi": true,
+                    "bluetooth": true,
+                    "volume": true,
+                    "battery": true,
+                    "cpu": true,
+                    "memory": true,
+                    "notifications": true,
+                    "controlCenter": true,
+                    "nerdium": false
+                }
+            },
+            "dock": {
+                "visible": true,
+                "merged": true,
+                "edge": "bottom",
+                "iconSize": 18,
+                "grouping": true,
+                "showStart": true
+            },
+            "icons": "fluent",
+            "rotation": {
+                "enabled": false,
+                "minutes": 30,
+                "perMonitor": true,
+                "shuffle": true
+            },
+            "menu": {
+                "hotkey": "win+alt+space"
+            }
+        })
+
+    property var data: defaults
+
+    // `over` laid over `base`, key by key; objects merge, everything else replaces.
+    function merged(base, over) {
+        if (over === null || over === undefined)
+            return base;
+        if (typeof over !== "object" || Array.isArray(over) || typeof base !== "object" || base === null)
+            return over;
+        const out = {};
+        for (const k in base)
+            out[k] = base[k];
+        for (const k in over)
+            out[k] = k in base ? merged(base[k], over[k]) : over[k];
+        return out;
+    }
+
+    function get(keyPath) {
+        let v = data;
+        for (const k of keyPath.split(".")) {
+            if (v === undefined || v === null)
+                return undefined;
+            v = v[k];
+        }
+        return v;
+    }
+
+    function set(keyPath, value) {
+        const copy = JSON.parse(JSON.stringify(data));
+        const keys = keyPath.split(".");
+        let o = copy;
+        for (let i = 0; i < keys.length - 1; ++i) {
+            if (typeof o[keys[i]] !== "object" || o[keys[i]] === null)
+                o[keys[i]] = {};
+            o = o[keys[i]];
+        }
+        o[keys[keys.length - 1]] = value;
+        data = copy;
+        store.setText(JSON.stringify(copy, null, 2) + "\n");
+    }
+
+    function toggle(keyPath) {
+        set(keyPath, !get(keyPath));
+    }
+
+    property FileView store: FileView {
+        id: store
+        path: root.path
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                root.data = root.merged(root.defaults, JSON.parse(text()));
+            } catch (e) {
+                console.warn("nerdium: nerdium.json is not valid JSON:", e);
+            }
+        }
+        // No file (never written, or deleted to start over): the defaults.
+        onLoadFailed: root.data = root.defaults
+    }
+}

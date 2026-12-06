@@ -1,0 +1,113 @@
+# The Nerdium menu
+
+Everything about the look and layout of Nerdium is one menu away. Open it with:
+
+- **Win+Alt+Space** (change it in `nerdium.json`, `menu.hotkey`);
+- the **NerdiumShell** button at the top of the control center (the sliders icon on the bar);
+- a **right click on the Start button**;
+- `nerdium menu` in a terminal (also `nerdium themes`, `nerdium backgrounds`, `nerdium monitor`).
+
+Type to filter, Up and Down to move, Enter or a click to pick, Right to open a submenu, Left or
+Backspace to go back, Escape or a click outside to close. A ✓ marks the current choice; toggles keep
+the menu open so you can change several.
+
+| Item | What it does |
+| --- | --- |
+| **Apps** | search and start any installed app |
+| **Appearance → Theme** | a carousel of your installed themes; Enter switches |
+| **Appearance → Background** | a carousel of the theme's backgrounds, plus a card to add your own |
+| **Appearance → Background Rotation** | rotate the backgrounds on a timer (below) |
+| **Appearance → Font** | any installed font for the bar and popups, or the theme's default |
+| **Appearance → Icons** | the icon pack (below) |
+| **Appearance → Menu Bar** | hide or show; position (top, bottom, left, right); background (opaque, glassy, clear); size; indicators (clock and its format, desktops, music, tray, Wi-Fi, Bluetooth, volume, battery, CPU, RAM, notifications, control center, a Nerdium button) |
+| **Appearance → Dock** | hide or show; **merge with the bar** (the Windows-taskbar layout: Start and app icons at the bar's start) or a separate dock with its own position; icon size; grouping; the Start button |
+| **Monitor** | the system monitor (below) |
+| **Trigger** | screenshot, do not disturb, light and dark mode, next background, reload |
+| **Setup** | start at sign-in, open the config folder, edit the bar, the settings or the theme tweaks, run the doctor |
+| **Install** | a theme from the library, a background, the Nerd Font, community themes |
+| **Remove** | a theme, one of your added backgrounds |
+| **Update** | Nerdium, your downloaded themes |
+| **Learn** | the manual, the theme guide, the community |
+| **System** | lock, sleep, sign out, restart, shut down, restart or quit Nerdium |
+
+The menu, the pickers and the monitor are drawn in the active theme's colours, font and border
+radius, and change with it.
+
+## Settings: nerdium.json
+
+The menu writes `%USERPROFILE%\.config\nerdium\nerdium.json`; you (or an agent) can edit it by hand
+and the bar follows when the file is saved. Missing keys take the defaults below; delete the file
+to go back to all of them.
+
+```json
+{
+  "bar": {
+    "visible": true,
+    "edge": "bottom",
+    "style": "glassy",
+    "thickness": 40,
+    "clockFormat": "ddd d MMM   HH:mm",
+    "indicators": {
+      "workspaces": true, "clock": true, "tray": true, "media": true, "wifi": true,
+      "bluetooth": true, "volume": true, "battery": true, "cpu": true, "memory": true,
+      "notifications": true, "controlCenter": true, "nerdium": false
+    }
+  },
+  "dock": {
+    "visible": true, "merged": true, "edge": "bottom",
+    "iconSize": 18, "grouping": true, "showStart": true
+  },
+  "icons": "fluent",
+  "rotation": { "enabled": false, "minutes": 30, "perMonitor": true, "shuffle": true },
+  "menu": { "hotkey": "win+alt+space" }
+}
+```
+
+| Key | Values |
+| --- | --- |
+| `bar.edge`, `dock.edge` | `top`, `bottom`, `left`, `right` |
+| `bar.style` | `opaque`, `glassy` (blur behind), `clear` |
+| `bar.clockFormat` | a [Qt date format](https://doc.qt.io/qt-6/qml-qtqml-qt.html#formatDateTime-method), e.g. `dddd h:mm AP` |
+| `dock.merged` | `true`: the dock's icons are in the bar; `false`: a separate dock on `dock.edge` |
+| `icons` | a pack in `%LOCALAPPDATA%\Programs\Nerdium\iconpacks`: `fluent`, `classic`, `nerd`, `text` |
+| `menu.hotkey` | e.g. `win+alt+space`, `alt+space`, `ctrl+shift+f5` |
+
+An indicator also hides itself when it has nothing to show (no battery, nothing playing).
+
+## Background rotation
+
+Ported from [wallrotate](https://github.com/elazarza/wallrotate): the theme's backgrounds, plus the
+ones you added, play as a shuffled playlist (no repeats until every one has been shown, then a new
+shuffle), each screen gets a different one when `perMonitor` is on, and a rotation that fell due
+while the PC was off happens when Nerdium starts.
+
+```powershell
+nerdium theme rotate -PerMonitor            # one rotation now
+nerdium theme wallpaper add                 # pick images to add to the active theme
+nerdium theme wallpaper folder              # open the folder of your added backgrounds
+```
+
+Your added backgrounds live in `%USERPROFILE%\.config\nerdium\backgrounds\<theme>`, so updating or
+reinstalling the theme keeps them.
+
+## Icon packs
+
+| Pack | Look |
+| --- | --- |
+| `fluent` | Windows 11 icons (Segoe Fluent Icons), the default |
+| `classic` | Windows 10 icons (Segoe MDL2 Assets) |
+| `nerd` | Linux and Omarchy style (JetBrainsMono Nerd Font) |
+| `text` | no icons, words only |
+
+A pack is one JSON file; make your own from [iconpacks/README.md](../../iconpacks/README.md).
+
+## The monitor
+
+CPU history and every core, memory and swap, disks, network up and down, and the processes (click
+a column heading to sort by it), btop style. It samples only while it is open.
+
+## For shell authors
+
+The Nerdium shell is the `nerdium` folder in the config home (`Nerdium.Shell {}` in `shell.qml`). It
+is replaced on every update, so build your own bar in `shell.qml` instead of editing it; you can
+still use its pieces (`Nerdium.Menu`, `Nerdium.Monitor`, `Nerdium.Carousel`) in your own shell.

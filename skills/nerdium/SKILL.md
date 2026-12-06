@@ -42,15 +42,18 @@ Until the user opens a new shell, call `nerdium.cmd` by its full path as above.
 | Outside theme | `nerdium theme install https://github.com/<owner>/<repo>` | it needs `colors.toml` or `alacritty.toml` |
 | Wallpaper | `nerdium theme wallpaper next` | prints the file name |
 | Icons are boxes | `nerdium theme fonts`, then `nerdium restart` | `nerdium doctor` font line ok |
-| Edit the bar | edit `%USERPROFILE%\.config\nerdium\shell.qml` | `nerdium status` ends in `error=none` |
+| Bar, dock, icons, rotation | edit `%USERPROFILE%\.config\nerdium\nerdium.json` (keys: `docs/nerdium/menu.md`) | `nerdium status` ends in `error=none` |
+| Show the user a picker | `nerdium menu`, `nerdium themes`, `nerdium backgrounds`, `nerdium monitor` | it opens on screen |
+| Add backgrounds | `nerdium theme wallpaper add <files>` | `nerdium theme wallpaper list` |
 | Default bar back | `nerdium reset-config` | `nerdium status` |
 | Taskbar back | `nerdium stop` | the Windows taskbar shows |
 | Autostart | `nerdium autostart on` / `off` (with consent) | `nerdium doctor` info line |
 | Update | `nerdium update` | `nerdium version` |
 | Remove | `nerdium uninstall` (`-RemoveConfig` deletes the config) | install folder gone |
 
-Bar basics: the `Panel` that replaces the taskbar keeps `exclusive: true`; `edge` is
-`Panel.Top | Bottom | Left | Right`; widgets go in `start`, `center` and `end` of `PanelLayout`.
-Widget files with usage comments: `%LOCALAPPDATA%\Programs\Nerdium\modules\waku\widgets\*.qml`.
+`nerdium.json` examples: `{"bar":{"edge":"top"}}`, `{"dock":{"merged":false,"edge":"bottom"}}`,
+`{"bar":{"indicators":{"cpu":false}}}`, `{"icons":"nerd"}`,
+`{"rotation":{"enabled":true,"minutes":60,"perMonitor":true}}`. Never edit the `nerdium` folder in
+the config home (replaced on update) or `theme.qml` (generated).
 
 To port a Quickshell shell or recreate a screenshot, use the `waku-shell` skill.
