@@ -1,0 +1,93 @@
+name: fork-sync
+# Keeps this fork on top of upstream waku (JanDeDobbeleer/waku): merges upstream main into main
+# every day. A clean merge is pushed; a conflict opens (or updates) an issue listing the files.
+#
+# GITHUB_TOKEN cannot push commits that touch .github/workflows, and upstream changes its
+# workflows often. Add a SYNC_TOKEN secret (a fine-grained token on this repo with Contents and
+# Workflows read/write) and the merge always goes through.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: fork-sync
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  merge-upstream:
+    if: github.repository != 'JanDeDobbeleer/waku'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Merge upstream main
+        id: merge
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/JanDeDobbeleer/waku.git
+          git fetch --no-tags upstream main
+          behind=$(git rev-list --count HEAD..upstream/main)
+          echo "behind=$behind" >> "$GITHUB_OUTPUT"
+          if [ "$behind" = "0" ]; then echo "Up to date."; exit 0; fi
+          if git merge --no-edit -m "chore: merge upstream waku ($behind commits)" upstream/main; then
+            echo "result=merged" >> "$GITHUB_OUTPUT"
+          else
+            git diff --name-only --diff-filter=U > conflicts.txt
+            git merge --abort
+            echo "result=conflict" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push
+        if: steps.merge.outputs.result == 'merged'
+        id: push
+        run: |
+          if git push origin HEAD:main 2> push.err; then
+            echo "Merged and pushed ${{ steps.merge.outputs.behind }} upstream commits."
+          else
+            cat push.err
+            if grep -qi workflow push.err; then
+              echo "reason=workflows" >> "$GITHUB_OUTPUT"
+            else
+              echo "reason=push" >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+
+      - name: Report
+        if: steps.merge.outputs.result == 'conflict' || steps.push.outputs.reason != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RESULT: ${{ steps.merge.outputs.result }}
+          REASON: ${{ steps.push.outputs.reason }}
+          BEHIND: ${{ steps.merge.outputs.behind }}
+        run: |
+          title="Upstream waku sync needs a hand"
+          {
+            echo "main is $BEHIND commits behind [upstream](https://github.com/JanDeDobbeleer/waku/compare/main...${{ github.repository_owner }}:waku:main)."
+            echo
+            if [ "$RESULT" = "conflict" ]; then
+              echo "The merge conflicts in:"
+              echo
+              sed 's/^/- `/; s/$/`/' conflicts.txt
+              echo
+              echo 'Resolve locally: `git fetch upstream && git merge upstream/main`, fix, push.'
+            elif [ "$REASON" = "workflows" ]; then
+              echo "The merge is clean, but upstream changed files in .github/workflows and GITHUB_TOKEN may not push those."
+              echo "Add a SYNC_TOKEN secret (fine-grained token, this repo, Contents + Workflows read/write) and re-run fork-sync."
+            else
+              echo "The merge is clean but the push failed; see the [run](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+            fi
+          } > body.md
+          gh label create upstream-sync --color 0e8a16 --force >/dev/null
+          n=$(gh issue list --label upstream-sync --state open --json number --jq '.[0].number')
+          if [ -n "$n" ]; then gh issue edit "$n" --body-file body.md; else gh issue create --title "$title" --label upstream-sync --body-file body.md; fi
