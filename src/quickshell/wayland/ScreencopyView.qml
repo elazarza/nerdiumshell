@@ -12,7 +12,8 @@ import waku as W
 Item {
     id: root
 
-    property QtObject captureSource: null
+    // var: a Toplevel, a screen or anything with an `hwnd`.
+    property var captureSource: null
     property bool live: false
     property bool paintCursor: false
     property size constraintSize: Qt.size(0, 0)

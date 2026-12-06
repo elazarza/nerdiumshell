@@ -8,7 +8,8 @@ import waku.services as S
 QtObject {
     id: root
 
-    property QtObject node: null
+    // var: a PwNode, or any object with a `kind`.
+    property var node: null
     property bool enabled: true
 
     final readonly property list<real> peaks: meter.peaks

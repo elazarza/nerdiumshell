@@ -2,6 +2,7 @@
 // the same as the Windows key. Drawn with rectangles, so it needs no icon font.
 //
 //     StartButton { size: 14 }
+pragma ComponentBehavior: Bound
 import QtQuick
 import waku
 import waku.widgets
@@ -11,7 +12,8 @@ Pill {
     id: root
 
     property int size: 14
-    property color color: Theme.accent
+    property color markColor: Theme.accent
+    readonly property int gap: Math.max(1, Math.round(size / 10))
 
     tooltip: "Start"
     onClicked: opener.run()
@@ -24,15 +26,15 @@ Pill {
         Grid {
             anchors.centerIn: parent
             columns: 2
-            spacing: Math.max(1, Math.round(root.size / 10))
+            spacing: root.gap
 
             Repeater {
                 model: 4
                 Rectangle {
-                    width: (root.size - Math.max(1, Math.round(root.size / 10))) / 2
+                    width: (root.size - root.gap) / 2
                     height: width
                     radius: 1
-                    color: root.color
+                    color: root.markColor
                 }
             }
         }
@@ -42,8 +44,7 @@ Pill {
     ShellProcess {
         id: opener
         program: "powershell.exe"
-        arguments: ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command",
-                    "(New-Object -ComObject WScript.Shell).SendKeys('^{ESC}')"]
+        arguments: ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", "(New-Object -ComObject WScript.Shell).SendKeys('^{ESC}')"]
         timeout: 5000
     }
 }

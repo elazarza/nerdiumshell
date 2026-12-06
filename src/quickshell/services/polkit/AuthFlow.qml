@@ -7,7 +7,7 @@ QtObject {
     final readonly property string iconName: ""
     final readonly property string actionId: ""
     final readonly property string cookie: ""
-    final readonly property list<QtObject> identities
+    final readonly property list<QtObject> identities: []
     property QtObject selectedIdentity: null
     final readonly property bool isResponseRequired: false
     final readonly property string inputPrompt: ""
