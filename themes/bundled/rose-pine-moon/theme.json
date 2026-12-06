@@ -1,0 +1,14 @@
+{
+    "name":  "rose-pine-moon",
+    "title":  "Rosé Pine Moon",
+    "tier":  "bundled",
+    "repo":  "Memnoc/omarchy-rose-pine-moon-theme",
+    "commit":  "e44dcc84ac6c49f52340dc4aa53955b7143a4ccd",
+    "source":  "https://github.com/Memnoc/omarchy-rose-pine-moon-theme/tree/e44dcc84ac6c49f52340dc4aa53955b7143a4ccd",
+    "configLicense":  "MIT",
+    "backgroundsLicense":  "CC0-1.0",
+    "attribution":  "Rosé Pine Moon port by Memnoc, MIT. Palette: Rosé Pine (MIT). Wallpapers: fvrests and ng-hai via rose-pine/wallpapers, CC0-1.0.",
+    "remoteBackgrounds":  [
+
+                          ]
+}

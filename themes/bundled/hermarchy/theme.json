@@ -1,0 +1,14 @@
+{
+    "name":  "hermarchy",
+    "title":  "Hermarchy",
+    "tier":  "bundled",
+    "repo":  "archer-clawbot/omarchy-hermarchy-theme",
+    "commit":  "12f3c5257f87237fa3fd549cf7be3f9fba76f9c8",
+    "source":  "https://github.com/archer-clawbot/omarchy-hermarchy-theme/tree/12f3c5257f87237fa3fd549cf7be3f9fba76f9c8",
+    "configLicense":  "MIT",
+    "backgroundsLicense":  "MIT",
+    "attribution":  "Hermarchy by archer-clawbot, MIT.",
+    "remoteBackgrounds":  [
+
+                          ]
+}

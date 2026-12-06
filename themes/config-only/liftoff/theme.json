@@ -1,0 +1,17 @@
+{
+    "name":  "liftoff",
+    "title":  "Liftoff",
+    "tier":  "config-only",
+    "repo":  "tcballard/omarchy-theme-liftoff",
+    "commit":  "979d40ca1c1e12a7d05c25a6c20317a63da6f239",
+    "source":  "https://github.com/tcballard/omarchy-theme-liftoff/tree/979d40ca1c1e12a7d05c25a6c20317a63da6f239",
+    "configLicense":  "MIT",
+    "backgroundsLicense":  null,
+    "attribution":  "Liftoff by Tom Ballard, MIT (configuration).",
+    "remoteBackgrounds":  [
+                              "backgrounds/01-liftoff.png",
+                              "backgrounds/02-engine-cluster.png",
+                              "backgrounds/03-liftoff-sunset.png",
+                              "backgrounds/04-starship-ascent.png"
+                          ]
+}

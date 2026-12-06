@@ -1,0 +1,20 @@
+{
+    "name":  "blackturq",
+    "title":  "Black Turq",
+    "tier":  "config-only",
+    "repo":  "HANCORE-linux/omarchy-blackturq-theme",
+    "commit":  "7fa37f0bc0a0e35c0e4edc54387ae6fc5a742d5c",
+    "source":  "https://github.com/HANCORE-linux/omarchy-blackturq-theme/tree/7fa37f0bc0a0e35c0e4edc54387ae6fc5a742d5c",
+    "configLicense":  "MIT",
+    "backgroundsLicense":  null,
+    "attribution":  "Black Turq by HANCORE-linux, MIT.",
+    "remoteBackgrounds":  [
+                              "backgrounds/BG1.jpg",
+                              "backgrounds/BG2.jpg",
+                              "backgrounds/BG3.jpg",
+                              "backgrounds/BG4.jpg",
+                              "backgrounds/BG5.jpg",
+                              "backgrounds/BG6.jpg",
+                              "backgrounds/omarchy-wp.png"
+                          ]
+}

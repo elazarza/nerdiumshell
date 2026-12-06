@@ -1,0 +1,14 @@
+{
+    "name":  "retropc",
+    "title":  "RetroPC",
+    "tier":  "config-only",
+    "repo":  "rondilley/omarchy-retropc-theme",
+    "commit":  "9cfab92e2b708dc6a4afca3f144b8f1c011ab379",
+    "source":  "https://github.com/rondilley/omarchy-retropc-theme/tree/9cfab92e2b708dc6a4afca3f144b8f1c011ab379",
+    "configLicense":  "GPL-3.0-only",
+    "backgroundsLicense":  null,
+    "attribution":  "RetroPC by rondilley, GPL-3.0 (configuration, distributed unmodified in its own folder).",
+    "remoteBackgrounds":  [
+                              "backgrounds/amber_tube.jpg"
+                          ]
+}

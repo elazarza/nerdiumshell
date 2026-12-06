@@ -1,0 +1,14 @@
+{
+    "name":  "obsidian-circuit",
+    "title":  "Obsidian Circuit",
+    "tier":  "bundled",
+    "repo":  "last-refuge/omarchy-obsidian-circuit-theme",
+    "commit":  "be6ddec003a256a694d954ef39b5672b04084a82",
+    "source":  "https://github.com/last-refuge/omarchy-obsidian-circuit-theme/tree/be6ddec003a256a694d954ef39b5672b04084a82",
+    "configLicense":  "MIT",
+    "backgroundsLicense":  "MIT",
+    "attribution":  "Obsidian Circuit by last-refuge, MIT. Palette from Omarchy\u0027s Starship theme (MIT, David Heinemeier Hansson).",
+    "remoteBackgrounds":  [
+
+                          ]
+}

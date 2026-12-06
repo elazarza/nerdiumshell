@@ -1,0 +1,14 @@
+{
+    "name":  "matrix",
+    "title":  "Matrix",
+    "tier":  "bundled",
+    "repo":  "BVisagie/omarchy-matrix-theme",
+    "commit":  "59e757b168b49e2a0000065da654895050d0f8fc",
+    "source":  "https://github.com/BVisagie/omarchy-matrix-theme/tree/59e757b168b49e2a0000065da654895050d0f8fc",
+    "configLicense":  "MIT",
+    "backgroundsLicense":  "MIT",
+    "attribution":  "Matrix by Bernard Visagie (BVisagie), MIT.",
+    "remoteBackgrounds":  [
+
+                          ]
+}

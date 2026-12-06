@@ -1,0 +1,14 @@
+{
+    "name":  "outpost",
+    "title":  "Outpost",
+    "tier":  "bundled",
+    "repo":  "simoz/omarchy-outpost-theme",
+    "commit":  "8829f42d8859578f58327d6ff0b785d240b381ea",
+    "source":  "https://github.com/simoz/omarchy-outpost-theme/tree/8829f42d8859578f58327d6ff0b785d240b381ea",
+    "configLicense":  "MIT",
+    "backgroundsLicense":  "MIT",
+    "attribution":  "Outpost by Simone Merli (simoz), MIT.",
+    "remoteBackgrounds":  [
+
+                          ]
+}

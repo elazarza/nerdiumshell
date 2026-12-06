@@ -1,0 +1,38 @@
+{
+  "status": "partial",
+  "input_commit": null,
+  "date": "2026-10-10",
+  "platform": "XPS (user confirmed)",
+  "omarchy_version": null,
+  "commands": [],
+  "results": [
+    "Tom confirmed Tokyo Liftoff is applied on his XPS; screenshot shows Liftoff Sunset, Omarchy bar and Familiar dock."
+  ],
+  "limitations": [
+    "Installed Omarchy version and exact installed commit were not supplied.",
+    "Application, dialog and lock-screen checks have not been recorded."
+  ],
+  "wallpaper_evidence": {
+    "date": "2026-10-10",
+    "file": "docs/wallpaper-on-xps.jpg",
+    "supplied_by": "Tom Ballard",
+    "platform_description": "XPS (user described)",
+    "observed_wallpaper": "Liftoff Sunset",
+    "active_theme": "unverified",
+    "input_commit": null,
+    "scope": "Wallpaper display only; complete palette, applications, dialogs and lock-screen acceptance pending."
+  },
+  "theme_evidence": {
+    "date": "2026-10-10",
+    "file": "preview.png",
+    "supplied_by": "Tom Ballard",
+    "active_theme": "Tokyo Liftoff (user confirmed)",
+    "input_commit": null,
+    "scope": "Theme applied on XPS; screenshot and user confirmation. Broader application and lock-screen acceptance unrecorded."
+  },
+  "distribution_permission": {
+    "date": "2026-10-10",
+    "confirmed_by": "Tom Ballard",
+    "scope": "Permission to distribute included images and submit theme to official theme store."
+  }
+}

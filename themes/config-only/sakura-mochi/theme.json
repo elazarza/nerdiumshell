@@ -1,0 +1,22 @@
+{
+    "name":  "sakura-mochi",
+    "title":  "Sakura Mochi",
+    "tier":  "config-only",
+    "repo":  "OldJobobo/omarchy-sakura-mochi-theme",
+    "commit":  "a64fd93e43838366eab7884db6c49721e4d0d27c",
+    "source":  "https://github.com/OldJobobo/omarchy-sakura-mochi-theme/tree/a64fd93e43838366eab7884db6c49721e4d0d27c",
+    "configLicense":  "MIT",
+    "backgroundsLicense":  null,
+    "attribution":  "Sakura Mochi by OldJobobo, MIT.",
+    "remoteBackgrounds":  [
+                              "backgrounds/0-sakura-mochi.png",
+                              "backgrounds/1-kitsune-tea-house.jpg",
+                              "backgrounds/2-oni-mask-gallery.jpg",
+                              "backgrounds/3-signal-gridwave.jpg",
+                              "backgrounds/4-vr-nebula-runner.jpg",
+                              "backgrounds/5-neon-smoke-orb.jpg",
+                              "backgrounds/6-neon-goggles-girl.jpg",
+                              "backgrounds/7-pink-cadillac-cat.jpg",
+                              "backgrounds/8-soapsuds-foam.jpg"
+                          ]
+}

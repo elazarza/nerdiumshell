@@ -1,0 +1,14 @@
+{
+    "name":  "abyssal-cartographer",
+    "title":  "Abyssal Cartographer",
+    "tier":  "bundled",
+    "repo":  "leaflessbranch/omarchy-abyssal-cartographer-theme",
+    "commit":  "6236bb6ad16e7c00935ac2a729497eac82bcb938",
+    "source":  "https://github.com/leaflessbranch/omarchy-abyssal-cartographer-theme/tree/6236bb6ad16e7c00935ac2a729497eac82bcb938",
+    "configLicense":  "MIT",
+    "backgroundsLicense":  "CC-BY-4.0",
+    "attribution":  "Abyssal Cartographer by Eddie (leaflessbranch). Configuration MIT. Wallpapers CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).",
+    "remoteBackgrounds":  [
+
+                          ]
+}

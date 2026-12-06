@@ -1,0 +1,16 @@
+{
+    "name":  "space-monkey",
+    "title":  "Space Monkey",
+    "tier":  "config-only",
+    "repo":  "TyRichards/omarchy-space-monkey-theme",
+    "commit":  "814af8923d701e779d2894bd1b2b1d4cbec820ff",
+    "source":  "https://github.com/TyRichards/omarchy-space-monkey-theme/tree/814af8923d701e779d2894bd1b2b1d4cbec820ff",
+    "configLicense":  "GPL-3.0-only",
+    "backgroundsLicense":  null,
+    "attribution":  "Space Monkey by Ty Richards, GPL-3.0 (configuration, distributed unmodified in its own folder).",
+    "remoteBackgrounds":  [
+                              "backgrounds/01-Retro.png",
+                              "backgrounds/02-Retro-Rainbow.png",
+                              "backgrounds/03-Retro-Loop.png"
+                          ]
+}

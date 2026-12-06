@@ -135,8 +135,15 @@ jobs:
 
             Port every change to the QML API that can work on Windows into waku's Quickshell
             compatibility layer (src/quickshell and the services it maps onto), following AGENTS.md.
-            Keep Quickshell's type, property and signal names. For a change with no Windows backend,
-            add a line to docs/shells.md instead. Add or update tests in the matching tests folder.
+            Keep Quickshell's type, property, signal and enum names and values. For a change with no
+            Windows backend, add a line to docs/shells.md instead. Add or update tests in the
+            matching tests folder.
+
+            LICENCE RULE (see docs/nerdows/upstream.md): Quickshell is LGPL-3.0 and this repository
+            is MIT. Read Quickshell only to learn WHAT the API does. Write the implementation from
+            scratch on waku's services and Windows APIs. Never copy, paste, translate or closely
+            paraphrase Quickshell's source code, comments or tests. If a port cannot be written
+            without doing that, skip it and say so in the PR body.
 
             Work on branch quickshell/issue-${{ needs.watch.outputs.issue }}, commit, push, and open a
             draft PR with `gh pr create --draft` whose body lists what was ported, what was skipped

@@ -1,0 +1,202 @@
+<#
+.SYNOPSIS
+    Install or update Nerdows, the Windows desktop shell that runs Omarchy themes.
+
+.DESCRIPTION
+    Per user, no admin (except the one-time Microsoft Visual C++ runtime, if it is missing).
+
+    1. Gets the package: -Package <folder or zip>, else this script's own folder when it sits in a
+       package, else the latest (or -Version) release from github.com/elazarza/nerdows, checked
+       against the SHA-256 GitHub records for the asset.
+    2. Installs it to %LOCALAPPDATA%\Programs\Nerdows, puts it and its bin\ first on your PATH, and
+       sets NERDOWS_HOME and WAKU_CONFIG_HOME (%USERPROFILE%\.config\nerdows) for your account.
+    3. Writes the default bottom bar to the config home if it has none (an existing waku config
+       in %USERPROFILE%\.config\waku is copied over instead).
+    4. Installs JetBrainsMono Nerd Font (-NoFonts skips it) and the -Theme (default: hermarchy).
+    5. Adds Nerdows to the Start menu, starts it at sign-in (-NoAutostart skips it) and starts it
+       now (-NoStart skips it).
+
+    One line, from PowerShell:
+        irm https://raw.githubusercontent.com/elazarza/nerdows/main/install.ps1 | iex
+
+.EXAMPLE
+    .\install.ps1
+    .\install.ps1 -Theme matrix -NoAutostart
+    .\install.ps1 -Package .\nerdows-0.1.0-x64.zip
+    .\install.ps1 -Update
+#>
+param(
+    [string]$Version = 'latest',
+    [string]$Package,
+    [string]$Theme = 'hermarchy',
+    [switch]$NoAutostart,
+    [switch]$NoFonts,
+    [switch]$NoStart,
+    [switch]$Update
+)
+
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$Repo = 'elazarza/nerdows'
+$Dest = Join-Path $env:LOCALAPPDATA 'Programs\Nerdows'
+$ConfigHome = Join-Path $env:USERPROFILE '.config\nerdows'
+$OldConfig = Join-Path $env:USERPROFILE '.config\waku'
+$tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+$work = Join-Path ([IO.Path]::GetTempPath()) ("nerdows-install-" + [Guid]::NewGuid().ToString('N'))
+
+function Step([string]$Text) { Write-Host "==> $Text" -ForegroundColor Cyan }
+
+function Expand-Package([string]$ZipPath) {
+    $into = Join-Path $work 'pkg'
+    New-Item -ItemType Directory -Force $into | Out-Null
+    & $tar -xf $ZipPath -C $into
+    if ($LASTEXITCODE -ne 0) { throw "Could not unpack $ZipPath" }
+    $exe = Get-ChildItem -LiteralPath $into -Recurse -Filter waku.exe | Select-Object -First 1
+    if (-not $exe) { throw "$ZipPath is not a Nerdows package (no waku.exe)." }
+    return $exe.DirectoryName
+}
+
+function Get-ReleasePackage {
+    $api = if ($Version -eq 'latest') { "https://api.github.com/repos/$Repo/releases/latest" } else { "https://api.github.com/repos/$Repo/releases/tags/$Version" }
+    Step "Looking up the $Version release of $Repo"
+    $release = Invoke-RestMethod -UseBasicParsing -Uri $api -Headers @{ 'User-Agent' = 'nerdows-installer' }
+    $asset = $release.assets | Where-Object { $_.name -like 'nerdows-*-x64.zip' } | Select-Object -First 1
+    if (-not $asset) { throw "Release $($release.tag_name) has no nerdows-*-x64.zip asset." }
+    $zip = Join-Path $work $asset.name
+    Step "Downloading $($asset.name) ($([math]::Round($asset.size / 1MB)) MB)"
+    Invoke-WebRequest -UseBasicParsing -Uri $asset.browser_download_url -OutFile $zip
+    if ($asset.PSObject.Properties.Name -contains 'digest' -and $asset.digest -match '^sha256:([0-9a-f]{64})$') {
+        $want = $Matches[1]
+        $got = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+        if ($got -ne $want) { throw "Checksum mismatch for $($asset.name): expected $want, got $got" }
+        Write-Host "    SHA-256 verified"
+    }
+    return Expand-Package $zip
+}
+
+function Test-VcRuntime {
+    $key = 'HKLM:\SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\X64'
+    $v = Get-ItemProperty -Path $key -ErrorAction SilentlyContinue
+    return ($v -and $v.Installed -eq 1 -and $v.Major -ge 14 -and $v.Minor -ge 40)
+}
+
+function Set-UserPathFirst([string[]]$Dirs) {
+    $current = [Environment]::GetEnvironmentVariable('Path', 'User')
+    $parts = @($current -split ';' | Where-Object { $_ -and ($Dirs -notcontains $_) })
+    [Environment]::SetEnvironmentVariable('Path', (@($Dirs) + $parts) -join ';', 'User')
+    $env:Path = (@($Dirs) + @($env:Path -split ';' | Where-Object { $_ -and ($Dirs -notcontains $_) })) -join ';'
+}
+
+function New-Shortcut([string]$Path, [string]$Target, [string]$Arguments = '') {
+    $shell = New-Object -ComObject WScript.Shell
+    $s = $shell.CreateShortcut($Path)
+    $s.TargetPath = $Target
+    $s.Arguments = $Arguments
+    $s.WorkingDirectory = $Dest
+    $s.Description = 'Nerdows desktop shell'
+    $s.Save()
+}
+
+New-Item -ItemType Directory -Force $work | Out-Null
+try {
+    # 1. The package.
+    $source = $null
+    if ($Package) {
+        $source = if ((Get-Item $Package).PSIsContainer) { (Resolve-Path $Package).Path } else { Expand-Package (Resolve-Path $Package).Path }
+    } elseif (-not $Update -and $PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'waku.exe'))) {
+        $source = $PSScriptRoot
+    } else {
+        $source = Get-ReleasePackage
+    }
+    if (-not (Test-Path (Join-Path $source 'waku.exe'))) { throw "No waku.exe in $source" }
+    $version = if (Test-Path (Join-Path $source 'VERSION')) { ([IO.File]::ReadAllText((Join-Path $source 'VERSION'))).Trim() } else { 'dev' }
+
+    # 2. Stop a running shell (Nerdows or any waku), so its files can be replaced.
+    $running = @(Get-Process waku -ErrorAction SilentlyContinue)
+    if ($running) {
+        Step 'Stopping the running shell'
+        foreach ($p in $running) {
+            $c = Join-Path (Split-Path -Parent $p.Path) 'wakuc.exe'
+            if (Test-Path $c) { & $c quit 2>$null | Out-Null }
+        }
+        Start-Sleep -Seconds 2
+        Get-Process waku, wakukeys -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    }
+
+    if (-not (Test-VcRuntime)) {
+        $redist = Join-Path $source 'vc_redist.x64.exe'
+        if (Test-Path $redist) {
+            Step 'Installing the Microsoft Visual C++ runtime (Windows asks for permission)'
+            $p = Start-Process -FilePath $redist -ArgumentList '/install', '/passive', '/norestart' -Verb RunAs -PassThru -Wait
+            if ($p.ExitCode -notin 0, 1638, 3010) { throw "The Visual C++ runtime installer failed ($($p.ExitCode))." }
+        } else {
+            Write-Warning 'The Microsoft Visual C++ runtime is missing; install it from https://aka.ms/vs/17/release/vc_redist.x64.exe'
+        }
+    }
+
+    # 3. Files.
+    Step "Installing Nerdows $version to $Dest"
+    New-Item -ItemType Directory -Force $Dest | Out-Null
+    robocopy $source $Dest /MIR /NFL /NDL /NJH /NJS /NP /XF vc_redist.x64.exe | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "Copying the files failed (robocopy $LASTEXITCODE)." }
+
+    # 4. Environment, for this process and your account.
+    Set-UserPathFirst @($Dest, (Join-Path $Dest 'bin'))
+    [Environment]::SetEnvironmentVariable('NERDOWS_HOME', $Dest, 'User')
+    [Environment]::SetEnvironmentVariable('WAKU_CONFIG_HOME', $ConfigHome, 'User')
+    $env:NERDOWS_HOME = $Dest
+    $env:WAKU_CONFIG_HOME = $ConfigHome
+
+    # 5. Config home.
+    if (-not (Test-Path (Join-Path $ConfigHome 'shell.qml'))) {
+        New-Item -ItemType Directory -Force $ConfigHome | Out-Null
+        if (Test-Path (Join-Path $OldConfig 'shell.qml')) {
+            Step "Copying your existing waku config from $OldConfig"
+            Copy-Item -Recurse -Force (Join-Path $OldConfig '*') $ConfigHome
+        } else {
+            Step "Writing the default bar to $ConfigHome"
+            Copy-Item -Recurse -Force (Join-Path $Dest 'examples\nerdows\*') $ConfigHome
+        }
+    }
+
+    $themeTool = Join-Path $Dest 'bin\waku-theme.ps1'
+    if (-not $NoFonts) {
+        Step 'Installing JetBrainsMono Nerd Font'
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $themeTool fonts
+    }
+
+    $current = Join-Path $ConfigHome 'themes\.current'
+    if (-not (Test-Path $current)) {
+        Step "Installing the $Theme theme"
+        if (Test-Path (Join-Path $ConfigHome "themes\$Theme")) {
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $themeTool set $Theme
+        } else {
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $themeTool install $Theme
+        }
+    } else {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $themeTool apply -NoWallpaper | Out-Null
+    }
+
+    # 6. Shortcuts.
+    $programs = [Environment]::GetFolderPath('Programs')
+    New-Shortcut (Join-Path $programs 'Nerdows.lnk') (Join-Path $Dest 'waku.exe')
+    $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Nerdows.lnk'
+    if (-not $NoAutostart -and (-not $Update -or (Test-Path $startup))) {
+        New-Shortcut $startup (Join-Path $Dest 'waku.exe')
+    }
+
+    # 7. Start.
+    if (-not $NoStart) {
+        Step 'Starting Nerdows'
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dest 'bin\nerdows.ps1') start
+    }
+
+    Write-Host ''
+    Write-Host "Nerdows $version is installed." -ForegroundColor Green
+    Write-Host '  nerdows theme catalog     themes you can install'
+    Write-Host '  nerdows theme install <name>'
+    Write-Host '  nerdows doctor            check the install'
+    Write-Host "  Your bar: $ConfigHome\shell.qml  (open a new terminal for the nerdows command)"
+} finally {
+    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+}

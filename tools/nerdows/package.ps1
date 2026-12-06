@@ -1,0 +1,61 @@
+<#
+.SYNOPSIS
+    Assemble the Nerdows package (a folder, and optionally a zip) from a waku deploy folder.
+
+.DESCRIPTION
+    Layout of the package (and of the install, %LOCALAPPDATA%\Programs\Nerdows):
+      waku.exe, wakuc.exe, wakukeys.exe, Qt runtime, modules\   the engine (dist\waku)
+      bin\        nerdows.ps1/.cmd, waku-theme.ps1/.cmd
+      themes\     sources.json, bundled\, config-only\, CREDITS.md, README.md
+      examples\nerdows\   the default bar
+      install.ps1, uninstall.ps1, VERSION, README.md, LICENSE, CREDITS.md, THIRD_PARTY_NOTICES.md
+
+.EXAMPLE
+    tools\nerdows\package.ps1 -Dist dist\waku -Out out\nerdows -Version 0.1.0 -Zip
+#>
+param(
+    [Parameter(Mandatory)] [string]$Dist,
+    [Parameter(Mandatory)] [string]$Out,
+    [string]$Version = 'dev',
+    [switch]$Zip
+)
+
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+if (-not (Test-Path (Join-Path $Dist 'waku.exe'))) { throw "No waku.exe in ${Dist}: build the 'deploy' target first." }
+
+if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }
+New-Item -ItemType Directory -Force $Out | Out-Null
+Copy-Item -Recurse -Force (Join-Path $Dist '*') $Out
+
+$bin = New-Item -ItemType Directory -Force (Join-Path $Out 'bin')
+Copy-Item (Join-Path $root 'tools\nerdows\nerdows.ps1') $bin
+Copy-Item (Join-Path $root 'tools\theme\waku-theme.ps1') $bin
+foreach ($name in 'nerdows', 'waku-theme') {
+    $cmd = "@echo off`r`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"%~dp0$name.ps1`" %*`r`n"
+    [IO.File]::WriteAllText((Join-Path $bin "$name.cmd"), $cmd, (New-Object Text.ASCIIEncoding))
+}
+
+$themes = New-Item -ItemType Directory -Force (Join-Path $Out 'themes')
+foreach ($item in 'sources.json', 'CREDITS.md', 'README.md', 'bundled', 'config-only') {
+    $p = Join-Path $root "themes\$item"
+    if (Test-Path $p) { Copy-Item -Recurse $p $themes }
+}
+
+$examples = New-Item -ItemType Directory -Force (Join-Path $Out 'examples')
+Copy-Item -Recurse (Join-Path $root 'examples\nerdows') $examples
+
+foreach ($f in 'install.ps1', 'uninstall.ps1', 'README.md', 'LICENSE', 'CREDITS.md', 'THIRD_PARTY_NOTICES.md') {
+    Copy-Item (Join-Path $root $f) $Out
+}
+[IO.File]::WriteAllText((Join-Path $Out 'VERSION'), "$Version`n", (New-Object Text.UTF8Encoding($false)))
+
+Write-Host "Package: $Out"
+if ($Zip) {
+    $zipPath = Join-Path (Split-Path -Parent $Out) "nerdows-$Version-x64.zip"
+    if (Test-Path $zipPath) { Remove-Item $zipPath }
+    Compress-Archive -Path (Join-Path $Out '*') -DestinationPath $zipPath -CompressionLevel Optimal
+    $hash = (Get-FileHash -Algorithm SHA256 $zipPath).Hash.ToLowerInvariant()
+    [IO.File]::WriteAllText("$zipPath.sha256", "$hash  $(Split-Path -Leaf $zipPath)`n", (New-Object Text.ASCIIEncoding))
+    Write-Host "Zip: $zipPath ($hash)"
+}

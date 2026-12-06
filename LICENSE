@@ -1,6 +1,11 @@
 MIT License
 
 Copyright (c) 2026 Jan De Dobbeleer
+Copyright (c) 2026 elazarza and the Nerdows contributors (Nerdows changes)
+
+This licence covers the Nerdows source. Bundled themes in themes/ keep their own
+licences (see each theme's folder and themes/CREDITS.md); third-party components
+are listed in THIRD_PARTY_NOTICES.md and CREDITS.md.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

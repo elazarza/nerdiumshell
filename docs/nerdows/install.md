@@ -1,0 +1,75 @@
+# Installing Nerdows
+
+## Requirements
+
+- Windows 10 22H2 or Windows 11, x64 (ARM64 builds are possible from source; releases are x64).
+- PowerShell 5.1 (built into Windows) or 7.
+- No admin rights, except once for the Microsoft Visual C++ runtime if it is missing (the installer
+  runs Microsoft's `vc_redist.x64.exe` and Windows asks for permission).
+
+## Ways to install
+
+| Way | Command |
+| --- | --- |
+| Latest release, one line | `irm https://raw.githubusercontent.com/elazarza/nerdows/main/install.ps1 \| iex` |
+| A downloaded release zip | unzip, then `powershell -ExecutionPolicy Bypass -File .\install.ps1` |
+| A zip or folder elsewhere | `.\install.ps1 -Package C:\path\nerdows-0.1.0-x64.zip` |
+| A specific release | `.\install.ps1 -Version v0.1.0` |
+| From source | build, package, install: [development.md](development.md#package-and-install-your-build) |
+
+`irm | iex` runs the installer with its defaults. To pass options, download it first:
+
+```powershell
+irm https://raw.githubusercontent.com/elazarza/nerdows/main/install.ps1 -OutFile install.ps1
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Theme matrix -NoAutostart
+```
+
+## Options
+
+| Option | Default | Effect |
+| --- | --- | --- |
+| `-Theme <name>` | `hermarchy` | first theme, from `nerdows theme catalog` (only when no theme is active yet) |
+| `-NoAutostart` | off | do not start Nerdows at sign-in |
+| `-NoFonts` | off | do not install JetBrainsMono Nerd Font (some icons will show as boxes) |
+| `-NoStart` | off | do not start Nerdows when the install finishes |
+| `-Package <zip or folder>` | none | install from this package instead of downloading |
+| `-Version <tag>` | `latest` | which release to download |
+| `-Update` | off | used by `nerdows update`: download even when run from a package, keep the autostart choice |
+
+## What it changes
+
+| Where | What |
+| --- | --- |
+| `%LOCALAPPDATA%\Programs\Nerdows` | the program: engine, `bin\`, `themes\`, `examples\` |
+| `%USERPROFILE%\.config\nerdows` | your config: `shell.qml`, `theme.qml`, `widgets\`, `themes\` |
+| User PATH | `...\Programs\Nerdows` and `...\Programs\Nerdows\bin` first |
+| User variables | `NERDOWS_HOME`, `WAKU_CONFIG_HOME` |
+| Start menu | `Nerdows` |
+| Startup folder | `Nerdows` (unless `-NoAutostart`) |
+| Fonts (per user) | JetBrainsMono Nerd Font Regular and Bold, normal and proportional |
+| Desktop | the active theme's wallpaper |
+
+An existing waku config in `%USERPROFILE%\.config\waku` is copied into the Nerdows config home on
+the first install, so a waku user keeps their bar.
+
+## Checks
+
+The release zip's SHA-256 is compared with the digest GitHub records for the release asset. The
+font is downloaded from a pinned Nerd Fonts release and checked against a fixed SHA-256.
+
+## Verify
+
+```powershell
+nerdows doctor
+```
+
+Every line should say `ok`. `nerdows status` should end in `error=none`.
+
+## Uninstall
+
+```powershell
+nerdows uninstall                 # keeps your config
+nerdows uninstall -RemoveConfig   # deletes it too
+```
+
+The font and the wallpaper are left as they are.

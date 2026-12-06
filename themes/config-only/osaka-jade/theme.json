@@ -1,0 +1,15 @@
+{
+    "name":  "osaka-jade",
+    "title":  "Osaka Jade",
+    "tier":  "config-only",
+    "repo":  "Justikun/omarchy-osaka-jade-theme",
+    "commit":  "871a400517d207b10ac0dd7ef34862a12f3ebd26",
+    "source":  "https://github.com/Justikun/omarchy-osaka-jade-theme/tree/871a400517d207b10ac0dd7ef34862a12f3ebd26",
+    "configLicense":  "MIT",
+    "backgroundsLicense":  null,
+    "attribution":  "Osaka Jade by Justikun, MIT.",
+    "remoteBackgrounds":  [
+                              "backgrounds/osaka-jade-bg.jpg",
+                              "backgrounds/osaka-jade-bg-2.jpg"
+                          ]
+}

@@ -1,0 +1,17 @@
+{
+    "name":  "tokyo-liftoff",
+    "title":  "Tokyo Liftoff",
+    "tier":  "config-only",
+    "repo":  "tcballard/omarchy-theme-tokyo-liftoff",
+    "commit":  "5804417e53ebf667823fc77ab130dd4f0cb6a5ed",
+    "source":  "https://github.com/tcballard/omarchy-theme-tokyo-liftoff/tree/5804417e53ebf667823fc77ab130dd4f0cb6a5ed",
+    "configLicense":  "MIT",
+    "backgroundsLicense":  null,
+    "attribution":  "Tokyo Liftoff by Tom Ballard, MIT (configuration). Palette: Omarchy Tokyo Night (MIT).",
+    "remoteBackgrounds":  [
+                              "backgrounds/01-liftoff-sunset.png",
+                              "backgrounds/02-starship-ascent.png",
+                              "backgrounds/03-golden-liftoff.png",
+                              "backgrounds/04-engine-cluster.png"
+                          ]
+}

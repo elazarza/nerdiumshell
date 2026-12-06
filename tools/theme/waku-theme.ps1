@@ -14,7 +14,12 @@
     Your own tweaks go in <config home>\theme.overrides.toml (ThemeSpec keys, e.g.
     fontFamily = "Cascadia Code"); they are applied on top of every theme.
 
+    Nerdows ships a theme library (themes\sources.json): "waku-theme catalog" lists it and
+    "waku-theme install <name>" installs a theme from it by name.
+
 .EXAMPLE
+    waku-theme catalog
+    waku-theme install hermarchy
     waku-theme install https://github.com/devSviat/omarchy-abstract-black-theme
     waku-theme install devSviat/omarchy-abstract-black-theme -NoSet
     waku-theme set abstract-black
@@ -26,7 +31,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('install', 'set', 'list', 'current', 'update', 'remove', 'wallpaper', 'apply', 'fonts', 'help')]
+    [ValidateSet('install', 'set', 'list', 'catalog', 'current', 'update', 'remove', 'wallpaper', 'apply', 'fonts', 'help')]
     [string]$Command = 'help',
 
     [Parameter(Position = 1)]
@@ -410,9 +415,98 @@ function Invoke-Apply([string]$Name) {
     Write-Host "Theme '$Name' is active."
 }
 
+# ---------------------------------------------------------------- the Nerdows theme library
+
+# themes/ beside the install (bin\..\themes) or in a checkout (tools\theme\..\..\themes), or
+# $env:NERDOWS_HOME\themes. Holds sources.json, bundled\ and config-only\.
+function Get-LibraryDir {
+    $candidates = @()
+    if ($env:NERDOWS_HOME) { $candidates += (Join-Path $env:NERDOWS_HOME 'themes') }
+    $candidates += (Join-Path (Split-Path -Parent $PSScriptRoot) 'themes')
+    $candidates += (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'themes')
+    foreach ($c in $candidates) { if (Test-Path (Join-Path $c 'sources.json')) { return $c } }
+    return $null
+}
+
+function Get-Library {
+    $dir = Get-LibraryDir
+    if (-not $dir) { return @() }
+    return @((Get-Content -Raw -Encoding UTF8 (Join-Path $dir 'sources.json') | ConvertFrom-Json).themes)
+}
+
+function Save-Download([string]$Url, [string]$Path) {
+    $ProgressPreference = 'SilentlyContinue'
+    New-Item -ItemType Directory -Force (Split-Path -Parent $Path) | Out-Null
+    Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Path
+}
+
+# A library theme by name: bundled themes are copied, config-only themes get their wallpapers from
+# the author's repository at the pinned commit, catalog themes are downloaded from the author whole.
+function Install-FromLibrary($Entry, [string]$Dest) {
+    $lib = Get-LibraryDir
+    switch ($Entry.tier) {
+        'bundled' {
+            Copy-Item -Recurse (Join-Path (Join-Path $lib 'bundled') $Entry.name) $Dest
+        }
+        'config-only' {
+            $src = Join-Path (Join-Path $lib 'config-only') $Entry.name
+            Copy-Item -Recurse $src $Dest
+            $meta = Get-Content -Raw -Encoding UTF8 (Join-Path $src 'theme.json') | ConvertFrom-Json
+            foreach ($rel in @($meta.remoteBackgrounds)) {
+                if (-not $rel) { continue }
+                $url = "https://raw.githubusercontent.com/$($Entry.repo)/$($Entry.commit)/" + (($rel -split '/' | ForEach-Object { [Uri]::EscapeDataString($_) }) -join '/')
+                Write-Host "  wallpaper from $($Entry.repo): $rel"
+                Save-Download $url (Join-Path $Dest ($rel.Replace('/', '\')))
+            }
+        }
+        'catalog' {
+            Write-Host "Downloading $($Entry.title) from https://github.com/$($Entry.repo) (the author's repository; no licence is stated, so it is for your own use)."
+            $work = Join-Path ([IO.Path]::GetTempPath()) ("nerdows-theme-" + [Guid]::NewGuid().ToString('N'))
+            New-Item -ItemType Directory -Force $work | Out-Null
+            try {
+                $archive = Join-Path $work 'src.tar.gz'
+                Save-Download "https://codeload.github.com/$($Entry.repo)/tar.gz/$($Entry.commit)" $archive
+                & (Join-Path $env:SystemRoot 'System32\tar.exe') -xzf $archive -C $work
+                if ($LASTEXITCODE -ne 0) { throw "Could not unpack $($Entry.repo)" }
+                $top = Get-ChildItem -LiteralPath $work -Directory | Select-Object -First 1
+                Move-Item -LiteralPath $top.FullName -Destination $Dest
+            } finally {
+                Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+            }
+        }
+        default { throw "Unknown tier '$($Entry.tier)' for $($Entry.name)" }
+    }
+}
+
+function Show-Catalog {
+    $installed = Get-ThemeNames
+    $current = Get-CurrentTheme
+    $lib = Get-Library
+    if ($lib.Count -eq 0) { Write-Host 'No theme library found (themes\sources.json).'; return }
+    $label = @{ 'bundled' = 'bundled      '; 'config-only' = 'config+fetch '; 'catalog' = 'from author  ' }
+    foreach ($t in $lib | Sort-Object @{ e = { @('bundled', 'config-only', 'catalog').IndexOf($_.tier) } }, @{ e = { - $_.stars } }) {
+        $mark = if ($t.name -eq $current) { '*' } elseif ($installed -contains $t.name) { '+' } else { ' ' }
+        '{0} {1}{2,-22} {3,4} stars  {4}' -f $mark, $label[$t.tier], $t.name, $t.stars, $t.repo
+    }
+    Write-Host ''
+    Write-Host '* active  + installed.  bundled: ships complete;  config+fetch: wallpapers come from the author;  from author: whole theme comes from the author.'
+}
+
 function Invoke-Install([string]$Source) {
-    if (-not $Source) { throw 'Give a theme: a git URL, owner/repo on GitHub, or a folder.' }
+    if (-not $Source) { throw 'Give a theme: a library name (waku-theme catalog), a git URL, owner/repo on GitHub, or a folder.' }
     if (-not (Test-Path $ThemesDir)) { New-Item -ItemType Directory -Force $ThemesDir | Out-Null }
+
+    $entry = Get-Library | Where-Object { $_.name -eq $Source } | Select-Object -First 1
+    if ($entry -and -not (Test-Path $Source)) {
+        $dest = Join-Path $ThemesDir $entry.name
+        if (Test-Path $dest) { throw "Theme '$($entry.name)' is already installed. Use: waku-theme set $($entry.name)" }
+        Install-FromLibrary $entry $dest
+        Get-Palette $dest | Out-Null
+        Write-Host "Installed '$($entry.name)' ($($entry.tier)) in $dest"
+        if (-not $NoSet) { Invoke-Apply $entry.name }
+        return
+    }
+
     $name = ConvertTo-ThemeName $Source
     $dest = Join-Path $ThemesDir $name
     if (Test-Path $dest) { throw "Theme '$name' is already installed. Use: waku-theme update $name" }
@@ -461,6 +555,7 @@ function Invoke-Wallpaper([string]$Which) {
 
 switch ($Command) {
     'install' { Invoke-Install $Target }
+    'catalog' { Show-Catalog }
     'set' { Invoke-Apply $Target }
     'apply' { $n = if ($Target) { $Target } else { Get-CurrentTheme }; Invoke-Apply $n }
     'list' {

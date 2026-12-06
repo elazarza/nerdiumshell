@@ -1,0 +1,19 @@
+{
+    "name":  "solitude",
+    "title":  "Solitude",
+    "tier":  "config-only",
+    "repo":  "HANCORE-linux/omarchy-solitude-theme",
+    "commit":  "ef76bf80544e5118a4b663db6ce202f9306990a2",
+    "source":  "https://github.com/HANCORE-linux/omarchy-solitude-theme/tree/ef76bf80544e5118a4b663db6ce202f9306990a2",
+    "configLicense":  "MIT",
+    "backgroundsLicense":  null,
+    "attribution":  "Solitude by HANCORE-linux, MIT.",
+    "remoteBackgrounds":  [
+                              "backgrounds/BG1.png",
+                              "backgrounds/BG2.png",
+                              "backgrounds/BG3.png",
+                              "backgrounds/BG4.jpg",
+                              "backgrounds/BG5.png",
+                              "backgrounds/BG6.png"
+                          ]
+}

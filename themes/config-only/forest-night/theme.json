@@ -1,0 +1,15 @@
+{
+    "name":  "forest-night",
+    "title":  "Forest Night",
+    "tier":  "config-only",
+    "repo":  "ForrestKnight/omarchy-forest-night-theme",
+    "commit":  "887697fc07d427840dae93c099e641f225486d27",
+    "source":  "https://github.com/ForrestKnight/omarchy-forest-night-theme/tree/887697fc07d427840dae93c099e641f225486d27",
+    "configLicense":  "MIT",
+    "backgroundsLicense":  null,
+    "attribution":  "Forest Night by ForrestKnight, MIT.",
+    "remoteBackgrounds":  [
+                              "backgrounds/1-mesmeric-forest.webp",
+                              "backgrounds/2-forest-night.webp"
+                          ]
+}

@@ -1,0 +1,15 @@
+{
+    "name":  "abstract-black",
+    "title":  "Abstract Black",
+    "tier":  "config-only",
+    "repo":  "devSviat/omarchy-abstract-black-theme",
+    "commit":  "f3139d1c7dcff0e8f56cc376601d238dbace3ea6",
+    "source":  "https://github.com/devSviat/omarchy-abstract-black-theme/tree/f3139d1c7dcff0e8f56cc376601d238dbace3ea6",
+    "configLicense":  "MIT",
+    "backgroundsLicense":  null,
+    "attribution":  "Abstract Black by Sviatoslav Fartushnyi (devSviat), MIT.",
+    "remoteBackgrounds":  [
+                              "backgrounds/00-dark-background-abstract-network-3d-3840x2160-8324.png",
+                              "backgrounds/desert-doom-sand-dunes-dark-background-monochrome-landscape-3840x2160-6409.jpg"
+                          ]
+}
