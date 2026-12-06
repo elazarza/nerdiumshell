@@ -1,27 +1,27 @@
 # Themes
 
-Nerdows reads [Omarchy](https://omarchy.org/) themes and turns the active one into the engine's
-`theme.qml`. The tool behind `nerdows theme` is [`tools/theme/waku-theme.ps1`](../../tools/theme/waku-theme.ps1);
+Nerdium reads [Omarchy](https://omarchy.org/) themes and turns the active one into the engine's
+`theme.qml`. The tool behind `nerdium theme` is [`tools/theme/waku-theme.ps1`](../../tools/theme/waku-theme.ps1);
 its reference is [tools/theme/README.md](../../tools/theme/README.md).
 
 ## Using themes
 
 ```powershell
-nerdows theme catalog                 # the library: * active, + installed
-nerdows theme install outpost         # install from the library and switch to it
-nerdows theme install https://github.com/owner/omarchy-x-theme   # any Omarchy theme repository
-nerdows theme install C:\themes\mine  # a folder
-nerdows theme set matrix              # switch between installed themes
-nerdows theme wallpaper next          # cycle the theme's wallpapers
-nerdows theme list | current | update | remove <name>
+nerdium theme catalog                 # the library: * active, + installed
+nerdium theme install outpost         # install from the library and switch to it
+nerdium theme install https://github.com/owner/omarchy-x-theme   # any Omarchy theme repository
+nerdium theme install C:\themes\mine  # a folder
+nerdium theme set matrix              # switch between installed themes
+nerdium theme wallpaper next          # cycle the theme's wallpapers
+nerdium theme list | current | update | remove <name>
 ```
 
-Installed themes live in `%USERPROFILE%\.config\nerdows\themes\<name>`; the active one is named in
+Installed themes live in `%USERPROFILE%\.config\nerdium\themes\<name>`; the active one is named in
 `themes\.current`.
 
 ## What a theme sets
 
-| From the theme | In Nerdows |
+| From the theme | In Nerdium |
 | --- | --- |
 | `colors.toml` (`foreground`, `background`, `accent`, `red`, `green`, `yellow`, ...) | text, accent, warning colours, widget fills |
 | `alacritty.toml` (Omarchy 3 themes) | the same, from the terminal palette |
@@ -31,11 +31,11 @@ Installed themes live in `%USERPROFILE%\.config\nerdows\themes\<name>`; the acti
 | `waku\theme.qml` | used as is, if the theme ships one |
 
 Not carried over: Hyprland's blur, rounding and animations on application windows, and terminal
-configs. Nerdows styles its own bars and popups.
+configs. Nerdium styles its own bars and popups.
 
 ## Your tweaks
 
-`%USERPROFILE%\.config\nerdows\theme.overrides.toml` holds `ThemeSpec` keys applied on top of every
+`%USERPROFILE%\.config\nerdium\theme.overrides.toml` holds `ThemeSpec` keys applied on top of every
 theme (`fontFamily`, `fontSize`, `radius`, `pillHeight`, `accent`, ...).
 
 ## The library and its licences
@@ -45,7 +45,7 @@ fetch** (configuration ships, wallpapers are downloaded from the author) and **f
 (nothing ships; the theme is downloaded from the author). The policy, the allowed licences and how
 to add a theme: [themes/README.md](../../themes/README.md).
 
-## Making a theme for Nerdows
+## Making a theme for Nerdium
 
 Make an Omarchy theme ([Omarchy's guide](https://omarchy.org/manual/making-your-own-theme/)):
 `colors.toml` is enough; add `shell.bar.toml` for the bar and `backgrounds\` for wallpapers. Put a

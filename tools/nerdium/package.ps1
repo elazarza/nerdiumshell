@@ -1,17 +1,18 @@
 <#
 .SYNOPSIS
-    Assemble the Nerdows package (a folder, and optionally a zip) from a waku deploy folder.
+    Assemble the Nerdium package (a folder, and optionally a zip) from a waku deploy folder.
 
 .DESCRIPTION
-    Layout of the package (and of the install, %LOCALAPPDATA%\Programs\Nerdows):
+    Layout of the package (and of the install, %LOCALAPPDATA%\Programs\Nerdium):
       waku.exe, wakuc.exe, wakukeys.exe, Qt runtime, modules\   the engine (dist\waku)
-      bin\        nerdows.ps1/.cmd, waku-theme.ps1/.cmd
+      bin\        nerdium.ps1/.cmd, waku-theme.ps1/.cmd
       themes\     sources.json, bundled\, config-only\, CREDITS.md, README.md
-      examples\nerdows\   the default bar
+      examples\nerdium\   the default bar
+      templates\theme\    the starting point of `nerdium theme new`
       install.ps1, uninstall.ps1, VERSION, README.md, LICENSE, CREDITS.md, THIRD_PARTY_NOTICES.md
 
 .EXAMPLE
-    tools\nerdows\package.ps1 -Dist dist\waku -Out out\nerdows -Version 0.1.0 -Zip
+    tools\nerdium\package.ps1 -Dist dist\waku -Out out\nerdium -Version 0.1.0 -Zip
 #>
 param(
     [Parameter(Mandatory)] [string]$Dist,
@@ -29,9 +30,9 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 Copy-Item -Recurse -Force (Join-Path $Dist '*') $Out
 
 $bin = New-Item -ItemType Directory -Force (Join-Path $Out 'bin')
-Copy-Item (Join-Path $root 'tools\nerdows\nerdows.ps1') $bin
+Copy-Item (Join-Path $root 'tools\nerdium\nerdium.ps1') $bin
 Copy-Item (Join-Path $root 'tools\theme\waku-theme.ps1') $bin
-foreach ($name in 'nerdows', 'waku-theme') {
+foreach ($name in 'nerdium', 'waku-theme') {
     $cmd = "@echo off`r`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"%~dp0$name.ps1`" %*`r`n"
     [IO.File]::WriteAllText((Join-Path $bin "$name.cmd"), $cmd, (New-Object Text.ASCIIEncoding))
 }
@@ -43,7 +44,11 @@ foreach ($item in 'sources.json', 'CREDITS.md', 'README.md', 'bundled', 'config-
 }
 
 $examples = New-Item -ItemType Directory -Force (Join-Path $Out 'examples')
-Copy-Item -Recurse (Join-Path $root 'examples\nerdows') $examples
+Copy-Item -Recurse (Join-Path $root 'examples\nerdium') $examples
+
+# `nerdium theme new` copies templates\theme.
+$templates = New-Item -ItemType Directory -Force (Join-Path $Out 'templates')
+Copy-Item -Recurse (Join-Path $root 'templates\theme') $templates
 
 foreach ($f in 'install.ps1', 'uninstall.ps1', 'README.md', 'LICENSE', 'CREDITS.md', 'THIRD_PARTY_NOTICES.md') {
     Copy-Item (Join-Path $root $f) $Out
@@ -52,7 +57,7 @@ foreach ($f in 'install.ps1', 'uninstall.ps1', 'README.md', 'LICENSE', 'CREDITS.
 
 Write-Host "Package: $Out"
 if ($Zip) {
-    $zipPath = Join-Path (Split-Path -Parent $Out) "nerdows-$Version-x64.zip"
+    $zipPath = Join-Path (Split-Path -Parent $Out) "nerdium-$Version-x64.zip"
     if (Test-Path $zipPath) { Remove-Item $zipPath }
     Compress-Archive -Path (Join-Path $Out '*') -DestinationPath $zipPath -CompressionLevel Optimal
     $hash = (Get-FileHash -Algorithm SHA256 $zipPath).Hash.ToLowerInvariant()

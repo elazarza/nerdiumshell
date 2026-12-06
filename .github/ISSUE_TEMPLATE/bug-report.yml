@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in Nerdium does not work
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: doctor
+    attributes:
+      label: nerdium doctor
+      description: Paste the output of `nerdium doctor`.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: nerdium status
+      description: Paste the output of `nerdium status`.
+      render: text
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: "From `winver`, e.g. Windows 11 24H2 (26100.4061)."
+    validations:
+      required: true
+  - type: input
+    id: theme
+    attributes:
+      label: Active theme
+      description: "From `nerdium theme current`."
+  - type: textarea
+    id: shell
+    attributes:
+      label: Your shell.qml (if you changed it)
+      render: qml

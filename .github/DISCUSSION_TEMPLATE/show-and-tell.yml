@@ -1,0 +1,28 @@
+title: "[Show] "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: Share your Nerdium desktop, a theme or a bar config. A screenshot makes the post.
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: Drag an image here.
+    validations:
+      required: true
+  - type: input
+    id: theme
+    attributes:
+      label: Theme
+      description: "Its name (`nerdium theme current`) or repository."
+  - type: textarea
+    id: config
+    attributes:
+      label: Your shell.qml or theme files (optional)
+      render: qml
+  - type: textarea
+    id: credits
+    attributes:
+      label: Credits
+      description: The theme author, wallpaper artist and anything else you built on.

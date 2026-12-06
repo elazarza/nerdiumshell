@@ -3,9 +3,9 @@
 *.qml text eol=lf
 # A skill's frontmatter must parse the same on every checkout, so SKILL.md stays LF.
 skills/waku-shell/SKILL.md text eol=lf
-skills/nerdows/SKILL.md text eol=lf
+skills/nerdium/SKILL.md text eol=lf
 
-# Nerdows: files rewritten for Nerdows keep their Nerdows version when upstream waku is merged
+# Nerdium: files rewritten for Nerdium keep their Nerdium version when upstream waku is merged
 # (fork-sync.yml sets `git config merge.ours.driver true`; locally run that once too).
 README.md merge=ours
 .claude-plugin/marketplace.json merge=ours

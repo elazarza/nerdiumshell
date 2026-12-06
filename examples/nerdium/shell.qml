@@ -1,5 +1,5 @@
 // Your bar: one bar on the bottom edge of every screen, standing in for the Windows taskbar.
-// The look (colours, fonts, wallpaper) comes from the active theme: `nerdows theme set <name>`
+// The look (colours, fonts, wallpaper) comes from the active theme: `nerdium theme set <name>`
 // rewrites theme.qml and never touches this file.
 import waku
 import waku.widgets

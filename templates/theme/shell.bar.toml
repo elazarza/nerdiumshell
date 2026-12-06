@@ -1,0 +1,12 @@
+# shell.bar.toml: the bar. Optional; without it Nerdium tints the bar with lighter_background.
+# Omarchy reads the same file for its own bar.
+background       = "#24283b"
+# 0 (glass) to 1 (solid). The bar blurs what is behind it.
+background-alpha = 0.85
+text             = "#c0caf5"
+# Modules that call attention to themselves (alerts, recording).
+active           = "#f7768e"
+scale-with-font  = true
+# Pill height in Nerdium (22 to 34).
+size-horizontal  = 26
+size-vertical    = 28

@@ -34,7 +34,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # .gitattributes marks the files Nerdows rewrote (README, plugin manifests) merge=ours.
+          # .gitattributes marks the files Nerdium rewrote (README, plugin manifests) merge=ours.
           git config merge.ours.driver true
           git remote add upstream https://github.com/JanDeDobbeleer/waku.git
           git fetch --no-tags upstream main

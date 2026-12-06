@@ -1,5 +1,5 @@
 {
-  "$comment": "Every theme Nerdows knows. tools/theme/sync-themes.ps1 builds themes/bundled and themes/config-only from this file; tools/theme/check-themes.ps1 enforces the policy in themes/README.md. Licences are SPDX ids. A theme is only 'bundled' when both its configuration and every wallpaper it ships are under a licence in the allowlist.",
+  "$comment": "Every theme Nerdium knows. tools/theme/sync-themes.ps1 builds themes/bundled and themes/config-only from this file; tools/theme/check-themes.ps1 enforces the policy in themes/README.md. Licences are SPDX ids. A theme is only 'bundled' when both its configuration and every wallpaper it ships are under a licence in the allowlist.",
   "themes": [
     {
       "name": "hermarchy",

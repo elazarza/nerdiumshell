@@ -1,28 +1,28 @@
 <#
 .SYNOPSIS
-    Install or update Nerdows, the Windows desktop shell that runs Omarchy themes.
+    Install or update Nerdium, the Windows desktop shell that runs Omarchy themes.
 
 .DESCRIPTION
     Per user, no admin (except the one-time Microsoft Visual C++ runtime, if it is missing).
 
     1. Gets the package: -Package <folder or zip>, else this script's own folder when it sits in a
-       package, else the latest (or -Version) release from github.com/elazarza/nerdows, checked
+       package, else the latest (or -Version) release from github.com/elazarza/nerdiumshell, checked
        against the SHA-256 GitHub records for the asset.
-    2. Installs it to %LOCALAPPDATA%\Programs\Nerdows, puts it and its bin\ first on your PATH, and
-       sets NERDOWS_HOME and WAKU_CONFIG_HOME (%USERPROFILE%\.config\nerdows) for your account.
+    2. Installs it to %LOCALAPPDATA%\Programs\Nerdium, puts it and its bin\ first on your PATH, and
+       sets NERDIUM_HOME and WAKU_CONFIG_HOME (%USERPROFILE%\.config\nerdium) for your account.
     3. Writes the default bottom bar to the config home if it has none (an existing waku config
        in %USERPROFILE%\.config\waku is copied over instead).
     4. Installs JetBrainsMono Nerd Font (-NoFonts skips it) and the -Theme (default: hermarchy).
-    5. Adds Nerdows to the Start menu, starts it at sign-in (-NoAutostart skips it) and starts it
+    5. Adds Nerdium to the Start menu, starts it at sign-in (-NoAutostart skips it) and starts it
        now (-NoStart skips it).
 
     One line, from PowerShell:
-        irm https://raw.githubusercontent.com/elazarza/nerdows/main/install.ps1 | iex
+        irm https://raw.githubusercontent.com/elazarza/nerdiumshell/main/install.ps1 | iex
 
 .EXAMPLE
     .\install.ps1
     .\install.ps1 -Theme matrix -NoAutostart
-    .\install.ps1 -Package .\nerdows-0.1.0-x64.zip
+    .\install.ps1 -Package .\nerdium-0.1.0-x64.zip
     .\install.ps1 -Update
 #>
 param(
@@ -37,12 +37,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$Repo = 'elazarza/nerdows'
-$Dest = Join-Path $env:LOCALAPPDATA 'Programs\Nerdows'
-$ConfigHome = Join-Path $env:USERPROFILE '.config\nerdows'
+$Repo = 'elazarza/nerdiumshell'
+$Dest = Join-Path $env:LOCALAPPDATA 'Programs\Nerdium'
+$ConfigHome = Join-Path $env:USERPROFILE '.config\nerdium'
 $OldConfig = Join-Path $env:USERPROFILE '.config\waku'
 $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
-$work = Join-Path ([IO.Path]::GetTempPath()) ("nerdows-install-" + [Guid]::NewGuid().ToString('N'))
+$work = Join-Path ([IO.Path]::GetTempPath()) ("nerdium-install-" + [Guid]::NewGuid().ToString('N'))
 
 function Step([string]$Text) { Write-Host "==> $Text" -ForegroundColor Cyan }
 
@@ -52,16 +52,16 @@ function Expand-Package([string]$ZipPath) {
     & $tar -xf $ZipPath -C $into
     if ($LASTEXITCODE -ne 0) { throw "Could not unpack $ZipPath" }
     $exe = Get-ChildItem -LiteralPath $into -Recurse -Filter waku.exe | Select-Object -First 1
-    if (-not $exe) { throw "$ZipPath is not a Nerdows package (no waku.exe)." }
+    if (-not $exe) { throw "$ZipPath is not a Nerdium package (no waku.exe)." }
     return $exe.DirectoryName
 }
 
 function Get-ReleasePackage {
     $api = if ($Version -eq 'latest') { "https://api.github.com/repos/$Repo/releases/latest" } else { "https://api.github.com/repos/$Repo/releases/tags/$Version" }
     Step "Looking up the $Version release of $Repo"
-    $release = Invoke-RestMethod -UseBasicParsing -Uri $api -Headers @{ 'User-Agent' = 'nerdows-installer' }
-    $asset = $release.assets | Where-Object { $_.name -like 'nerdows-*-x64.zip' } | Select-Object -First 1
-    if (-not $asset) { throw "Release $($release.tag_name) has no nerdows-*-x64.zip asset." }
+    $release = Invoke-RestMethod -UseBasicParsing -Uri $api -Headers @{ 'User-Agent' = 'nerdium-installer' }
+    $asset = $release.assets | Where-Object { $_.name -like 'nerdium-*-x64.zip' } | Select-Object -First 1
+    if (-not $asset) { throw "Release $($release.tag_name) has no nerdium-*-x64.zip asset." }
     $zip = Join-Path $work $asset.name
     Step "Downloading $($asset.name) ($([math]::Round($asset.size / 1MB)) MB)"
     Invoke-WebRequest -UseBasicParsing -Uri $asset.browser_download_url -OutFile $zip
@@ -93,7 +93,7 @@ function New-Shortcut([string]$Path, [string]$Target, [string]$Arguments = '') {
     $s.TargetPath = $Target
     $s.Arguments = $Arguments
     $s.WorkingDirectory = $Dest
-    $s.Description = 'Nerdows desktop shell'
+    $s.Description = 'Nerdium desktop shell'
     $s.Save()
 }
 
@@ -111,14 +111,21 @@ try {
     if (-not (Test-Path (Join-Path $source 'waku.exe'))) { throw "No waku.exe in $source" }
     $version = if (Test-Path (Join-Path $source 'VERSION')) { ([IO.File]::ReadAllText((Join-Path $source 'VERSION'))).Trim() } else { 'dev' }
 
-    # 2. Stop a running shell (Nerdows or any waku), so its files can be replaced.
+    # 2. Stop a running shell (Nerdium or any waku), so its files can be replaced.
     $running = @(Get-Process waku -ErrorAction SilentlyContinue)
     if ($running) {
         Step 'Stopping the running shell'
+        # wakuc reports to stderr when it finds no bar for a config home; that is not a failure.
+        $saved = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
         foreach ($p in $running) {
             $c = Join-Path (Split-Path -Parent $p.Path) 'wakuc.exe'
-            if (Test-Path $c) { & $c quit 2>$null | Out-Null }
+            if (-not (Test-Path $c)) { continue }
+            foreach ($home_ in @($ConfigHome, (Join-Path $env:USERPROFILE '.config\nerdows'), $OldConfig)) {
+                & $c --config-home $home_ quit 2>&1 | Out-Null
+            }
         }
+        $ErrorActionPreference = $saved
         Start-Sleep -Seconds 2
         Get-Process waku, wakukeys -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     }
@@ -134,17 +141,39 @@ try {
         }
     }
 
+    # The project was briefly called Nerdows: move such an install over (its autostart choice too).
+    $legacy = Join-Path $env:LOCALAPPDATA 'Programs\Nerdows'
+    $legacyAutostart = $false
+    if (Test-Path -LiteralPath $legacy) {
+        Step 'Moving your Nerdows install over to Nerdium'
+        $legacyStartup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Nerdows.lnk'
+        $legacyAutostart = Test-Path $legacyStartup
+        Remove-Item -LiteralPath $legacyStartup -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Programs')) 'Nerdows.lnk') -ErrorAction SilentlyContinue
+        $drop = @($legacy, (Join-Path $legacy 'bin'))
+        $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+        [Environment]::SetEnvironmentVariable('Path', (@($userPath -split ';' | Where-Object { $_ -and ($drop -notcontains $_) }) -join ';'), 'User')
+        [Environment]::SetEnvironmentVariable('NERDOWS_HOME', $null, 'User')
+        Remove-Item -LiteralPath $legacy -Recurse -Force
+    }
+    $legacyConfig = Join-Path $env:USERPROFILE '.config\nerdows'
+    if ((Test-Path (Join-Path $legacyConfig 'shell.qml')) -and -not (Test-Path (Join-Path $ConfigHome 'shell.qml'))) {
+        Step "Copying your config from $legacyConfig"
+        New-Item -ItemType Directory -Force $ConfigHome | Out-Null
+        Copy-Item -Recurse -Force (Join-Path $legacyConfig '*') $ConfigHome
+    }
+
     # 3. Files.
-    Step "Installing Nerdows $version to $Dest"
+    Step "Installing Nerdium $version to $Dest"
     New-Item -ItemType Directory -Force $Dest | Out-Null
     robocopy $source $Dest /MIR /NFL /NDL /NJH /NJS /NP /XF vc_redist.x64.exe | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Copying the files failed (robocopy $LASTEXITCODE)." }
 
     # 4. Environment, for this process and your account.
     Set-UserPathFirst @($Dest, (Join-Path $Dest 'bin'))
-    [Environment]::SetEnvironmentVariable('NERDOWS_HOME', $Dest, 'User')
+    [Environment]::SetEnvironmentVariable('NERDIUM_HOME', $Dest, 'User')
     [Environment]::SetEnvironmentVariable('WAKU_CONFIG_HOME', $ConfigHome, 'User')
-    $env:NERDOWS_HOME = $Dest
+    $env:NERDIUM_HOME = $Dest
     $env:WAKU_CONFIG_HOME = $ConfigHome
 
     # 5. Config home.
@@ -155,7 +184,7 @@ try {
             Copy-Item -Recurse -Force (Join-Path $OldConfig '*') $ConfigHome
         } else {
             Step "Writing the default bar to $ConfigHome"
-            Copy-Item -Recurse -Force (Join-Path $Dest 'examples\nerdows\*') $ConfigHome
+            Copy-Item -Recurse -Force (Join-Path $Dest 'examples\nerdium\*') $ConfigHome
         }
     }
 
@@ -179,24 +208,24 @@ try {
 
     # 6. Shortcuts.
     $programs = [Environment]::GetFolderPath('Programs')
-    New-Shortcut (Join-Path $programs 'Nerdows.lnk') (Join-Path $Dest 'waku.exe')
-    $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Nerdows.lnk'
-    if (-not $NoAutostart -and (-not $Update -or (Test-Path $startup))) {
+    New-Shortcut (Join-Path $programs 'Nerdium.lnk') (Join-Path $Dest 'waku.exe')
+    $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Nerdium.lnk'
+    if ($legacyAutostart -or (-not $NoAutostart -and (-not $Update -or (Test-Path $startup)))) {
         New-Shortcut $startup (Join-Path $Dest 'waku.exe')
     }
 
     # 7. Start.
     if (-not $NoStart) {
-        Step 'Starting Nerdows'
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dest 'bin\nerdows.ps1') start
+        Step 'Starting Nerdium'
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dest 'bin\nerdium.ps1') start
     }
 
     Write-Host ''
-    Write-Host "Nerdows $version is installed." -ForegroundColor Green
-    Write-Host '  nerdows theme catalog     themes you can install'
-    Write-Host '  nerdows theme install <name>'
-    Write-Host '  nerdows doctor            check the install'
-    Write-Host "  Your bar: $ConfigHome\shell.qml  (open a new terminal for the nerdows command)"
+    Write-Host "Nerdium $version is installed." -ForegroundColor Green
+    Write-Host '  nerdium theme catalog     themes you can install'
+    Write-Host '  nerdium theme install <name>'
+    Write-Host '  nerdium doctor            check the install'
+    Write-Host "  Your bar: $ConfigHome\shell.qml  (open a new terminal for the nerdium command)"
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
 }

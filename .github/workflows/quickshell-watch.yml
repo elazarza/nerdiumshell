@@ -139,7 +139,7 @@ jobs:
             Windows backend, add a line to docs/shells.md instead. Add or update tests in the
             matching tests folder.
 
-            LICENCE RULE (see docs/nerdows/upstream.md): Quickshell is LGPL-3.0 and this repository
+            LICENCE RULE (see docs/nerdium/upstream.md): Quickshell is LGPL-3.0 and this repository
             is MIT. Read Quickshell only to learn WHAT the API does. Write the implementation from
             scratch on waku's services and Windows APIs. Never copy, paste, translate or closely
             paraphrase Quickshell's source code, comments or tests. If a port cannot be written

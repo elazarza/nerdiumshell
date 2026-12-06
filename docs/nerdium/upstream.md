@@ -10,7 +10,7 @@ updates an issue labelled `upstream-sync` with the files to resolve:
 git fetch upstream; git merge upstream/main   # resolve, test, push
 ```
 
-Files Nerdows rewrites for itself keep the Nerdows version in every merge (`merge=ours` in
+Files Nerdium rewrites for itself keep the Nerdium version in every merge (`merge=ours` in
 [`.gitattributes`](../../.gitattributes)): `README.md` and the Claude plugin manifests.
 
 `GITHUB_TOKEN` may not push commits that change `.github/workflows`, and waku changes its workflows
@@ -30,7 +30,7 @@ pull request, which `build.yml` builds and tests.
 
 ## No Quickshell code, ever
 
-Quickshell is LGPL-3.0; Nerdows is MIT. Nerdows implements Quickshell's **API** (the names of types,
+Quickshell is LGPL-3.0; Nerdium is MIT. Nerdium implements Quickshell's **API** (the names of types,
 properties, signals and enums, and their documented behaviour) with its own code. Copying or
 translating Quickshell's source would put that code under the LGPL. So, for people and agents:
 

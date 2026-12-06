@@ -1,26 +1,26 @@
-# Nerdows
+# NerdiumShell (Nerdium)
 
-> Nerdows is a Windows desktop shell that replaces the taskbar with a themeable QML bar and runs Omarchy themes and Quickshell shells. It is a fork of waku (MIT); the engine keeps waku's names (waku.exe, wakuc.exe, `import waku`) and `nerdows` is the command users run.
+> Nerdium is a Windows desktop shell that replaces the taskbar with a themeable QML bar and runs Omarchy themes and Quickshell shells. It is a fork of waku (MIT); the engine keeps waku's names (waku.exe, wakuc.exe, `import waku`) and `nerdium` is the command users run.
 
-Install for the current user, no admin: `irm https://raw.githubusercontent.com/elazarza/nerdows/main/install.ps1 | iex`. Check it with `nerdows doctor`. Config lives in `%USERPROFILE%\.config\nerdows` (shell.qml is the bar; theme.qml is generated). Ask the user before installing: it hides the Windows taskbar, sets the wallpaper and installs a font.
+Install for the current user, no admin: `irm https://raw.githubusercontent.com/elazarza/nerdiumshell/main/install.ps1 | iex`. Check it with `nerdium doctor`. Config lives in `%USERPROFILE%\.config\nerdium` (shell.qml is the bar; theme.qml is generated). Ask the user before installing: it hides the Windows taskbar, sets the wallpaper and installs a font.
 
 ## For agents
 
 - [Agent guide](docs/agents/README.md): install, verify, files, common tasks, limits
-- [Skill: nerdows](skills/nerdows/SKILL.md): install and operate Nerdows
+- [Skill: nerdium](skills/nerdium/SKILL.md): install and operate Nerdium
 - [Skill: waku-shell](skills/waku-shell/SKILL.md): build, port or restyle a shell
 
 ## Users
 
 - [README](README.md): install, themes, the bar, commands, troubleshooting
-- [Installing](docs/nerdows/install.md)
-- [Themes](docs/nerdows/themes.md) and the [theme library policy](themes/README.md)
+- [Installing](docs/nerdium/install.md)
+- [Themes](docs/nerdium/themes.md) and the [theme library policy](themes/README.md)
 - [Quickshell compatibility](docs/shells.md)
 - [QML reference](docs/wiki/QML-reference.md)
 
 ## Contributors
 
-- [Development](docs/nerdows/development.md): toolchain, build, test, package, release
+- [Development](docs/nerdium/development.md): toolchain, build, test, package, release
 - [Contributor rules](AGENTS.md)
-- [Upstream sync and the no-Quickshell-code rule](docs/nerdows/upstream.md)
+- [Upstream sync and the no-Quickshell-code rule](docs/nerdium/upstream.md)
 - [Credits and licences](CREDITS.md)

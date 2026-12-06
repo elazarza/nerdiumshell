@@ -1,0 +1,7 @@
+# shell.popups.toml: popups and tooltips (the calendar, the control center, menus). Optional.
+background       = "#1a1b26"
+background-alpha = 0.95
+text             = "#c0caf5"
+# A colour, or "hyprland.active-border" for the first colour of colors.toml's border.
+border           = "hyprland.active-border"
+border-alpha     = 0.8

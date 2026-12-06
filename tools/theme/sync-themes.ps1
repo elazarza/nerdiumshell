@@ -64,7 +64,7 @@ foreach ($t in $sources) {
     if ($Only -and $Only -notcontains $t.name) { continue }
 
     Write-Host "== $($t.name) ($($t.tier)) from $($t.repo)@$($t.commit.Substring(0, 10))"
-    $work = Join-Path ([IO.Path]::GetTempPath()) ("nerdows-theme-" + [Guid]::NewGuid().ToString('N'))
+    $work = Join-Path ([IO.Path]::GetTempPath()) ("nerdium-theme-" + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Force $work | Out-Null
     try {
         $archive = Join-Path $work 'src.tar.gz'

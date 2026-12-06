@@ -14,7 +14,7 @@
     Your own tweaks go in <config home>\theme.overrides.toml (ThemeSpec keys, e.g.
     fontFamily = "Cascadia Code"); they are applied on top of every theme.
 
-    Nerdows ships a theme library (themes\sources.json): "waku-theme catalog" lists it and
+    Nerdium ships a theme library (themes\sources.json): "waku-theme catalog" lists it and
     "waku-theme install <name>" installs a theme from it by name.
 
 .EXAMPLE
@@ -27,11 +27,13 @@
     waku-theme wallpaper next
     waku-theme update
     waku-theme fonts      # JetBrainsMono Nerd Font: Omarchy's font and waku's icon fallback
+    waku-theme new my-theme      # start a theme from the template, in .\my-theme
+    waku-theme search tokyo      # community themes on GitHub (topics nerdium-theme, omarchy-theme)
 #>
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('install', 'set', 'list', 'catalog', 'current', 'update', 'remove', 'wallpaper', 'apply', 'fonts', 'help')]
+    [ValidateSet('install', 'set', 'list', 'catalog', 'search', 'new', 'current', 'update', 'remove', 'wallpaper', 'apply', 'fonts', 'help')]
     [string]$Command = 'help',
 
     [Parameter(Position = 1)]
@@ -316,11 +318,19 @@ function Get-Wallpapers([string]$Dir) {
 
 function Test-WakuRunning { return [bool](Get-Process waku -ErrorAction SilentlyContinue) }
 
+# wakuc for this config home. Its stderr ("no bar is running") is not fatal; the exit code tells.
+function Invoke-Wakuc([string[]]$WakucArgs) {
+    $exe = if ($env:NERDIUM_HOME -and (Test-Path (Join-Path $env:NERDIUM_HOME 'wakuc.exe'))) { Join-Path $env:NERDIUM_HOME 'wakuc.exe' } else { 'wakuc' }
+    $saved = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & $exe --config-home $ConfigHome @WakucArgs 2>&1 | Out-Null; return $LASTEXITCODE }
+    catch { return 1 }
+    finally { $ErrorActionPreference = $saved }
+}
+
+# Always through Windows itself: the engine's `wakuc wallpaper set` reports success for a path
+# outside its wallpaper folder without changing the wallpaper.
 function Set-Wallpaper([string]$Path) {
-    if (Test-WakuRunning) {
-        & wakuc wallpaper set "$Path" 2>$null | Out-Null
-        if ($LASTEXITCODE -eq 0) { Write-Utf8 $StateFile $Path; return }
-    }
     if (-not ('WakuThemeWallpaper' -as [type])) {
         Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public static class WakuThemeWallpaper { [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool SystemParametersInfo(int a, int b, string c, int d); }'
     }
@@ -411,17 +421,17 @@ function Invoke-Apply([string]$Name) {
         $walls = Get-Wallpapers $dir
         if ($walls.Count -gt 0) { Set-Wallpaper $walls[0]; Write-Host "Wallpaper: $(Split-Path -Leaf $walls[0])" }
     }
-    if (Test-WakuRunning) { & wakuc reload 2>$null | Out-Null }
+    if (Test-WakuRunning) { Invoke-Wakuc @('reload') | Out-Null }
     Write-Host "Theme '$Name' is active."
 }
 
-# ---------------------------------------------------------------- the Nerdows theme library
+# ---------------------------------------------------------------- the Nerdium theme library
 
 # themes/ beside the install (bin\..\themes) or in a checkout (tools\theme\..\..\themes), or
-# $env:NERDOWS_HOME\themes. Holds sources.json, bundled\ and config-only\.
+# $env:NERDIUM_HOME\themes. Holds sources.json, bundled\ and config-only\.
 function Get-LibraryDir {
     $candidates = @()
-    if ($env:NERDOWS_HOME) { $candidates += (Join-Path $env:NERDOWS_HOME 'themes') }
+    if ($env:NERDIUM_HOME) { $candidates += (Join-Path $env:NERDIUM_HOME 'themes') }
     $candidates += (Join-Path (Split-Path -Parent $PSScriptRoot) 'themes')
     $candidates += (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'themes')
     foreach ($c in $candidates) { if (Test-Path (Join-Path $c 'sources.json')) { return $c } }
@@ -461,7 +471,7 @@ function Install-FromLibrary($Entry, [string]$Dest) {
         }
         'catalog' {
             Write-Host "Downloading $($Entry.title) from https://github.com/$($Entry.repo) (the author's repository; no licence is stated, so it is for your own use)."
-            $work = Join-Path ([IO.Path]::GetTempPath()) ("nerdows-theme-" + [Guid]::NewGuid().ToString('N'))
+            $work = Join-Path ([IO.Path]::GetTempPath()) ("nerdium-theme-" + [Guid]::NewGuid().ToString('N'))
             New-Item -ItemType Directory -Force $work | Out-Null
             try {
                 $archive = Join-Path $work 'src.tar.gz'
@@ -490,6 +500,78 @@ function Show-Catalog {
     }
     Write-Host ''
     Write-Host '* active  + installed.  bundled: ships complete;  config+fetch: wallpapers come from the author;  from author: whole theme comes from the author.'
+}
+
+# ---------------------------------------------------------------- community
+
+# Themes on GitHub tagged nerdium-theme or omarchy-theme. Unauthenticated: GitHub allows 10
+# searches a minute.
+function Find-Themes([string]$Term) {
+    $lib = Get-Library
+    $seen = @{}
+    $rows = @()
+    foreach ($topic in 'nerdium-theme', 'omarchy-theme') {
+        $q = "topic:$topic"
+        if ($Term) { $q = "$Term $q" }
+        $url = 'https://api.github.com/search/repositories?per_page=50&sort=stars&q=' + [Uri]::EscapeDataString($q)
+        try {
+            $res = Invoke-RestMethod -UseBasicParsing -Uri $url -Headers @{ 'User-Agent' = 'nerdium-theme-search' }
+        } catch {
+            Write-Warning "GitHub search failed: $($_.Exception.Message)"
+            continue
+        }
+        foreach ($r in $res.items) {
+            if ($seen.ContainsKey($r.full_name)) { continue }
+            $seen[$r.full_name] = $true
+            $known = $lib | Where-Object { $_.repo -eq $r.full_name } | Select-Object -First 1
+            $rows += [pscustomobject]@{
+                Stars   = $r.stargazers_count
+                Licence = if ($r.license -and $r.license.spdx_id -ne 'NOASSERTION') { $r.license.spdx_id } else { '-' }
+                Repo    = $r.full_name
+                Library = if ($known) { $known.name } else { '' }
+                Nerdium = ($r.topics -contains 'nerdium-theme')
+            }
+        }
+    }
+    if ($rows.Count -eq 0) { Write-Host 'No themes found.'; return }
+    foreach ($row in $rows | Sort-Object Stars -Descending) {
+        $tag = if ($row.Library) { "in library as '$($row.Library)'" } elseif ($row.Nerdium) { 'nerdium-theme' } else { '' }
+        '{0,5}  {1,-12} {2,-55} {3}' -f $row.Stars, $row.Licence, $row.Repo, $tag
+    }
+    Write-Host ''
+    Write-Host 'Install one: waku-theme install <owner/repo>. Library themes install by name: waku-theme install <name>.'
+}
+
+function Get-TemplateDir {
+    $candidates = @()
+    if ($env:NERDIUM_HOME) { $candidates += (Join-Path $env:NERDIUM_HOME 'templates\theme') }
+    $candidates += (Join-Path (Split-Path -Parent $PSScriptRoot) 'templates\theme')
+    $candidates += (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'templates\theme')
+    foreach ($c in $candidates) { if (Test-Path (Join-Path $c 'colors.toml')) { return $c } }
+    throw 'The theme template was not found (templates\theme). Reinstall Nerdium.'
+}
+
+# A new theme folder from the template: colors.toml, shell.bar.toml, shell.popups.toml, README,
+# LICENSE and backgrounds\.
+function New-Theme([string]$Name) {
+    if (-not $Name) { throw 'Give the new theme a name: waku-theme new my-theme' }
+    $dest = if ([IO.Path]::IsPathRooted($Name)) { $Name } else { Join-Path (Get-Location) $Name }
+    if (Test-Path $dest) { throw "$dest already exists." }
+    Copy-Item -Recurse (Get-TemplateDir) $dest
+    $leaf = Split-Path -Leaf $dest
+    $title = (Get-Culture).TextInfo.ToTitleCase(($leaf -replace '[-_]', ' '))
+    $readme = Join-Path $dest 'README.md'
+    [IO.File]::WriteAllText($readme, ([IO.File]::ReadAllText($readme) -replace 'THEME_TITLE', $title -replace 'THEME_REPO', "omarchy-$leaf-theme"), (New-Object Text.UTF8Encoding($false)))
+    $licence = Join-Path $dest 'LICENSE'
+    [IO.File]::WriteAllText($licence, ([IO.File]::ReadAllText($licence) -replace 'YEAR', (Get-Date).Year), (New-Object Text.UTF8Encoding($false)))
+    Write-Host "Created $dest"
+    Write-Host ''
+    Write-Host 'Next:'
+    Write-Host '  1. Edit colors.toml (the palette) and shell.bar.toml (the bar); put YOUR_NAME in LICENSE and README.md.'
+    Write-Host '  2. Add wallpapers to backgrounds\ and credit each one in README.md.'
+    Write-Host "  3. Try it:   waku-theme install `"$dest`"   (again after changes: waku-theme remove $leaf first)"
+    Write-Host '  4. Share it: push to GitHub as omarchy-<name>-theme with the topics nerdium-theme and omarchy-theme.'
+    Write-Host '     Guide: https://github.com/elazarza/nerdiumshell/blob/main/docs/community/theme-guide.md'
 }
 
 function Invoke-Install([string]$Source) {
@@ -556,6 +638,8 @@ function Invoke-Wallpaper([string]$Which) {
 switch ($Command) {
     'install' { Invoke-Install $Target }
     'catalog' { Show-Catalog }
+    'search' { Find-Themes $Target }
+    'new' { New-Theme $Target }
     'set' { Invoke-Apply $Target }
     'apply' { $n = if ($Target) { $Target } else { Get-CurrentTheme }; Invoke-Apply $n }
     'list' {

@@ -1,14 +1,14 @@
 {
-  "name": "nerdows",
+  "name": "nerdium",
   "owner": {
     "name": "elazarza"
   },
   "plugins": [
     {
-      "name": "nerdows",
+      "name": "nerdium",
       "source": "./",
-      "description": "Install, theme and configure Nerdows, and create, port or restyle shells for it. Includes the nerdows and waku-shell skills."
+      "description": "Install, theme and configure Nerdium, and create, port or restyle shells for it. Includes the nerdium and waku-shell skills."
     }
   ],
-  "description": "Skills for Nerdows, the Windows desktop shell that runs Omarchy themes (based on waku)."
+  "description": "Skills for Nerdium, the Windows desktop shell that runs Omarchy themes (based on waku)."
 }

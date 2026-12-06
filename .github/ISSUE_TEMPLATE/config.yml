@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and help
+    url: https://github.com/elazarza/nerdiumshell/discussions/categories/q-a
+    about: Installing, themes, shell.qml. Ask in Discussions.
+  - name: Show off your desktop or theme
+    url: https://github.com/elazarza/nerdiumshell/discussions/categories/show-and-tell
+    about: Screenshots, themes and bar configs.
+  - name: Ideas
+    url: https://github.com/elazarza/nerdiumshell/discussions/categories/ideas
+    about: Features you would like.

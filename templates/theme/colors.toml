@@ -1,0 +1,45 @@
+# colors.toml: the palette, in Omarchy's theme format. This file alone makes a theme: Nerdium
+# turns it into the bar's colours, and Omarchy (on Linux) into every app's colours.
+# Values are "#rrggbb". Comments stay on their own lines.
+
+mode = "dark"
+
+# The one colour that says "this theme": the focused desktop, selections, the Start mark.
+accent = "#7aa2f7"
+# The accent pulled into the shadows: selected rows, active pills.
+selection = "#283457"
+# Comments and quiet text.
+muted = "#565f89"
+
+# Surfaces, darkest to lightest. The bar is tinted with lighter_background.
+background         = "#1a1b26"
+dark_background    = "#16161e"
+darker_background  = "#101014"
+lighter_background = "#24283b"
+
+# Text.
+foreground        = "#c0caf5"
+dark_foreground   = "#a9b1d6"
+light_foreground  = "#d5dcff"
+bright_foreground = "#ffffff"
+
+# Warnings and states: red for errors and low battery, green for charging, yellow for cautions.
+red     = "#f7768e"
+yellow  = "#e0af68"
+orange  = "#ff9e64"
+green   = "#9ece6a"
+cyan    = "#7dcfff"
+blue    = "#7aa2f7"
+magenta = "#bb9af7"
+brown   = "#a17d6b"
+
+bright_red     = "#ff8aa0"
+bright_yellow  = "#f0c080"
+bright_green   = "#b0e080"
+bright_cyan    = "#a0e0ff"
+bright_blue    = "#a0c0ff"
+bright_magenta = "#d0b0ff"
+
+# Window borders on Hyprland (Linux). Nerdium uses the first colour for popup borders.
+hyprland_active_border   = "rgba(7aa2f7ff) rgba(bb9af7ff) 45deg"
+hyprland_inactive_border = "rgba(283457aa)"

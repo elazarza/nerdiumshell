@@ -1,9 +1,9 @@
 {
-  "name": "nerdows",
+  "name": "nerdium",
   "version": "0.1.0",
-  "description": "Install, theme and configure Nerdows (a Windows shell that runs Omarchy themes), and create, port or restyle shells for it from a screenshot, a Reddit post or a Quickshell shell.",
+  "description": "Install, theme and configure Nerdium (a Windows shell that runs Omarchy themes), and create, port or restyle shells for it from a screenshot, a Reddit post or a Quickshell shell.",
   "license": "MIT",
   "author": {
-    "name": "elazarza and the Nerdows contributors; waku-shell skill by Jan De Dobbeleer"
+    "name": "elazarza and the Nerdium contributors; waku-shell skill by Jan De Dobbeleer"
   }
 }

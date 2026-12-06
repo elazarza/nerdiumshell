@@ -1,4 +1,4 @@
-# The Nerdows theme library
+# The Nerdium theme library
 
 Every theme here comes from the Omarchy community. [`sources.json`](sources.json) lists them all
 with the commit they are pinned to, their licences and the evidence for those licences;
@@ -20,15 +20,15 @@ own evidence.
 | `catalog` | none | no licence (all rights reserved), or terms we cannot meet | the whole theme downloaded from the author's repository at the pinned commit |
 
 Downloading on the user's machine from the author's own public repository is not redistribution by
-Nerdows; it is the same thing `omarchy theme install` does.
+Nerdium; it is the same thing `omarchy theme install` does.
 
 ### Allowed licences
 
 - **Configuration**: MIT, 0BSD, ISC, BSD-2/3-Clause, Apache-2.0, Unlicense, CC0-1.0, MPL-2.0,
   GPL-2.0/3.0, LGPL-2.1/3.0. GPL and LGPL theme files stay in their own folder under their own
-  licence (aggregation: they do not change Nerdows' licence).
+  licence (aggregation: they do not change Nerdium' licence).
 - **Wallpapers**: MIT, 0BSD, ISC, BSD, Apache-2.0, Unlicense, CC0-1.0, CC-BY-3.0/4.0,
-  CC-BY-SA-3.0/4.0, GPL. **Never NonCommercial (NC) or NoDerivatives (ND)**: Nerdows must stay
+  CC-BY-SA-3.0/4.0, GPL. **Never NonCommercial (NC) or NoDerivatives (ND)**: Nerdium must stay
   freely redistributable, commercially too.
 - **Not enough**: a licence badge without a licence file, "found on the internet", a wallpaper site,
   an unnamed photo, fan art of a film or game, a logo or trademark (including Omarchy's logo).

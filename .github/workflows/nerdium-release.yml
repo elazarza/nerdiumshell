@@ -1,5 +1,5 @@
-name: nerdows-release
-# Builds, tests and packages Nerdows for x64, and publishes nerdows-<version>-x64.zip on GitHub
+name: nerdium-release
+# Builds, tests and packages Nerdium for x64, and publishes nerdium-<version>-x64.zip on GitHub
 # Releases, where install.ps1 finds it. Run it by pushing a tag v<major>.<minor>.<patch>, or by hand
 # with a version (it then creates that tag on the commit it built).
 # The toolchain steps are waku's (build.yml), so an upstream toolchain change is easy to follow.
@@ -13,7 +13,7 @@ on:
         required: true
 
 concurrency:
-  group: nerdows-release
+  group: nerdium-release
   cancel-in-progress: false
 
 permissions:
@@ -105,7 +105,7 @@ jobs:
 
       - name: Package
         shell: pwsh
-        run: tools/nerdows/package.ps1 -Dist dist/waku -Out out/nerdows -Version ${{ steps.version.outputs.version }} -Zip
+        run: tools/nerdium/package.ps1 -Dist dist/waku -Out out/nerdium -Version ${{ steps.version.outputs.version }} -Zip
 
       - name: Publish
         shell: pwsh
@@ -113,17 +113,17 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $v = '${{ steps.version.outputs.version }}'
-          $zip = "out/nerdows-$v-x64.zip"
+          $zip = "out/nerdium-$v-x64.zip"
           $notes = @"
-          Nerdows $v for Windows x64.
+          NerdiumShell (Nerdium) $v for Windows x64.
 
           Install (PowerShell, no admin):
 
-              irm https://raw.githubusercontent.com/elazarza/nerdows/main/install.ps1 | iex
+              irm https://raw.githubusercontent.com/elazarza/nerdiumshell/main/install.ps1 | iex
 
-          or unzip nerdows-$v-x64.zip and run ``powershell -ExecutionPolicy Bypass -File .\install.ps1``.
-          SHA-256: see nerdows-$v-x64.zip.sha256.
+          or unzip nerdium-$v-x64.zip and run ``powershell -ExecutionPolicy Bypass -File .\install.ps1``.
+          SHA-256: see nerdium-$v-x64.zip.sha256.
 
           Based on waku (MIT) by Jan De Dobbeleer. Credits and licences: CREDITS.md in the zip.
           "@
-          gh release create "v$v" $zip "$zip.sha256" --target "${{ github.sha }}" --title "Nerdows $v" --notes $notes
+          gh release create "v$v" $zip "$zip.sha256" --target "${{ github.sha }}" --title "NerdiumShell $v" --notes $notes

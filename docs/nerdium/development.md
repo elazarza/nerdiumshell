@@ -1,7 +1,7 @@
-# Developing Nerdows
+# Developing Nerdium
 
 The engine is waku: everything in [docs/building.md](../building.md) and [AGENTS.md](../../AGENTS.md)
-applies. This page adds what differs for Nerdows.
+applies. This page adds what differs for Nerdium.
 
 ## Toolchain
 
@@ -38,15 +38,15 @@ QML lint (must stay at the baseline in `tools\qmllint-baseline.txt`):
 
 ```powershell
 cmd /c "call `"$vc`" && set VCPKG_ROOT=C:\vcpkg&& cmake --build --preset x64-release --target deploy"
-tools\nerdows\package.ps1 -Dist dist\waku -Out out\nerdows -Version dev
-powershell -ExecutionPolicy Bypass -File out\nerdows\install.ps1
+tools\nerdium\package.ps1 -Dist dist\waku -Out out\nerdium -Version dev
+powershell -ExecutionPolicy Bypass -File out\nerdium\install.ps1
 ```
 
-`-Zip` also writes `out\nerdows-<version>-x64.zip` and its `.sha256`.
+`-Zip` also writes `out\nerdium-<version>-x64.zip` and its `.sha256`.
 
 ## Releases
 
-Push a tag `v<major>.<minor>.<patch>`; [`.github/workflows/nerdows-release.yml`](../../.github/workflows/nerdows-release.yml)
+Push a tag `v<major>.<minor>.<patch>`; [`.github/workflows/nerdium-release.yml`](../../.github/workflows/nerdium-release.yml)
 builds and tests x64, packages it, and publishes the zip on GitHub Releases (where `install.ps1`
 finds it).
 
@@ -56,14 +56,14 @@ finds it).
 `tools\theme\check-themes.ps1` enforces the licence policy (CI runs it on every change under
 `themes\` and `tools\theme\`). See [themes/README.md](../../themes/README.md).
 
-## Layout of what Nerdows adds
+## Layout of what Nerdium adds
 
 | Path | What |
 | --- | --- |
 | `install.ps1`, `uninstall.ps1` | the installer |
-| `tools/nerdows/` | the `nerdows` command, `package.ps1` |
+| `tools/nerdium/` | the `nerdium` command, `package.ps1` |
 | `tools/theme/` | `waku-theme` (themes, fonts), `sync-themes.ps1`, `check-themes.ps1` |
 | `themes/` | the theme library |
-| `examples/nerdows/` | the default bar |
-| `docs/nerdows/`, `docs/agents/`, `skills/nerdows/`, `llms.txt` | documentation |
-| `src/quickshell/{x11,i3,services/greetd,services/pam,services/polkit}`, and the types listed at the end of `src/quickshell/README.md` | Quickshell compatibility added by Nerdows |
+| `examples/nerdium/` | the default bar |
+| `docs/nerdium/`, `docs/agents/`, `skills/nerdium/`, `llms.txt` | documentation |
+| `src/quickshell/{x11,i3,services/greetd,services/pam,services/polkit}`, and the types listed at the end of `src/quickshell/README.md` | Quickshell compatibility added by Nerdium |

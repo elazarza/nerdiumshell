@@ -63,7 +63,7 @@ radius = -1
 
 ## A bar to go with it
 
-[`examples/nerdows`](../../examples/nerdows) is a bottom bar that stands in for the Windows taskbar:
+[`examples/nerdium`](../../examples/nerdium) is a bottom bar that stands in for the Windows taskbar:
 a Start button, virtual desktops and app icons on the left, the clock in the middle, the tray, media,
 Wi-Fi, Bluetooth, volume, battery, CPU, memory, notifications and the control center on the right
 (the Wi-Fi icon needs [the font](#the-font)). It sets
