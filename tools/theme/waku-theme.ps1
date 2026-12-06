@@ -1,0 +1,411 @@
+<#
+.SYNOPSIS
+    Install and switch Omarchy themes for waku.
+
+.DESCRIPTION
+    waku-theme reads Omarchy 4 themes (colors.toml, shell.*.toml, backgrounds\) and Omarchy 3
+    themes (alacritty.toml), turns them into waku's theme.qml and sets the theme's wallpaper.
+    Your shell.qml (the bar layout) is never touched: a theme changes the look, not the layout.
+
+    Themes live in <config home>\themes\<name>, the active one is named in themes\.current.
+    The config home is $env:WAKU_CONFIG_HOME, else %USERPROFILE%\.config\waku, as for waku.
+
+    A theme can ship its own waku look: waku\theme.qml in the theme is used as is.
+    Your own tweaks go in <config home>\theme.overrides.toml (ThemeSpec keys, e.g.
+    fontFamily = "Cascadia Code"); they are applied on top of every theme.
+
+.EXAMPLE
+    waku-theme install https://github.com/devSviat/omarchy-abstract-black-theme
+    waku-theme install devSviat/omarchy-abstract-black-theme -NoSet
+    waku-theme set abstract-black
+    waku-theme list
+    waku-theme wallpaper next
+    waku-theme update
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Position = 0)]
+    [ValidateSet('install', 'set', 'list', 'current', 'update', 'remove', 'wallpaper', 'apply', 'help')]
+    [string]$Command = 'help',
+
+    [Parameter(Position = 1)]
+    [string]$Target,
+
+    # install: download only, do not switch to the theme.
+    [switch]$NoSet,
+    # set/apply: keep the current wallpaper.
+    [switch]$NoWallpaper
+)
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version 3
+
+# ---------------------------------------------------------------- paths
+
+function Get-ConfigHome {
+    if ($env:WAKU_CONFIG_HOME) { return $env:WAKU_CONFIG_HOME }
+    return (Join-Path $env:USERPROFILE '.config\waku')
+}
+
+$ConfigHome = Get-ConfigHome
+$ThemesDir = Join-Path $ConfigHome 'themes'
+$CurrentFile = Join-Path $ThemesDir '.current'
+$StateFile = Join-Path $ThemesDir '.wallpaper'
+
+function Write-Utf8([string]$Path, [string]$Text) {
+    $dir = Split-Path -Parent $Path
+    if ($dir -and -not (Test-Path $dir)) { New-Item -ItemType Directory -Force $dir | Out-Null }
+    [IO.File]::WriteAllText($Path, $Text, (New-Object Text.UTF8Encoding($false)))
+}
+
+function Get-CurrentTheme {
+    if (Test-Path $CurrentFile) { return ([IO.File]::ReadAllText($CurrentFile)).Trim() }
+    return $null
+}
+
+function Get-ThemeDir([string]$Name) {
+    if (-not $Name) { throw 'Name a theme. "waku-theme list" shows the installed ones.' }
+    $dir = Join-Path $ThemesDir $Name
+    if (-not (Test-Path $dir)) { throw "Theme '$Name' is not installed. Installed: $((Get-ThemeNames) -join ', ')" }
+    return $dir
+}
+
+function Get-ThemeNames {
+    if (-not (Test-Path $ThemesDir)) { return @() }
+    return @(Get-ChildItem $ThemesDir -Directory | Where-Object { -not $_.Name.StartsWith('.') } |
+             Select-Object -ExpandProperty Name | Sort-Object)
+}
+
+# omarchy-abstract-black-theme -> abstract-black (the name Omarchy gives it).
+function ConvertTo-ThemeName([string]$Source) {
+    $leaf = ($Source.TrimEnd('/', '\') -split '[/\\]')[-1]
+    $leaf = $leaf -replace '\.git$', ''
+    $leaf = $leaf -replace '^omarchy-', '' -replace '-theme$', ''
+    return $leaf.ToLowerInvariant()
+}
+
+# ---------------------------------------------------------------- TOML (the flat subset themes use)
+
+# Returns a hashtable of "section.key" (or "key") -> string / double / bool.
+function Read-Toml([string]$Path) {
+    $table = @{}
+    if (-not (Test-Path $Path)) { return $table }
+    $section = ''
+    foreach ($raw in [IO.File]::ReadAllLines($Path)) {
+        $line = $raw.Trim()
+        if ($line -eq '' -or $line.StartsWith('#')) { continue }
+        if ($line -match '^\[\[?\s*([^\]]+?)\s*\]\]?$') { $section = $Matches[1].Trim('"'); continue }
+        if ($line -notmatch '^\s*("?)([^"=]+?)\1\s*=\s*(.+)$') { continue }
+        $key = $Matches[2].Trim()
+        $rest = $Matches[3].Trim()
+        if ($rest -match '^"((?:[^"\\]|\\.)*)"') { $value = $Matches[1] }
+        elseif ($rest -match "^'([^']*)'") { $value = $Matches[1] }
+        else {
+            $rest = ($rest -replace '\s+#.*$', '').Trim()
+            if ($rest -eq 'true') { $value = $true }
+            elseif ($rest -eq 'false') { $value = $false }
+            elseif ($rest -match '^[+-]?\d+(\.\d+)?$') { $value = [double]::Parse($rest, [Globalization.CultureInfo]::InvariantCulture) }
+            else { $value = $rest }
+        }
+        $full = if ($section) { "$section.$key" } else { $key }
+        $table[$full] = $value
+    }
+    return $table
+}
+
+function Get-Value($Table, [string[]]$Keys, $Default = $null) {
+    foreach ($k in $Keys) { if ($Table.ContainsKey($k) -and $null -ne $Table[$k] -and "$($Table[$k])" -ne '') { return $Table[$k] } }
+    return $Default
+}
+
+# ---------------------------------------------------------------- colours
+
+# Any of #rgb, #rrggbb, #rrggbbaa, 0xrrggbb, rgb(rrggbb), rgba(rrggbbaa) -> @{ R; G; B; A } (0-255).
+function ConvertFrom-Color([string]$Text) {
+    if (-not $Text) { return $null }
+    $t = $Text.Trim()
+    if ($t -match 'rgba?\(\s*([0-9a-fA-F]{6,8})\s*\)') { $t = $Matches[1] }
+    elseif ($t -match 'rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)') {
+        $a = if ($Matches[4]) { [int]([double]::Parse($Matches[4], [Globalization.CultureInfo]::InvariantCulture) * 255) } else { 255 }
+        return @{ R = [int]$Matches[1]; G = [int]$Matches[2]; B = [int]$Matches[3]; A = $a }
+    }
+    $t = $t -replace '^#', '' -replace '^0x', ''
+    if ($t -match '^[0-9a-fA-F]{3}$') { $t = -join ($t.ToCharArray() | ForEach-Object { "$_$_" }) }
+    if ($t -notmatch '^[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$') { return $null }
+    $c = @{
+        R = [Convert]::ToInt32($t.Substring(0, 2), 16)
+        G = [Convert]::ToInt32($t.Substring(2, 2), 16)
+        B = [Convert]::ToInt32($t.Substring(4, 2), 16)
+        A = 255
+    }
+    if ($t.Length -eq 8) { $c.A = [Convert]::ToInt32($t.Substring(6, 2), 16) }
+    return $c
+}
+
+# QML colour string: #rrggbb when opaque, else #aarrggbb. $Alpha (0-1) multiplies the colour's own.
+function Format-Color($Color, [double]$Alpha = 1.0) {
+    if ($null -eq $Color) { return $null }
+    if ($Color -is [string]) { $Color = ConvertFrom-Color $Color; if ($null -eq $Color) { return $null } }
+    # [double] literals: with an int 1, PowerShell picks Math.Min(int, int) and rounds 0.12 to 0.
+    $a = [int][Math]::Round($Color.A * [Math]::Max([double]0, [Math]::Min([double]1, [double]$Alpha)))
+    $rgb = '{0:x2}{1:x2}{2:x2}' -f $Color.R, $Color.G, $Color.B
+    if ($a -ge 255) { return "#$rgb" }
+    return ('#{0:x2}{1}' -f $a, $rgb)
+}
+
+# The first colour of a gradient such as "rgba(d7e4f866) rgba(8fb4de2e) 90deg".
+function Get-FirstColor([string]$Text) {
+    if (-not $Text) { return $null }
+    if ($Text -match '(rgba?\([^)]*\)|#[0-9a-fA-F]{3,8}|0x[0-9a-fA-F]{6,8})') { return ConvertFrom-Color $Matches[1] }
+    return $null
+}
+
+# ---------------------------------------------------------------- reading a theme
+
+function Get-Palette([string]$Dir) {
+    $colors = Read-Toml (Join-Path $Dir 'colors.toml')
+    if ($colors.Count -gt 0) {
+        return @{
+            Source       = 'colors.toml'
+            Mode         = Get-Value $colors @('mode') 'dark'
+            Foreground   = Get-Value $colors @('foreground')
+            Background   = Get-Value $colors @('background')
+            Lighter      = Get-Value $colors @('lighter_background', 'background')
+            Accent       = Get-Value $colors @('accent', 'blue', 'cursor')
+            Selection    = Get-Value $colors @('selection', 'selection_background', 'lighter_background')
+            Muted        = Get-Value $colors @('muted', 'dark_foreground', 'bright_black', 'color8')
+            Red          = Get-Value $colors @('red', 'color1') '#e5484d'
+            Green        = Get-Value $colors @('green', 'color2') '#38c172'
+            Yellow       = Get-Value $colors @('yellow', 'color3') '#f0c36d'
+            ActiveBorder = Get-Value $colors @('hyprland_active_border', 'active_border_color')
+        }
+    }
+    # Omarchy 3: no colors.toml, but every theme has a terminal palette.
+    $al = Read-Toml (Join-Path $Dir 'alacritty.toml')
+    if ($al.Count -gt 0) {
+        $bg = Get-Value $al @('colors.primary.background') '#1e1e2e'
+        return @{
+            Source       = 'alacritty.toml'
+            Mode         = 'dark'
+            Foreground   = Get-Value $al @('colors.primary.foreground') '#cdd6f4'
+            Background   = $bg
+            Lighter      = Get-Value $al @('colors.normal.black', 'colors.selection.background') $bg
+            Accent       = Get-Value $al @('colors.normal.blue', 'colors.cursor.cursor') '#89b4fa'
+            Selection    = Get-Value $al @('colors.selection.background', 'colors.normal.black') $bg
+            Muted        = Get-Value $al @('colors.bright.black') '#6c7086'
+            Red          = Get-Value $al @('colors.normal.red') '#f38ba8'
+            Green        = Get-Value $al @('colors.normal.green') '#a6e3a1'
+            Yellow       = Get-Value $al @('colors.normal.yellow') '#f9e2af'
+            ActiveBorder = $null
+        }
+    }
+    throw "No colors.toml or alacritty.toml in ${Dir}: not an Omarchy theme."
+}
+
+# A shell.*.toml border: a colour, or a reference to the Hyprland border / the foreground.
+function Resolve-Border([string]$Spec, $Palette) {
+    if (-not $Spec) { return $null }
+    switch -Regex ($Spec) {
+        'foreground' { return ConvertFrom-Color $Palette.Foreground }
+        'active-border' { $c = Get-FirstColor $Palette.ActiveBorder; if ($c) { $c.A = 255; return $c }; return ConvertFrom-Color $Palette.Accent }
+        default { return ConvertFrom-Color $Spec }
+    }
+}
+
+function Get-InstalledFonts {
+    Add-Type -AssemblyName System.Drawing
+    return @((New-Object System.Drawing.Text.InstalledFontCollection).Families | ForEach-Object Name)
+}
+
+# ---------------------------------------------------------------- theme.qml
+
+function New-ThemeQml([string]$Name, [string]$Dir) {
+    $p = Get-Palette $Dir
+    $bar = Read-Toml (Join-Path $Dir 'shell.bar.toml')
+    $popups = Read-Toml (Join-Path $Dir 'shell.popups.toml')
+    $menu = Read-Toml (Join-Path $Dir 'shell.menu.toml')
+
+    $fg = ConvertFrom-Color $p.Foreground
+    $accent = ConvertFrom-Color $p.Accent
+
+    $barBg = Get-Value $bar @('background') $p.Lighter
+    $barAlpha = [double](Get-Value $bar @('background-alpha') 0.85)
+    $barText = Get-Value $bar @('text') $p.Foreground
+    $size = [int](Get-Value $bar @('size-horizontal') 26)
+
+    $popBg = Get-Value $popups @('background') $p.Background
+    $popAlpha = [double](Get-Value $popups @('background-alpha') 0.94)
+    $popBorder = Resolve-Border (Get-Value $popups @('border') 'hyprland.active-border') $p
+    $popBorderAlpha = [double](Get-Value $popups @('border-alpha') 0.6)
+
+    $selBg = Get-Value $menu @('selected-background') $p.Accent
+    $selAlpha = [double](Get-Value $menu @('selected-background-alpha') 0.3)
+
+    $fonts = Get-InstalledFonts
+    $font = @('JetBrainsMono Nerd Font', 'JetBrainsMono NF', 'JetBrains Mono', 'Cascadia Mono', 'Consolas') |
+            Where-Object { $fonts -contains $_ } | Select-Object -First 1
+    $iconFallback = @('JetBrainsMono NFP', 'JetBrainsMono Nerd Font Propo', 'JetBrainsMono Nerd Font', 'Symbols Nerd Font') |
+                    Where-Object { $fonts -contains $_ } | Select-Object -First 1
+
+    $props = [ordered]@{
+        text          = Format-Color $barText
+        surface       = Format-Color $barBg $barAlpha
+        accent        = Format-Color $accent
+        onAccent      = Format-Color $p.Background
+        warn          = Format-Color $p.Red
+        good          = Format-Color $p.Green
+        caution       = Format-Color $p.Yellow
+        # Omarchy bars are flat: widgets sit on the bar, a hover lights them.
+        barFill       = '#00000000'
+        barFillHover  = Format-Color $fg 0.12
+        fill          = Format-Color $fg 0.10
+        fillHover     = Format-Color $fg 0.20
+        fillActive    = Format-Color $selBg $selAlpha
+        fillUsed      = Format-Color $fg 0.15
+        fillEmpty     = Format-Color $fg 0.07
+        popupSurface  = Format-Color $popBg $popAlpha
+        popupBorder   = if ($popBorder) { Format-Color $popBorder $popBorderAlpha } else { Format-Color $fg 0.2 }
+        popupRadius   = 12
+        fontFamily    = $font
+        iconFontFallback = $iconFallback
+        fontSize      = 13
+        smallFontSize = 12
+        pillHeight    = [Math]::Max(22, [Math]::Min(34, $size))
+        radius        = 8
+        padding       = 10
+        spacing       = 6
+    }
+
+    # Your tweaks win over every theme.
+    $overrides = Read-Toml (Join-Path $ConfigHome 'theme.overrides.toml')
+    foreach ($k in $overrides.Keys) { $props[$k] = $overrides[$k] }
+
+    $lines = foreach ($k in $props.Keys) {
+        $v = $props[$k]
+        if ($null -eq $v -or "$v" -eq '') { continue }
+        if ($v -is [bool]) { "    ${k}: $("$v".ToLowerInvariant())" }
+        elseif ($v -is [int] -or $v -is [double]) { "    ${k}: $([string]::Format([Globalization.CultureInfo]::InvariantCulture, '{0}', $v))" }
+        else { "    ${k}: `"$v`"" }
+    }
+
+    return @"
+// Generated by waku-theme from the '$Name' theme ($($p.Source)). Do not edit: it is rewritten on
+// every "waku-theme set". Put your own tweaks in theme.overrides.toml beside this file.
+import waku
+
+ThemeSpec {
+$($lines -join "`n")
+}
+"@
+}
+
+# ---------------------------------------------------------------- wallpaper
+
+function Get-Wallpapers([string]$Dir) {
+    $bg = Join-Path $Dir 'backgrounds'
+    if (-not (Test-Path $bg)) { return @() }
+    return @(Get-ChildItem $bg -File | Where-Object { $_.Extension -match '^\.(png|jpe?g|bmp|webp)$' } |
+             Sort-Object Name | Select-Object -ExpandProperty FullName)
+}
+
+function Test-WakuRunning { return [bool](Get-Process waku -ErrorAction SilentlyContinue) }
+
+function Set-Wallpaper([string]$Path) {
+    if (Test-WakuRunning) {
+        & wakuc wallpaper set "$Path" 2>$null | Out-Null
+        if ($LASTEXITCODE -eq 0) { Write-Utf8 $StateFile $Path; return }
+    }
+    if (-not ('WakuThemeWallpaper' -as [type])) {
+        Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public static class WakuThemeWallpaper { [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool SystemParametersInfo(int a, int b, string c, int d); }'
+    }
+    Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name WallpaperStyle -Value 10
+    Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name TileWallpaper -Value 0
+    if (-not [WakuThemeWallpaper]::SystemParametersInfo(20, 0, $Path, 3)) { throw "Windows refused the wallpaper $Path" }
+    Write-Utf8 $StateFile $Path
+}
+
+# ---------------------------------------------------------------- commands
+
+function Invoke-Apply([string]$Name) {
+    $dir = Get-ThemeDir $Name
+    $own = Join-Path $dir 'waku\theme.qml'
+    $qml = if (Test-Path $own) { [IO.File]::ReadAllText($own) } else { New-ThemeQml $Name $dir }
+    Write-Utf8 (Join-Path $ConfigHome 'theme.qml') $qml
+    Write-Utf8 $CurrentFile $Name
+
+    if (-not $NoWallpaper) {
+        $walls = Get-Wallpapers $dir
+        if ($walls.Count -gt 0) { Set-Wallpaper $walls[0]; Write-Host "Wallpaper: $(Split-Path -Leaf $walls[0])" }
+    }
+    if (Test-WakuRunning) { & wakuc reload 2>$null | Out-Null }
+    Write-Host "Theme '$Name' is active."
+}
+
+function Invoke-Install([string]$Source) {
+    if (-not $Source) { throw 'Give a theme: a git URL, owner/repo on GitHub, or a folder.' }
+    if (-not (Test-Path $ThemesDir)) { New-Item -ItemType Directory -Force $ThemesDir | Out-Null }
+    $name = ConvertTo-ThemeName $Source
+    $dest = Join-Path $ThemesDir $name
+    if (Test-Path $dest) { throw "Theme '$name' is already installed. Use: waku-theme update $name" }
+
+    if (Test-Path $Source) {
+        Copy-Item -Recurse $Source $dest
+    } else {
+        $url = if ($Source -match '^[\w.-]+/[\w.-]+$') { "https://github.com/$Source.git" } else { $Source }
+        if ($url -notmatch '^(https://|git@)') { throw "Not a git URL: $Source" }
+        & git clone --quiet --depth 1 $url $dest
+        if ($LASTEXITCODE -ne 0) { throw "git clone failed for $url" }
+    }
+    Get-Palette $dest | Out-Null   # fails early if it is not a theme
+    Write-Host "Installed '$name' in $dest"
+    if (-not $NoSet) { Invoke-Apply $name }
+}
+
+function Invoke-Update([string]$Name) {
+    $names = if ($Name) { @($Name) } else { Get-ThemeNames }
+    foreach ($n in $names) {
+        $dir = Get-ThemeDir $n
+        if (Test-Path (Join-Path $dir '.git')) {
+            & git -C $dir pull --quiet --ff-only
+            Write-Host "Updated '$n'."
+        }
+    }
+    $current = Get-CurrentTheme
+    if ($current -and $names -contains $current) { $script:NoWallpaper = $true; Invoke-Apply $current }
+}
+
+function Invoke-Wallpaper([string]$Which) {
+    $current = Get-CurrentTheme
+    if (-not $current) { throw 'No theme is active.' }
+    $walls = Get-Wallpapers (Get-ThemeDir $current)
+    if ($walls.Count -eq 0) { throw "'$current' has no backgrounds." }
+    $now = if (Test-Path $StateFile) { ([IO.File]::ReadAllText($StateFile)).Trim() } else { '' }
+    $i = [Array]::IndexOf($walls, $now)
+    switch ($Which) {
+        'previous' { $i = if ($i -le 0) { $walls.Count - 1 } else { $i - 1 } }
+        'list' { $walls | ForEach-Object { if ($_ -eq $now) { "* $(Split-Path -Leaf $_)" } else { "  $(Split-Path -Leaf $_)" } }; return }
+        default { $i = ($i + 1) % $walls.Count }
+    }
+    Set-Wallpaper $walls[$i]
+    Write-Host "Wallpaper: $(Split-Path -Leaf $walls[$i])"
+}
+
+switch ($Command) {
+    'install' { Invoke-Install $Target }
+    'set' { Invoke-Apply $Target }
+    'apply' { $n = if ($Target) { $Target } else { Get-CurrentTheme }; Invoke-Apply $n }
+    'list' {
+        $current = Get-CurrentTheme
+        foreach ($n in Get-ThemeNames) { if ($n -eq $current) { "* $n" } else { "  $n" } }
+    }
+    'current' { $c = Get-CurrentTheme; if ($c) { $c } else { Write-Host 'No theme is active.'; exit 1 } }
+    'update' { Invoke-Update $Target }
+    'remove' {
+        $dir = Get-ThemeDir $Target
+        if ((Get-CurrentTheme) -eq $Target) { throw "'$Target' is active; set another theme first." }
+        Remove-Item -Recurse -Force $dir
+        Write-Host "Removed '$Target'."
+    }
+    'wallpaper' { Invoke-Wallpaper $(if ($Target) { $Target } else { 'next' }) }
+    default { Get-Help $PSCommandPath -Detailed }
+}

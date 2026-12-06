@@ -1,0 +1,55 @@
+# waku-theme: Omarchy themes for waku
+
+`waku-theme` installs [Omarchy](https://omarchy.org/) themes and turns the active one into waku's
+`theme.qml`, then sets the theme's wallpaper and reloads the bar. Your `shell.qml` (which bars, which
+widgets, which edge) is never touched: a theme changes the look, not the layout.
+
+```powershell
+tools\theme\install.ps1                      # puts waku-theme on your PATH (per user)
+
+waku-theme install https://github.com/devSviat/omarchy-abstract-black-theme
+waku-theme install owner/omarchy-some-theme -NoSet   # download only
+waku-theme set abstract-black                # switch
+waku-theme list                              # * marks the active theme
+waku-theme wallpaper next                    # cycle the theme's backgrounds (also: previous, list)
+waku-theme update                            # git pull every theme, re-apply the active one
+waku-theme remove some-theme
+```
+
+Themes live in `<config home>\themes\<name>`; the config home is the one waku uses
+(`WAKU_CONFIG_HOME`, else `%USERPROFILE%\.config\waku`).
+
+## What it reads
+
+| Omarchy file | Becomes |
+| --- | --- |
+| `colors.toml` (Omarchy 4) | `text`, `accent`, `warn` / `good` / `caution`, the widget fills, `onAccent` |
+| `alacritty.toml` (Omarchy 3 themes without `colors.toml`) | the same, from the terminal palette |
+| `shell.bar.toml` | `surface` (`background` at `background-alpha`), bar `text`, `pillHeight` |
+| `shell.popups.toml` | `popupSurface`, `popupBorder` (`hyprland.active-border` references resolve to `colors.toml`) |
+| `shell.menu.toml` | `fillActive` from `selected-background` |
+| `backgrounds\` | the wallpaper (first file by name; `waku-theme wallpaper next` cycles) |
+| `waku\theme.qml` | used as is: a theme can ship its own waku look |
+
+Omarchy bars are flat, so the generated theme sets `barFill` transparent and lights a widget on hover.
+The font is JetBrainsMono Nerd Font when installed (Omarchy's font), else Cascadia Mono.
+
+What does not carry over: Hyprland's blur, rounding, borders and animations on application windows
+(`hyprland.lua`), and terminal configs. waku styles its own bars and popups only.
+
+## Your tweaks
+
+`<config home>\theme.overrides.toml` holds `ThemeSpec` keys applied on top of every theme:
+
+```toml
+fontFamily = "Cascadia Code"
+fontSize = 14
+radius = -1
+```
+
+## A bar to go with it
+
+[`examples/omarchy`](../../examples/omarchy) is a bottom bar that stands in for the Windows taskbar:
+a Start button, virtual desktops and app icons on the left, the clock in the middle, the tray, media,
+Bluetooth, volume, battery, CPU, memory, notifications and the control center on the right. It sets
+`exclusive: true`, so maximised windows stop above it. Copy its files into your config home.
