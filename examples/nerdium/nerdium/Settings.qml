@@ -18,6 +18,7 @@ QtObject {
                 "indicators": {
                     "workspaces": true,
                     "clock": true,
+                    "language": true,
                     "tray": true,
                     "media": true,
                     "wifi": true,
@@ -37,6 +38,8 @@ QtObject {
                 "edge": "bottom",
                 "iconSize": 18,
                 "grouping": true,
+                "groupBy": "app",
+                "windowPicker": true,
                 "showStart": true
             },
             "icons": "fluent",

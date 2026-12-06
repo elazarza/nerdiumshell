@@ -1,6 +1,8 @@
 #include "features/taskbar/qml/taskbar_model.h"
 
 #include <QDebug>
+#include <QDir>
+#include <QVariantMap>
 #include <algorithm>
 #include <exception>
 #include <map>
@@ -170,6 +172,16 @@ TASKBAR_SETTER(IgnoreClasses, ignoreClasses_, const QStringList&)
 TASKBAR_SETTER(IgnoreProcesses, ignoreProcesses_, const QStringList&)
 #undef TASKBAR_SETTER
 
+void TaskbarModel::setGroupBy(const QString& value) {
+  const QString mode = value == QLatin1String("app") || value == QLatin1String("process")
+                           ? value
+                           : QStringLiteral("id");
+  if (groupBy_ == mode) return;
+  groupBy_ = mode;
+  emit filterChanged();
+  rebuild();
+}
+
 void TaskbarModel::setShowOnlyVisible(bool value) {
   if (showOnlyVisible_ == value) return;
   showOnlyVisible_ = value;
@@ -222,6 +234,33 @@ bool TaskbarModel::visibleHere(const TaskbarWindow& w) const {
   return true;
 }
 
+// The key that puts windows on one button; empty: a button of its own.
+QString TaskbarModel::groupKey(const TaskbarWindow& w) const {
+  const QString exe = w.info.processPath.isEmpty()
+                          ? QString()
+                          : QStringLiteral("exe:") + QDir::cleanPath(w.info.processPath).toLower();
+  if (groupBy_ == QLatin1String("process") && !exe.isEmpty()) return exe;
+  if (!w.uniqueId) return groupBy_ == QLatin1String("id") ? QString() : exe;
+  if (groupBy_ != QLatin1String("id") && w.uniqueId->startsWith(QLatin1String("explorer:")))
+    return QStringLiteral("explorer");
+  return *w.uniqueId;
+}
+
+// The same key for a pinned app, from its pin id alone.
+QString TaskbarModel::pinGroupKey(const QString& uniqueId) const {
+  if (groupBy_ == QLatin1String("id")) return uniqueId;
+  const bool explorer = uniqueId.startsWith(QLatin1String("explorer:"));
+  if (groupBy_ == QLatin1String("app")) return explorer ? QStringLiteral("explorer") : uniqueId;
+  if (explorer) {
+    const QString windows = qEnvironmentVariable("SystemRoot", QStringLiteral("C:\\Windows"));
+    return QStringLiteral("exe:") +
+           QDir::cleanPath(windows + QStringLiteral("\\explorer.exe")).toLower();
+  }
+  if (uniqueId.startsWith(QLatin1String("path:")))
+    return QStringLiteral("exe:") + QDir::cleanPath(uniqueId.mid(5)).toLower();
+  return uniqueId;
+}
+
 std::vector<TaskbarModel::Row> TaskbarModel::compute() {
   std::vector<Row> result;
   if (!service_) return result;
@@ -232,19 +271,23 @@ std::vector<TaskbarModel::Row> TaskbarModel::compute() {
   std::map<QString, size_t> groups;
   for (const TaskbarWindow& w : service_->windows()) {
     if (!visibleHere(w)) continue;
-    const bool grouped = grouping_ && w.uniqueId.has_value();
+    const QString key = grouping_ ? groupKey(w) : QString();
+    const bool grouped = !key.isEmpty();
     if (grouped) {
-      const auto group = groups.find(*w.uniqueId);
+      const auto group = groups.find(key);
       if (group != groups.end()) {
         running[group->second].members.push_back(w.hwnd);
+        running[group->second].memberIds.push_back(w.uniqueId.value_or(QString()));
         continue;
       }
-      groups[*w.uniqueId] = running.size();
+      groups[key] = running.size();
     }
     Row row;
-    row.key = grouped ? QStringLiteral("g:") + *w.uniqueId : QStringLiteral("w:%1").arg(w.hwnd);
+    row.key = grouped ? QStringLiteral("g:") + key : QStringLiteral("w:%1").arg(w.hwnd);
+    row.group = key;
     row.uniqueId = w.uniqueId.value_or(QString());
     row.members = {w.hwnd};
+    row.memberIds = {row.uniqueId};
     row.running = true;
     running.push_back(std::move(row));
   }
@@ -276,7 +319,13 @@ std::vector<TaskbarModel::Row> TaskbarModel::compute() {
     row.monitor = rep ? rep->info.monitor : 0;
     row.tooltip =
         row.count > 1 ? QStringLiteral("%1 (%2 windows)").arg(row.title).arg(row.count) : row.title;
-    row.pinned = !row.uniqueId.isEmpty() && pins.contains(row.uniqueId);
+    row.pinned = false;
+    for (const QString& id : row.memberIds) {
+      if (id.isEmpty() || !pins.contains(id)) continue;
+      row.pinned = true;
+      row.uniqueId = id;
+      break;
+    }
   }
 
   // Pinned apps first, in the file's order; the first running button of an app takes its place.
@@ -284,9 +333,18 @@ std::vector<TaskbarModel::Row> TaskbarModel::compute() {
   for (const QString& id : pins.order()) {
     bool placed = false;
     for (size_t i = 0; i < running.size(); ++i) {
-      if (used[i] || running[i].uniqueId != id) continue;
+      if (used[i]) continue;
+      const Row& candidate = running[i];
+      const bool mine =
+          candidate.uniqueId == id ||
+          std::find(candidate.memberIds.begin(), candidate.memberIds.end(), id) !=
+              candidate.memberIds.end() ||
+          (!candidate.group.isEmpty() && candidate.group == pinGroupKey(id));
+      if (!mine) continue;
       used[i] = true;
       result.push_back(running[i]);
+      result.back().pinned = true;
+      result.back().uniqueId = id;
       placed = true;
       break;
     }
@@ -419,6 +477,37 @@ void TaskbarModel::togglePin(int row) {
     service_->unpinApp(r->uniqueId);
   else if (r->running)
     service_->pinWindow(r->members.front());
+}
+
+QVariantList TaskbarModel::windows(int row) {
+  QVariantList result;
+  const Row* r = rowAt(row);
+  if (!r || !service_ || !r->running) return result;
+  for (WindowHandle hwnd : r->members) {
+    const TaskbarWindow* w = service_->window(hwnd);
+    if (!w) continue;
+    service_->iconImage(hwnd);  // starts the load; the revision follows it
+    result.append(QVariantMap{
+        {QStringLiteral("hwnd"), static_cast<qlonglong>(hwnd)},
+        {QStringLiteral("title"), w->info.title},
+        {QStringLiteral("active"), w->info.isActive},
+        {QStringLiteral("minimized"), w->minimized},
+        {QStringLiteral("iconUrl"), QStringLiteral("image://windowicon/%1/%2")
+                                        .arg(hwnd)
+                                        .arg(service_->iconRevision(hwnd))},
+    });
+  }
+  return result;
+}
+
+void TaskbarModel::activateWindow(qlonglong hwnd) {
+  const auto handle = static_cast<WindowHandle>(hwnd);
+  if (service_ && handle != 0 && shownNow(handle)) service_->activate(handle);
+}
+
+void TaskbarModel::closeWindowHandle(qlonglong hwnd) {
+  const auto handle = static_cast<WindowHandle>(hwnd);
+  if (service_ && handle != 0 && shownNow(handle)) service_->closeWindow(handle);
 }
 
 void TaskbarModel::launch(int row) {

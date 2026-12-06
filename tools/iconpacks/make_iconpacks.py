@@ -81,6 +81,8 @@ TABLE = {
     "shuffle": ("E8B1", "E8B1", "md-shuffle_variant"),
     "timer": ("E916", "E916", "md-timer_outline"),
     "github": ("E943", "E943", "md-github"),
+    "language": ("E775", "E775", "md-translate"),
+    "picker": ("E7C4", "E7C4", "md-view_grid_outline"),
 }
 
 PACKS = {

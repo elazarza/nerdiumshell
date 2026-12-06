@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="assets/brand/wordmark/wordmark-light.svg">
+    <img alt="NerdiumShell" src="assets/brand/wordmark/wordmark-dark.svg" width="520">
+  </picture>
+</p>
+
 # NerdiumShell
 
 **Nerdium for short: a Windows desktop shell that runs Omarchy themes.** Nerdium replaces the Windows taskbar with a
@@ -206,9 +213,14 @@ opens the Nerdium menu, Omarchy style, in your theme's colours:
 | Menu | Inside |
 | --- | --- |
 | Apps | search and start any app |
-| Appearance | **Theme** and **Background** pickers (big preview cards), **Background Rotation** (a timer, a different picture per screen, shuffle, add your own), **Font**, **Icons** (Fluent, Classic, Nerd, Text), **Menu Bar** (position top/bottom/left/right, opaque/glassy/clear, size, which indicators and the clock format), **Dock** (merged into the bar like the Windows taskbar, or a separate dock on any edge; icon size) |
+| Appearance | **Theme** and **Background** pickers (big preview cards), **Background Rotation** (a timer, a different picture per screen, shuffle, add your own), **Font**, **Icons** (Fluent, Classic, Nerd, Text), **Menu Bar** (position top/bottom/left/right, opaque/glassy/clear, size, which indicators and the clock format), **Dock** (merged into the bar like the Windows taskbar, or a separate dock on any edge; icon size; grouping by app or program; a window picker with live previews) |
 | Monitor | a btop-style system monitor: CPU and every core, memory, disks, network, processes |
 | Trigger, Setup, Install, Remove, Update, Learn, System | screenshot and toggles, start at sign-in and config files, themes and fonts, updates, docs, lock / sleep / restart / shut down |
+
+On the bar, the **keyboard language** (`EN`) switches layouts with a click, and **app icons** group
+by app: click one with several windows to pick from live previews. Dimmed icons are pinned apps
+that are not running, or minimised windows. Many windows scroll, with arrows, instead of running
+under the clock.
 
 The choices are saved in `%USERPROFILE%\.config\nerdium\nerdium.json`, which you can also edit by
 hand. Everything about the menu, its settings, the rotator, icon packs and the monitor:
@@ -331,5 +343,7 @@ NerdiumShell (Nerdium) is MIT licensed ([LICENSE](LICENSE)); every author's noti
   [themes/CREDITS.md](themes/CREDITS.md).
 - **Qt 6** (LGPLv3, dynamically linked and unmodified) and the other build and runtime dependencies:
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Everything in one place: [CREDITS.md](CREDITS.md).
+- **The NerdiumShell logo** (the Prismatic Cut mark, wordmarks and the one-glyph logo font in
+  [assets/brand](assets/brand)) is the project's own artwork.
 - **JetBrainsMono Nerd Font** (SIL OFL 1.1) is downloaded by the installer from the Nerd Fonts
   release, not redistributed here.

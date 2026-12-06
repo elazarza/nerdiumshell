@@ -6,6 +6,7 @@
 #include <QObject>
 #include <QString>
 #include <QTimer>
+#include <QVariantList>
 #include <memory>
 
 #include "features/desktop_state/desktop_probe.h"
@@ -65,6 +66,12 @@ class DesktopState : public QObject {
   int pollIntervalMs() const { return timer_.interval(); }
   // Reads the machine now and emits the change signals for what differs.
   Q_INVOKABLE void refresh();
+  // The installed keyboard layouts: [{ id, shortName, displayName }], in Windows' order.
+  Q_INVOKABLE QVariantList keyboardLayouts() const;
+  // Switches the app in front to the layout with this id (keyboardLayoutId form); false when there
+  // is no such layout. `nextKeyboardLayout` takes the one after the current, as Win+Space does.
+  Q_INVOKABLE bool setKeyboardLayout(const QString& id);
+  Q_INVOKABLE bool nextKeyboardLayout();
 
  signals:
   void capsLockChanged();

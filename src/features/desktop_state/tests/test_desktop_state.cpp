@@ -128,6 +128,28 @@ TEST(DesktopState, UnreadableIdleTimeCountsAsZero) {
   EXPECT_EQ(h.state->idleSeconds(), 0);
 }
 
+TEST(DesktopState, ListsAndSwitchesKeyboardLayouts) {
+  Harness h;
+  const KeyboardLayoutInfo english = h.probe->layout;
+  const KeyboardLayoutInfo hebrew{QStringLiteral("HE"), QStringLiteral("Hebrew (Israel)"),
+                                  QStringLiteral("040d040d")};
+  h.probe->layouts = {english, hebrew};
+  const QVariantList layouts = h.state->keyboardLayouts();
+  ASSERT_EQ(layouts.size(), 2);
+  EXPECT_EQ(layouts[1].toMap()[QStringLiteral("shortName")].toString(), QStringLiteral("HE"));
+
+  EXPECT_TRUE(h.state->nextKeyboardLayout());
+  EXPECT_EQ(h.probe->layout.id, hebrew.id);
+  EXPECT_TRUE(h.state->nextKeyboardLayout());  // wraps around
+  EXPECT_EQ(h.probe->layout.id, english.id);
+  EXPECT_FALSE(h.state->setKeyboardLayout(QStringLiteral("ffffffff")));
+  EXPECT_TRUE(h.state->setKeyboardLayout(hebrew.id));
+  EXPECT_EQ(h.probe->switches, 3);
+
+  h.probe->layouts = {english};  // one layout: nothing to switch to
+  EXPECT_FALSE(h.state->nextKeyboardLayout());
+}
+
 TEST(DesktopState, IsUsableFromQmlAndPollsForABinding) {
   Harness h;
   QQmlEngine engine;

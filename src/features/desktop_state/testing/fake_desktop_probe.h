@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <vector>
 
 #include "features/desktop_state/desktop_probe.h"
 
@@ -14,6 +15,16 @@ class FakeProbe final : public DesktopProbe {
     return keys;
   }
   KeyboardLayoutInfo keyboardLayout() override { return layout; }
+  std::vector<KeyboardLayoutInfo> keyboardLayouts() override { return layouts; }
+  bool activateKeyboardLayout(const QString& id) override {
+    for (const KeyboardLayoutInfo& info : layouts) {
+      if (info.id != id) continue;
+      layout = info;
+      ++switches;
+      return true;
+    }
+    return false;
+  }
   std::optional<double> idleSeconds() override { return idle; }
   void setKeepAwake(bool value) override {
     awake = value;
@@ -27,6 +38,8 @@ class FakeProbe final : public DesktopProbe {
   bool awake = false;
   int awakeCalls = 0;
   int reads = 0;
+  std::vector<KeyboardLayoutInfo> layouts;
+  int switches = 0;
 };
 
 }  // namespace waku::desktop_state

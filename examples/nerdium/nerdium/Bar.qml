@@ -13,6 +13,8 @@ Panel {
     required property var settings
     required property var icons
     required property bool rebuilding
+    // The family of the NerdiumShell logo font (its mark is U+E001).
+    required property string brandFont
 
     signal menuRequested
 
@@ -34,6 +36,8 @@ Panel {
     background: conf.style === "clear" ? "transparent" : conf.style === "opaque" ? Qt.alpha(Theme.surface, 1) : Theme.surface
 
     content: PanelLayout {
+        id: layout
+
         start: [
             StartButton {
                 visible: bar.dockHere && bar.dockConf.showStart
@@ -49,13 +53,28 @@ Panel {
             },
             // qmllint enable required
             Taskbar {
+                id: taskbar
                 visible: bar.dockHere
                 iconSize: bar.dockConf.iconSize
                 grouping: bar.dockConf.grouping
+                groupBy: bar.dockConf.groupBy
+                windowPicker: bar.dockConf.windowPicker
                 tooltip: true
                 indicator: true
                 idleOpacity: 0.55
                 showOnlyVisible: true
+                // The room up to the clock (or the end group when there is no clock), so many
+                // windows scroll instead of running under it.
+                maxLength: {
+                    const v = taskbar.vertical;
+                    const c = layout.centerGroup;
+                    const e = layout.endGroup;
+                    const s = layout.startGroup;
+                    const centerLength = v ? c.height : c.width;
+                    const limit = centerLength > 0 ? (v ? c.y : c.x) : (v ? e.y : e.x);
+                    const here = (v ? s.y + taskbar.y : s.x + taskbar.x);
+                    return Math.max(80, limit - here - 2 * Theme.groupPadding - 2 * layout.spacing - 8);
+                }
             }
         ]
         center: [
@@ -65,6 +84,9 @@ Panel {
             }
         ]
         end: [
+            Language {
+                visible: bar.ind.language && S.DesktopState.available
+            },
             Tray {
                 id: tray
                 visible: bar.ind.tray && (!S.Systray.available || tray.shownPinned > 0 || (tray.showUnpinned && tray.shownUnpinned > 0))
@@ -112,18 +134,19 @@ Panel {
             },
             Pill {
                 visible: bar.ind.nerdium
-                tooltip: "Nerdium"
-                iconFont: bar.iconFont
-                icon: bar.icons.g("nerdium")
-                text: bar.icons.g("nerdium") === "" ? "Nerdium" : ""
+                tooltip: "NerdiumShell"
+                iconFont: bar.brandFont
+                icon: "\uE001"
                 onClicked: bar.menuRequested()
             },
             ControlCenter {
                 visible: bar.ind.controlCenter
-                // The panel's own buttons keep the theme's icon font (Segoe Fluent Icons).
+                // The NerdiumShell mark from the logo font; the panel's own buttons keep the
+                // theme's icon font.
                 extraButtons: [{
                         "id": "nerdium",
-                        "glyph": ""
+                        "glyph": "\uE001",
+                        "font": bar.brandFont
                     }]
                 onExtraButtonClicked: bar.menuRequested()
             }

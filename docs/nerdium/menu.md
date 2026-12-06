@@ -19,8 +19,8 @@ the menu open so you can change several.
 | **Appearance → Background Rotation** | rotate the backgrounds on a timer (below) |
 | **Appearance → Font** | any installed font for the bar and popups, or the theme's default |
 | **Appearance → Icons** | the icon pack (below) |
-| **Appearance → Menu Bar** | hide or show; position (top, bottom, left, right); background (opaque, glassy, clear); size; indicators (clock and its format, desktops, music, tray, Wi-Fi, Bluetooth, volume, battery, CPU, RAM, notifications, control center, a Nerdium button) |
-| **Appearance → Dock** | hide or show; **merge with the bar** (the Windows-taskbar layout: Start and app icons at the bar's start) or a separate dock with its own position; icon size; grouping; the Start button |
+| **Appearance → Menu Bar** | hide or show; position (top, bottom, left, right); background (opaque, glassy, clear); size; indicators (clock and its format, keyboard language, desktops, music, tray, Wi-Fi, Bluetooth, volume, battery, CPU, RAM, notifications, control center, a Nerdium button) |
+| **Appearance → Dock** | hide or show; **merge with the bar** (the Windows-taskbar layout: Start and app icons at the bar's start) or a separate dock with its own position; icon size; **group windows** (by app, by program, by app id, or not at all); the **window picker**; the Start button |
 | **Monitor** | the system monitor (below) |
 | **Trigger** | screenshot, do not disturb, light and dark mode, next background, reload |
 | **Setup** | start at sign-in, open the config folder, edit the bar, the settings or the theme tweaks, run the doctor |
@@ -48,14 +48,14 @@ to go back to all of them.
     "thickness": 40,
     "clockFormat": "ddd d MMM   HH:mm",
     "indicators": {
-      "workspaces": true, "clock": true, "tray": true, "media": true, "wifi": true,
+      "workspaces": true, "clock": true, "language": true, "tray": true, "media": true, "wifi": true,
       "bluetooth": true, "volume": true, "battery": true, "cpu": true, "memory": true,
       "notifications": true, "controlCenter": true, "nerdium": false
     }
   },
   "dock": {
     "visible": true, "merged": true, "edge": "bottom",
-    "iconSize": 18, "grouping": true, "showStart": true
+    "iconSize": 18, "grouping": true, "groupBy": "app", "windowPicker": true, "showStart": true
   },
   "icons": "fluent",
   "rotation": { "enabled": false, "minutes": 30, "perMonitor": true, "shuffle": true },
@@ -69,10 +69,29 @@ to go back to all of them.
 | `bar.style` | `opaque`, `glassy` (blur behind), `clear` |
 | `bar.clockFormat` | a [Qt date format](https://doc.qt.io/qt-6/qml-qtqml-qt.html#formatDateTime-method), e.g. `dddd h:mm AP` |
 | `dock.merged` | `true`: the dock's icons are in the bar; `false`: a separate dock on `dock.edge` |
+| `dock.groupBy` | with `grouping` on: `app` (one button per app, every File Explorer window together), `process` (every window of one program, e.g. all Chrome profiles), `id` (Windows' app id: each Explorer folder apart) |
+| `dock.windowPicker` | `true`: clicking a button with several windows shows a live preview of each to pick from; `false`: the click goes to the next window |
 | `icons` | a pack in `%LOCALAPPDATA%\Programs\Nerdium\iconpacks`: `fluent`, `classic`, `nerd`, `text` |
 | `menu.hotkey` | e.g. `win+alt+space`, `alt+space`, `ctrl+shift+f5` |
 
 An indicator also hides itself when it has nothing to show (no battery, nothing playing).
+
+## App icons
+
+- **Dimmed icons** are pinned apps that are not running (they start when clicked) and windows that
+  are minimised. A lit icon is a window on screen; a line under an icon marks a running app, a
+  longer line the window in front.
+- **Grouping**: windows of one app share a button with a count. Pins join their running app.
+- **Window picker**: click a button with several windows and pick one from the live previews;
+  middle click a preview, or its close mark, to close that window.
+- **Many windows**: when the icons need more room than the bar has (up to the clock), they scroll:
+  arrows appear at both ends, the mouse wheel scrolls, and the window in front scrolls into view.
+
+## Keyboard language
+
+The bar shows the keyboard language of the app in front (`EN`). Click it to pick another installed
+layout; right click or scroll on it to go to the next one, as Win+Space does. Layouts are added in
+Windows Settings → Time & language → Language & region.
 
 ## Background rotation
 

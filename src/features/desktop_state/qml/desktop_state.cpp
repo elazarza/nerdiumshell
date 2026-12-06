@@ -1,5 +1,7 @@
 #include "features/desktop_state/qml/desktop_state.h"
 
+#include <QTimer>
+#include <QVariantMap>
 #include <cmath>
 #include <utility>
 
@@ -67,6 +69,38 @@ int DesktopState::idleSeconds() {
 }
 
 void DesktopState::refresh() { poll(true); }
+
+QVariantList DesktopState::keyboardLayouts() const {
+  QVariantList result;
+  if (!probe_) return result;
+  for (const KeyboardLayoutInfo& info : probe_->keyboardLayouts()) {
+    result.append(QVariantMap{{QStringLiteral("id"), info.id},
+                              {QStringLiteral("shortName"), info.shortName},
+                              {QStringLiteral("displayName"), info.displayName}});
+  }
+  return result;
+}
+
+bool DesktopState::setKeyboardLayout(const QString& id) {
+  if (!probe_ || !probe_->activateKeyboardLayout(id)) return false;
+  // The target app switches when it handles the posted request; read again shortly after.
+  for (int delay : {60, 250}) {
+    QTimer::singleShot(delay, this, [this] { poll(true); });
+  }
+  return true;
+}
+
+bool DesktopState::nextKeyboardLayout() {
+  if (!probe_) return false;
+  const std::vector<KeyboardLayoutInfo> layouts = probe_->keyboardLayouts();
+  if (layouts.size() < 2) return false;
+  const QString current = probe_->keyboardLayout().id;
+  size_t next = 0;
+  for (size_t i = 0; i < layouts.size(); ++i) {
+    if (layouts[i].id == current) next = (i + 1) % layouts.size();
+  }
+  return setKeyboardLayout(layouts[next].id);
+}
 
 void DesktopState::freshen() {
   if (!timer_.isActive()) poll(false);

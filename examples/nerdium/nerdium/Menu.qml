@@ -25,6 +25,8 @@ Window {
 
     property var stack: []
     property string pageTitle: ""
+    // The logo font; its mark stands at the start of the filter on the first page.
+    property string brandFont: ""
     property var allItems: []
     property var shown: []
     property bool loading: false
@@ -315,6 +317,7 @@ Window {
                 "title": "Bar Indicators",
                 "items": [
                     { "label": "Clock", "glyph": g("clock"), "page": "clock", "checked": bar.indicators.clock },
+                    toggleItem("Language", g("language"), "bar.indicators.language"),
                     toggleItem("Desktops", g("apps"), "bar.indicators.workspaces"),
                     toggleItem("Music", g("music"), "bar.indicators.media"),
                     toggleItem("Tray", g("chevron"), "bar.indicators.tray"),
@@ -344,8 +347,38 @@ Window {
                     toggleItem("Merge with Bar", g("merge"), "dock.merged"),
                     { "label": "Position Dock", "glyph": g("dock"), "page": "dockPosition", "disabled": dock.merged },
                     { "label": "Icon Size", "glyph": g("size"), "page": "dockSize" },
-                    toggleItem("Group Windows", g("group"), "dock.grouping"),
+                    { "label": "Group Windows", "glyph": g("group"), "page": "dockGroup", "checked": dock.grouping },
+                    toggleItem("Window Picker", g("picker"), "dock.windowPicker"),
                     toggleItem("Start Button", g("start") !== "" ? g("start") : g("apps"), "dock.showStart")
+                ]
+            },
+            "dockGroup": {
+                "title": "Group Windows",
+                "items": [
+                    {
+                        "label": "Don't Group",
+                        "glyph": g("group"),
+                        "checked": !dock.grouping,
+                        "run": () => { root.setting("dock.grouping", false); return true; }
+                    },
+                    {
+                        "label": "By App",
+                        "glyph": g("group"),
+                        "checked": dock.grouping && dock.groupBy === "app",
+                        "run": () => { root.setting("dock.grouping", true); root.setting("dock.groupBy", "app"); return true; }
+                    },
+                    {
+                        "label": "By Program",
+                        "glyph": g("group"),
+                        "checked": dock.grouping && dock.groupBy === "process",
+                        "run": () => { root.setting("dock.grouping", true); root.setting("dock.groupBy", "process"); return true; }
+                    },
+                    {
+                        "label": "By App Id",
+                        "glyph": g("group"),
+                        "checked": dock.grouping && dock.groupBy === "id",
+                        "run": () => { root.setting("dock.grouping", true); root.setting("dock.groupBy", "id"); return true; }
+                    }
                 ]
             },
             "dockPosition": {
@@ -513,15 +546,17 @@ Window {
 
             Text {
                 id: backGlyph
-                visible: root.stack.length > 1
+                readonly property bool nested: root.stack.length > 1
+                visible: nested || root.brandFont !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 x: 8
-                color: Qt.alpha(Theme.text, 0.55)
-                font.family: root.icons.font
-                font.pixelSize: 13
-                text: root.g("back") !== "" ? root.g("back") : "←"
+                color: nested ? Qt.alpha(Theme.text, 0.55) : Theme.accent
+                font.family: nested ? root.icons.font : root.brandFont
+                font.pixelSize: nested ? 13 : 18
+                text: nested ? (root.g("back") !== "" ? root.g("back") : "←") : "\uE001"
 
                 TapHandler {
+                    enabled: backGlyph.nested
                     onTapped: root.back()
                 }
             }

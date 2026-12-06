@@ -211,6 +211,11 @@ Item {
     property alias start: startStrip.data
     property alias center: centerStrip.data
     property alias end: endStrip.data
+    // The three strips as items, for a widget that sizes itself to the room left between them (a
+    // Taskbar's maxLength).
+    readonly property Item startGroup: startStrip
+    readonly property Item centerGroup: centerStrip
+    readonly property Item endGroup: endStrip
 
     // A strip is a Flow that runs along the panel without wrapping: left to right, or top to bottom
     // in a left or right panel. (ui/Strip.qml is the same thing for widgets; this module cannot

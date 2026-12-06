@@ -257,6 +257,62 @@ TEST(TaskbarModel, GroupProgressUsesStatePriorityThenTheLeastProgress) {
   EXPECT_EQ(f.at(0, TaskbarModel::ProgressStateRole).toString(), QStringLiteral("indeterminate"));
 }
 
+TEST(TaskbarModel, GroupByAppPutsEveryExplorerFolderOnOneButton) {
+  Fixture f;
+  f.system->add(kFirst, QStringLiteral("Downloads"), QStringLiteral("explorer:C:\\me\\Downloads"),
+                QStringLiteral("explorer.exe"));
+  f.system->add(kSecond, QStringLiteral("Desktop"), QStringLiteral("explorer:C:\\me\\Desktop"),
+                QStringLiteral("explorer.exe"));
+  f.system->add(kThird, QStringLiteral("Editor"), QStringLiteral("editor"), QStringLiteral("editor.exe"));
+  f.start();
+  f.model.setGrouping(true);
+  EXPECT_EQ(f.rows(), 3);  // "id", the default: a button per folder
+  f.model.setGroupBy(QStringLiteral("app"));
+  EXPECT_EQ(f.keys(), (QStringList{QStringLiteral("g:explorer"), QStringLiteral("g:editor")}));
+  EXPECT_EQ(f.at(0, TaskbarModel::CountRole).toInt(), 2);
+}
+
+TEST(TaskbarModel, GroupByProcessJoinsTheWindowsOfOneProgram) {
+  Fixture f;
+  f.system->add(kFirst, QStringLiteral("Profile 1"), QStringLiteral("Chrome.A"),
+                QStringLiteral("chrome.exe"));
+  f.system->add(kSecond, QStringLiteral("Profile 2"), QStringLiteral("Chrome.B"),
+                QStringLiteral("chrome.exe"));
+  f.system->add(kThird, QStringLiteral("Tool"), {}, QStringLiteral("tool.exe")).uniqueId.clear();
+  f.system->add(kFourth, QStringLiteral("Tool 2"), {}, QStringLiteral("tool.exe")).uniqueId.clear();
+  f.start();
+  f.model.setGrouping(true);
+  EXPECT_EQ(f.rows(), 4);  // different ids, and windows without one stay apart
+  f.model.setGroupBy(QStringLiteral("process"));
+  ASSERT_EQ(f.rows(), 2);
+  EXPECT_EQ(f.at(0, TaskbarModel::CountRole).toInt(), 2);
+  EXPECT_EQ(f.at(1, TaskbarModel::CountRole).toInt(), 2);
+  f.model.setGroupBy(QStringLiteral("nonsense"));  // falls back to "id"
+  EXPECT_EQ(f.model.groupBy(), QStringLiteral("id"));
+  EXPECT_EQ(f.rows(), 4);
+}
+
+TEST(TaskbarModel, WindowsListsTheMembersAndActivatesOneOfThem) {
+  Fixture f;
+  f.system->add(kFirst, QStringLiteral("First"), QStringLiteral("app"));
+  f.system->add(kSecond, QStringLiteral("Second"), QStringLiteral("app"));
+  f.start();
+  f.model.setGrouping(true);
+  ASSERT_EQ(f.rows(), 1);
+  const QVariantList windows = f.model.windows(0);
+  ASSERT_EQ(windows.size(), 2);
+  EXPECT_EQ(windows[1].toMap()[QStringLiteral("title")].toString(), QStringLiteral("Second"));
+  EXPECT_EQ(windows[1].toMap()[QStringLiteral("hwnd")].toLongLong(), static_cast<qlonglong>(kSecond));
+  f.system->log.clear();
+  f.model.activateWindow(static_cast<qlonglong>(kSecond));
+  EXPECT_TRUE(f.system->log.contains(QStringLiteral("foreground 102")));
+  f.system->log.clear();
+  f.model.activateWindow(999);  // not on this taskbar
+  f.model.closeWindowHandle(999);
+  EXPECT_TRUE(f.system->log.isEmpty());
+  EXPECT_TRUE(f.model.windows(5).isEmpty());
+}
+
 TEST(TaskbarModel, ProgressReachesToplevelsWithoutReplacingTheirIdentity) {
   Fixture f;
   f.system->add(kFirst);

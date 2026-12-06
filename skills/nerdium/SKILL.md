@@ -52,7 +52,8 @@ Until the user opens a new shell, call `nerdium.cmd` by its full path as above.
 | Remove | `nerdium uninstall` (`-RemoveConfig` deletes the config) | install folder gone |
 
 `nerdium.json` examples: `{"bar":{"edge":"top"}}`, `{"dock":{"merged":false,"edge":"bottom"}}`,
-`{"bar":{"indicators":{"cpu":false}}}`, `{"icons":"nerd"}`,
+`{"bar":{"indicators":{"cpu":false}}}`, `{"icons":"nerd"}`, `{"dock":{"groupBy":"process"}}`,
+`{"dock":{"windowPicker":false}}`, `{"bar":{"indicators":{"language":false}}}`,
 `{"rotation":{"enabled":true,"minutes":60,"perMonitor":true}}`. Never edit the `nerdium` folder in
 the config home (replaced on update) or `theme.qml` (generated).
 

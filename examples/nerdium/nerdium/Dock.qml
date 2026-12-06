@@ -28,6 +28,8 @@ Panel {
     background: "transparent"
 
     content: PanelLayout {
+        id: layout
+
         centerFill: [Theme.surface]
         center: [
             StartButton {
@@ -38,12 +40,17 @@ Panel {
                 onMenuRequested: dock.menuRequested()
             },
             Taskbar {
+                id: taskbar
                 iconSize: dock.conf.iconSize
                 grouping: dock.conf.grouping
+                groupBy: dock.conf.groupBy
+                windowPicker: dock.conf.windowPicker
                 tooltip: true
                 indicator: true
                 idleOpacity: 0.55
                 showOnlyVisible: true
+                // Most of the screen edge; past that the icons scroll.
+                maxLength: Math.max(120, (taskbar.vertical ? layout.height : layout.width) * 0.9 - (taskbar.vertical ? taskbar.y : taskbar.x))
             }
         ]
     }

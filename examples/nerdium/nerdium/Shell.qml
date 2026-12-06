@@ -37,6 +37,12 @@ ShellRoot {
         home: shell.home
     }
 
+    // The NerdiumShell logo font: the mark is U+E001.
+    FontLoader {
+        id: brand
+        source: Qt.resolvedUrl("NerdiumShellPrismaticCut.ttf")
+    }
+
     // A panel moved to another edge is built again, so its windows and work area start clean.
     // Only a change after start counts: the first value is the layout the shell starts with.
     readonly property string layoutKey: shell.settings.data.bar.edge + "|" + shell.settings.data.dock.edge + "|" + shell.settings.data.dock.merged
@@ -60,6 +66,7 @@ ShellRoot {
         settings: shell.settings
         icons: shell.icons
         rebuilding: shell.rebuilding
+        brandFont: brand.name
         onMenuRequested: shell.openMenu()
     }
 
@@ -72,6 +79,7 @@ ShellRoot {
 
     Menu {
         id: menuWindow
+        brandFont: brand.name
         settings: shell.settings
         icons: shell.icons
         tool: shell.tool

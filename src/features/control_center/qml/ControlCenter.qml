@@ -46,7 +46,8 @@ Pill {
     property string powerPlanTitle: "Power Plan"
     property string powerModeTitle: "Power Mode"
     // Extra round buttons in the account row, before Settings and Power: each { id, glyph } (a
-    // glyph of Theme.iconFont). A click closes the panel and emits extraButtonClicked(id).
+    // glyph of Theme.iconFont), with an optional `font` (a font family for the glyph).
+    // A click closes the panel and emits extraButtonClicked(id).
     property var extraButtons: []
 
     signal extraButtonClicked(string id)
@@ -298,6 +299,7 @@ Pill {
         id: round
 
         property string glyph: ""
+        property string glyphFont: ""
         property bool on: false
 
         signal clicked
@@ -310,7 +312,8 @@ Pill {
 
         Glyph {
             anchors.centerIn: parent
-            size: 14
+            size: round.glyphFont === "" ? 14 : 16
+            font.family: round.glyphFont === "" ? Theme.iconFont : round.glyphFont
             text: round.glyph
         }
 
@@ -622,6 +625,7 @@ Pill {
                         RoundButton {
                             required property var modelData
                             glyph: modelData.glyph
+                            glyphFont: modelData.font || ""
                             onClicked: {
                                 root.openList = "";
                                 panel.close();

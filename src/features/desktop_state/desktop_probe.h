@@ -3,6 +3,7 @@
 #include <QString>
 #include <memory>
 #include <optional>
+#include <vector>
 
 namespace waku::desktop_state {
 
@@ -34,6 +35,14 @@ class DesktopProbe {
   virtual LockKeys lockKeys() = 0;
   // The keyboard layout of the foreground window's thread; empty when it cannot be read.
   virtual KeyboardLayoutInfo keyboardLayout() = 0;
+  // The installed keyboard layouts, in the order Windows lists them; empty when unknown.
+  virtual std::vector<KeyboardLayoutInfo> keyboardLayouts() { return {}; }
+  // Switches the app in front (the last foreground window outside this process, so a click on the
+  // bar does not count) to the layout with this `id`. False when there is no such layout.
+  virtual bool activateKeyboardLayout(const QString& id) {
+    (void)id;
+    return false;
+  }
   // Seconds since the last keyboard or mouse input of the session; nullopt when it cannot be read.
   virtual std::optional<double> idleSeconds() = 0;
   // Keeps the display and the system awake (true) or lets them sleep (false).

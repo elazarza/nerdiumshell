@@ -6,6 +6,7 @@
 #include <QPointer>
 #include <QString>
 #include <QStringList>
+#include <QVariantList>
 #include <QWindow>
 #include <vector>
 
@@ -28,6 +29,10 @@ class TaskbarModel : public QAbstractListModel {
                  serviceChanged FINAL)
   Q_PROPERTY(QWindow* window READ window WRITE setWindow NOTIFY windowChanged FINAL)
   Q_PROPERTY(bool grouping READ grouping WRITE setGrouping NOTIFY filterChanged FINAL)
+  // What makes windows one button when `grouping` is on: "id" (the default) the app id of each
+  // window, so every File Explorer folder is its own button; "app" the same, but all File Explorer
+  // windows together; "process" the program file, so every window of one .exe shares a button.
+  Q_PROPERTY(QString groupBy READ groupBy WRITE setGroupBy NOTIFY filterChanged FINAL)
   Q_PROPERTY(
       bool showOnlyVisible READ showOnlyVisible WRITE setShowOnlyVisible NOTIFY filterChanged FINAL)
   Q_PROPERTY(
@@ -77,6 +82,8 @@ class TaskbarModel : public QAbstractListModel {
   void setWindow(QWindow* window);
   bool grouping() const { return grouping_; }
   void setGrouping(bool value);
+  QString groupBy() const { return groupBy_; }
+  void setGroupBy(const QString& value);
   bool showOnlyVisible() const { return showOnlyVisible_; }
   void setShowOnlyVisible(bool value);
   bool strictFiltering() const { return strictFiltering_; }
@@ -101,6 +108,14 @@ class TaskbarModel : public QAbstractListModel {
   Q_INVOKABLE void togglePin(int row);
   // Starts the pinned app of the button.
   Q_INVOKABLE void launch(int row);
+  // The windows behind a button, for a window picker: [{ hwnd, title, active, minimized,
+  // iconUrl }], in the order they appeared. Empty for a pinned app that does not run. Starts
+  // loading the icons it does not have yet; ask again for the loaded ones.
+  Q_INVOKABLE QVariantList windows(int row);
+  // One window of a button, by handle: focus it (restore it when minimised, minimise it when it is
+  // already in front), or close it. Handles that are not on this taskbar are ignored.
+  Q_INVOKABLE void activateWindow(qlonglong hwnd);
+  Q_INVOKABLE void closeWindowHandle(qlonglong hwnd);
 
  signals:
   void serviceChanged();
@@ -113,6 +128,8 @@ class TaskbarModel : public QAbstractListModel {
     QString key;
     QString uniqueId;
     std::vector<WindowHandle> members;  // empty for a pinned app that does not run
+    QString group;                       // the grouping key; empty when not grouped
+    std::vector<QString> memberIds;      // the app ids of the members
     WindowHandle iconKey = 0;
     QString title;
     QString tooltip;
@@ -135,6 +152,8 @@ class TaskbarModel : public QAbstractListModel {
   void rebuild();
   std::vector<Row> compute();
   bool visibleHere(const TaskbarWindow& w) const;
+  QString groupKey(const TaskbarWindow& w) const;
+  QString pinGroupKey(const QString& uniqueId) const;
   bool shownNow(WindowHandle hwnd) const;
   void apply(std::vector<Row> rows);
   void updateMonitor();
@@ -143,6 +162,7 @@ class TaskbarModel : public QAbstractListModel {
   QPointer<TaskbarService> service_;
   QPointer<QWindow> window_;
   bool grouping_ = false;
+  QString groupBy_ = QStringLiteral("id");
   bool showOnlyVisible_ = false;
   bool strictFiltering_ = true;
   bool monitorExclusive_ = false;

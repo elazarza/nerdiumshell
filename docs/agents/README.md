@@ -68,7 +68,7 @@ height shrinks by the bar's thickness when `exclusive: true`).
 | --- | --- | --- |
 | `%LOCALAPPDATA%\Programs\Nerdium` (`$env:NERDIUM_HOME`) | installer | replaced on update; do not edit |
 | `%USERPROFILE%\.config\nerdium` (`$env:WAKU_CONFIG_HOME`) | user | config home |
-| `...\nerdium.json` | user, the Nerdium menu | **the settings**: bar position/style/size/indicators/clock, dock (merged or separate, edge, icon size), icon pack, background rotation, menu hotkey. Saving applies it live. Reference: `docs\nerdium\menu.md` |
+| `...\nerdium.json` | user, the Nerdium menu | **the settings**: bar position/style/size/indicators/clock, dock (merged or separate, edge, icon size, grouping by app or program, window picker), keyboard-language indicator, icon pack, background rotation, menu hotkey. Saving applies it live. Reference: `docs\nerdium\menu.md` |
 | `...\shell.qml` | user | loads the Nerdium shell (`Nerdium.Shell {}`); replace it only to build a bar from scratch |
 | `...\nerdium\` | installer | the Nerdium shell (bar, dock, menu, pickers, monitor); **replaced on update, do not edit** |
 | `...\backgrounds\<theme>\` | user | backgrounds the user added to a theme (kept across theme updates) |
