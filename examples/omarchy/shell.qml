@@ -33,6 +33,8 @@ ShellRoot {
             end: [
                 Tray { iconSize: 16; unpinnedInPopup: true },
                 Media {},
+                // Its icons are drawn in JetBrainsMono Nerd Font ("waku-theme fonts").
+                Wifi {},
                 Bluetooth {},
                 Volume {},
                 Battery {},

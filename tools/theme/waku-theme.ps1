@@ -21,11 +21,12 @@
     waku-theme list
     waku-theme wallpaper next
     waku-theme update
+    waku-theme fonts      # JetBrainsMono Nerd Font: Omarchy's font and waku's icon fallback
 #>
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('install', 'set', 'list', 'current', 'update', 'remove', 'wallpaper', 'apply', 'help')]
+    [ValidateSet('install', 'set', 'list', 'current', 'update', 'remove', 'wallpaper', 'apply', 'fonts', 'help')]
     [string]$Command = 'help',
 
     [Parameter(Position = 1)]
@@ -324,6 +325,74 @@ function Set-Wallpaper([string]$Path) {
     Write-Utf8 $StateFile $Path
 }
 
+# ---------------------------------------------------------------- fonts
+
+# JetBrainsMono Nerd Font is Omarchy's font, and waku draws the Wi-Fi, Ethernet and VPN glyphs with
+# its proportional variant (Theme.iconFontFallback = "JetBrainsMono NFP"): without it the Wifi
+# widget shows no icon. The release is pinned and checked, and only the four files waku uses are
+# installed, for the current user (no admin).
+$NerdFontsVersion = 'v3.5.1'
+$NerdFontsSha256 = '04d5e8f903693f9dd13e16f867e994834e681eb3c72c0d337a770dcda09010cf'
+$NerdFontFiles = @(
+    'JetBrainsMonoNerdFont-Regular.ttf',
+    'JetBrainsMonoNerdFont-Bold.ttf',
+    'JetBrainsMonoNerdFontPropo-Regular.ttf',
+    'JetBrainsMonoNerdFontPropo-Bold.ttf'
+)
+
+function Test-NerdFont {
+    $fonts = Get-InstalledFonts
+    return ($fonts -contains 'JetBrainsMono NFP') -or ($fonts -contains 'JetBrainsMono Nerd Font Propo')
+}
+
+function Install-NerdFont {
+    if (Test-NerdFont) { Write-Host 'JetBrainsMono Nerd Font is already installed.'; return }
+    $url = "https://github.com/ryanoasis/nerd-fonts/releases/download/$NerdFontsVersion/JetBrainsMono.tar.xz"
+    $work = Join-Path ([IO.Path]::GetTempPath()) ("waku-fonts-" + [Guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force $work | Out-Null
+    try {
+        $archive = Join-Path $work 'JetBrainsMono.tar.xz'
+        Write-Host "Downloading JetBrainsMono Nerd Font $NerdFontsVersion (7 MB)..."
+        $ProgressPreference = 'SilentlyContinue'
+        Invoke-WebRequest -Uri $url -OutFile $archive -UseBasicParsing
+        $hash = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant()
+        if ($hash -ne $NerdFontsSha256) { throw "Checksum mismatch for $url (got $hash)" }
+
+        # Windows' own bsdtar (reads .tar.xz); a Git or MSYS tar earlier on PATH takes "C:" for a host.
+        $tar = Join-Path $env:SystemRoot 'System32\tar.exe'
+        & $tar -xf $archive -C $work @NerdFontFiles
+        if ($LASTEXITCODE -ne 0) { throw 'Could not unpack the font archive.' }
+
+        $fontDir = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'
+        New-Item -ItemType Directory -Force $fontDir | Out-Null
+        $reg = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Fonts'
+        if (-not (Test-Path $reg)) { New-Item -Force $reg | Out-Null }
+        if (-not ('WakuThemeFonts' -as [type])) {
+            Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class WakuThemeFonts {
+    [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] public static extern int AddFontResourceW(string file);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeoutW(IntPtr hWnd, uint msg, IntPtr w, IntPtr l, uint flags, uint timeout, out IntPtr result);
+}
+'@
+        }
+        foreach ($file in $NerdFontFiles) {
+            $target = Join-Path $fontDir $file
+            Copy-Item -Force -LiteralPath (Join-Path $work $file) -Destination $target
+            $name = ([IO.Path]::GetFileNameWithoutExtension($file) -creplace '([a-z])([A-Z])', '$1 $2') + ' (TrueType)'
+            Set-ItemProperty -Path $reg -Name $name -Value $target
+            [WakuThemeFonts]::AddFontResourceW($target) | Out-Null
+        }
+        # Tell running programs (waku among them) that the font list changed.
+        $out = [IntPtr]::Zero
+        [WakuThemeFonts]::SendMessageTimeoutW([IntPtr]0xffff, 0x001D, [IntPtr]::Zero, [IntPtr]::Zero, 2, 1000, [ref]$out) | Out-Null
+        Write-Host "Installed JetBrainsMono Nerd Font in $fontDir"
+    } finally {
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
 # ---------------------------------------------------------------- commands
 
 function Invoke-Apply([string]$Name) {
@@ -407,5 +476,12 @@ switch ($Command) {
         Write-Host "Removed '$Target'."
     }
     'wallpaper' { Invoke-Wallpaper $(if ($Target) { $Target } else { 'next' }) }
+    'fonts' {
+        Install-NerdFont
+        # Re-apply in a new process: this one's font list predates the install.
+        if (Get-CurrentTheme) {
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath apply -NoWallpaper
+        }
+    }
     default { Get-Help $PSCommandPath -Detailed }
 }
