@@ -28,7 +28,8 @@ QString defaultConfigHome() {
 
 Shell::Shell(QObject* parent)
     : Shell(Launcher{startDetached, kernel::launchHiddenShell,
-                     [](const QString& target) { kernel::shellOpen(target); }},
+                     [](const QString& target) { kernel::shellOpen(target); },
+                     kernel::pressStartKey},
             defaultConfigHome(), parent) {}
 
 Shell::Shell(Launcher launcher, QString configHome, QObject* parent)
@@ -50,6 +51,8 @@ void Shell::open(const QString& target) {
   if (target.trimmed().isEmpty()) return;
   launcher_.open(target);
 }
+
+bool Shell::openStartMenu() { return launcher_.startMenu ? launcher_.startMenu() : false; }
 
 QString Shell::env(const QString& name) const { return qEnvironmentVariable(qPrintable(name)); }
 

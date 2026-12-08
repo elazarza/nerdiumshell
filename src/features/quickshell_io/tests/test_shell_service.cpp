@@ -16,6 +16,7 @@ struct Launches {
   std::vector<std::pair<QString, QStringList>> started;
   std::vector<QString> commands;
   std::vector<QString> opened;
+  int startMenus = 0;
   bool result = true;
 
   Shell::Launcher launcher() {
@@ -27,7 +28,11 @@ struct Launches {
               commands.push_back(line);
               return result;
             },
-            [this](const QString& target) { opened.push_back(target); }};
+            [this](const QString& target) { opened.push_back(target); },
+            [this] {
+              ++startMenus;
+              return result;
+            }};
   }
 };
 
@@ -71,6 +76,23 @@ TEST(ShellService, CommandAndOpenReachTheLauncher) {
   EXPECT_EQ(l.commands, (std::vector<QString>{QStringLiteral("echo hi && echo there")}));
   EXPECT_EQ(l.opened, (std::vector<QString>{QStringLiteral("https://example.com"),
                                             QStringLiteral("C:\\Users")}));
+}
+
+TEST(ShellService, OpenStartMenuPressesTheStartKey) {
+  Launches l;
+  Shell shell(l.launcher(), {}, nullptr);
+  EXPECT_TRUE(shell.openStartMenu());
+  EXPECT_EQ(l.startMenus, 1);
+  l.result = false;
+  EXPECT_FALSE(shell.openStartMenu());
+  EXPECT_EQ(l.startMenus, 2);
+}
+
+TEST(ShellService, OpenStartMenuWithoutAKeyPresserDoesNothing) {
+  Shell::Launcher launcher{[](const QString&, const QStringList&) { return true; },
+                           [](const QString&) { return true; }, [](const QString&) {}, {}};
+  Shell shell(launcher, {}, nullptr);
+  EXPECT_FALSE(shell.openStartMenu());
 }
 
 TEST(ShellService, ExposesPathsAndEnvironment) {

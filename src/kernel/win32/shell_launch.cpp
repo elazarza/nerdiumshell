@@ -72,4 +72,15 @@ bool launchHiddenShell(const QString& commandLine) {
   return ok;
 }
 
+bool pressStartKey() {
+  INPUT input[2] = {};
+  input[0].type = INPUT_KEYBOARD;
+  input[0].ki.wVk = VK_LWIN;
+  input[1] = input[0];
+  input[1].ki.dwFlags = KEYEVENTF_KEYUP;
+  const UINT sent = SendInput(2, input, sizeof(INPUT));
+  if (sent != 2) qWarning() << "pressStartKey: SendInput sent" << sent << "of 2, error" << GetLastError();
+  return sent == 2;
+}
+
 }  // namespace waku::kernel

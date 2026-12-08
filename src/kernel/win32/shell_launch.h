@@ -34,4 +34,11 @@ bool startDetachedHidden(const QString& program, const QStringList& args,
 // starts with one. Failures are logged.
 bool launchHiddenShell(const QString& commandLine);
 
+// Opens the Start menu as a tap of the Windows key does, with SendInput. The tap carries no scan
+// code: keyboard hooks that swallow the physical Windows key (remote-desktop and VM windows, key
+// remappers) let a synthesized one through, and Ctrl+Esc, the other way in, does nothing while
+// the Windows taskbar is hidden. False when the input could not be sent (a desktop that blocks
+// it, such as an elevated window in front).
+bool pressStartKey();
+
 }  // namespace waku::kernel

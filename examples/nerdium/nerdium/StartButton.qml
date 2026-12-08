@@ -22,7 +22,7 @@ Pill {
     icon: glyph
     iconFont: glyphFont !== "" ? glyphFont : Theme.iconFont
     iconColor: markColor
-    onClicked: opener.run()
+    onClicked: Shell.openStartMenu()
     onRightClicked: root.menuRequested()
 
     Item {
@@ -46,13 +46,5 @@ Pill {
                 }
             }
         }
-    }
-
-    // Ctrl+Esc opens Start even while the Windows taskbar is hidden.
-    ShellProcess {
-        id: opener
-        program: "powershell.exe"
-        arguments: ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", "(New-Object -ComObject WScript.Shell).SendKeys('^{ESC}')"]
-        timeout: 5000
     }
 }

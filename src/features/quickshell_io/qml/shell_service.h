@@ -25,11 +25,12 @@ class Shell : public QObject {
   Q_PROPERTY(QString configHome READ configHome CONSTANT FINAL)
 
  public:
-  // The three launches, replaceable so tests never start a real program.
+  // The launches, replaceable so tests never start a real program or press a key.
   struct Launcher {
     std::function<bool(const QString& program, const QStringList& arguments)> start;
     std::function<bool(const QString& commandLine)> command;
     std::function<void(const QString& target)> open;
+    std::function<bool()> startMenu;  // empty: openStartMenu() does nothing and returns false
   };
 
   // Real launches; the config home is $WAKU_CONFIG_HOME or <home>\.config\waku.
@@ -45,6 +46,8 @@ class Shell : public QObject {
   Q_INVOKABLE bool command(const QString& commandLine);
   // ShellExecute "open" on a URL, file or folder. An empty target is ignored.
   Q_INVOKABLE void open(const QString& target);
+  // Opens the Windows Start menu (a tap of the Windows key). False when it could not be sent.
+  Q_INVOKABLE bool openStartMenu();
   // The value of an environment variable, "" when it is not set.
   Q_INVOKABLE QString env(const QString& name) const;
 
