@@ -33,7 +33,16 @@ to any [Omarchy](https://omarchy.org/) theme, and it runs shells written for
 | --- | --- | --- |
 | ![The bar](docs/screenshots/bar.png) | ![Control center](docs/screenshots/control-center.png) | ![Calendar](docs/screenshots/calendar.png) |
 
-<sub>Screenshots use stand-in app and tray icons. Themes: Abstract Black by devSviat, Hermarchy by
+**The floating dock**: the bar on top, a macOS-style dock below, with icons that grow under the
+cursor and an optional auto-hide (only while a window is maximised, if you like).
+
+![The floating dock with the bar on top](docs/screenshots/floating-dock.jpg)
+
+| The dock | What's playing |
+| --- | --- |
+| ![The floating dock](docs/screenshots/dock.png) | ![The media panel](docs/screenshots/media.png) |
+
+<sub>Screenshots use stand-in app and tray icons; the floating-dock shots show built-in Windows apps. Themes: Abstract Black by devSviat, Hermarchy by
 archer-clawbot, Matrix by BVisagie, Outpost by simoz, Rosé Pine Moon by Memnoc (wallpapers by fvrests
 and ng-hai, CC0); all credits in [themes/CREDITS.md](themes/CREDITS.md).</sub>
 
