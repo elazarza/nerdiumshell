@@ -1,5 +1,7 @@
 #include "host/mask_poller.h"
 
+#include <QCoreApplication>
+#include <QEvent>
 #include <QScreen>
 #include <algorithm>
 #include <limits>
@@ -182,7 +184,15 @@ void MaskPoller::setPassThrough(bool passThrough) {
   if (passThrough_ == passThrough) return;
   passThrough_ = passThrough;
   ++flips_;
-  if (window_) window_->setFlag(Qt::WindowTransparentForInput, passThrough);
+  if (!window_) return;
+  window_->setFlag(Qt::WindowTransparentForInput, passThrough);
+  // The cursor left the region but may still be over the window, and a click-through window gets no
+  // mouse leave from Windows: Qt Quick would keep its items hovered (a dock that never hides, a
+  // button that stays lit). Say it left.
+  if (passThrough) {
+    QEvent leave(QEvent::Leave);
+    QCoreApplication::sendEvent(window_, &leave);
+  }
 }
 
 }  // namespace waku::host

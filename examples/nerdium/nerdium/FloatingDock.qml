@@ -93,150 +93,162 @@ Variants {
             height: dock.vertical ? pill.height : across
         }
 
-        // A pointer handler needs an item to watch: the whole window (the mask limits it further).
+        // The whole window (the mask limits it further), and the parent of the pill: Qt Quick gives the
+        // hover to the item under the cursor and its parents only, so a sibling of the pill would
+        // lose it whenever the cursor is on an icon, and the dock would flip between hovered and not.
         Item {
+            id: hoverArea
+
             anchors.fill: parent
 
             HoverHandler {
                 id: hover
             }
-        }
 
-        Rectangle {
-            id: pill
+            Rectangle {
+                id: pill
 
-            // Along the edge.
-            readonly property real length: (dock.vertical ? content.implicitHeight : content.implicitWidth) + 2 * dock.pad
-            // How far it slid out of view (auto-hide).
-            property real slide: win.shown ? 0 : dock.gap + dock.pillThickness + 4
+                // Along the edge.
+                readonly property real length: (dock.vertical ? content.implicitHeight : content.implicitWidth) + 2 * dock.pad
+                // How far it slid out of view (auto-hide).
+                property real slide: win.shown ? 0 : dock.gap + dock.pillThickness + 4
 
-            Behavior on slide {
-                NumberAnimation {
-                    duration: 220
-                    easing.type: Easing.OutCubic
+                Behavior on slide {
+                    NumberAnimation {
+                        duration: 220
+                        easing.type: Easing.OutCubic
+                    }
                 }
-            }
 
-            width: dock.vertical ? dock.pillThickness : length
-            height: dock.vertical ? length : dock.pillThickness
-            x: dock.vertical ? (dock.edgeName === "left" ? dock.gap - slide : win.width - dock.gap - width + slide) : (win.width - width) / 2
-            y: dock.vertical ? (win.height - height) / 2 : (dock.edgeName === "top" ? dock.gap - slide : win.height - dock.gap - height + slide)
-            radius: Math.min(18, dock.pillThickness / 2)
-            color: Qt.alpha(Theme.surface, 0.86)
-            border.color: Theme.popupBorder
-            border.width: 1
+                width: dock.vertical ? dock.pillThickness : length
+                height: dock.vertical ? length : dock.pillThickness
+                x: dock.vertical ? (dock.edgeName === "left" ? dock.gap - slide : win.width - dock.gap - width + slide) : (win.width - width) / 2
+                y: dock.vertical ? (win.height - height) / 2 : (dock.edgeName === "top" ? dock.gap - slide : win.height - dock.gap - height + slide)
+                radius: Math.min(18, dock.pillThickness / 2)
+                color: Qt.alpha(Theme.surface, 0.86)
+                border.color: Theme.popupBorder
+                border.width: 1
 
-            Grid {
-                id: content
+                Grid {
+                    id: content
 
-                anchors.centerIn: parent
-                rows: dock.vertical ? -1 : 1
-                columns: dock.vertical ? 1 : -1
-                spacing: 6
-                verticalItemAlignment: Grid.AlignVCenter
-                horizontalItemAlignment: Grid.AlignHCenter
+                    anchors.centerIn: parent
+                    rows: dock.vertical ? -1 : 1
+                    columns: dock.vertical ? 1 : -1
+                    spacing: 6
+                    verticalItemAlignment: Grid.AlignVCenter
+                    horizontalItemAlignment: Grid.AlignHCenter
 
-                // Start: the Windows key's menu on a click, the Nerdium menu on a right click.
-                Item {
-                    id: start
+                    // Start: the Windows key's menu on a click, the Nerdium menu on a right click.
+                    Item {
+                        id: start
 
-                    visible: dock.conf.showStart
-                    width: dock.buttonSize
-                    height: dock.buttonSize
+                        visible: dock.conf.showStart
+                        width: dock.buttonSize
+                        height: dock.buttonSize
 
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: dock.iconSize
-                        height: dock.iconSize
-                        radius: dock.iconSize / 4
-                        color: startHover.hovered ? Theme.accentFill : Qt.alpha(Theme.accent, 0.18)
-                        scale: startHover.hovered && dock.magnification > 1 ? 1.15 : 1
-                        transformOrigin: dock.edgeName === "top" ? Item.Top : dock.edgeName === "left" ? Item.Left : dock.edgeName === "right" ? Item.Right : Item.Bottom
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: dock.iconSize
+                            height: dock.iconSize
+                            radius: dock.iconSize / 4
+                            color: startHover.hovered ? Theme.accentFill : Qt.alpha(Theme.accent, 0.18)
+                            scale: startHover.hovered && dock.magnification > 1 ? 1.15 : 1
+                            transformOrigin: dock.edgeName === "top" ? Item.Top : dock.edgeName === "left" ? Item.Left : dock.edgeName === "right" ? Item.Right : Item.Bottom
 
-                        Behavior on scale {
-                            NumberAnimation {
-                                duration: 120
+                            Behavior on scale {
+                                NumberAnimation {
+                                    duration: 120
+                                }
                             }
-                        }
 
-                        Text {
-                            anchors.centerIn: parent
-                            visible: dock.icons.g("start") !== ""
-                            text: dock.icons.g("start")
-                            font.family: dock.icons.font !== "" ? dock.icons.font : Theme.iconFont
-                            font.pixelSize: Math.round(dock.iconSize * 0.55)
-                            color: Theme.accent
-                        }
+                            Text {
+                                anchors.centerIn: parent
+                                visible: dock.icons.g("start") !== ""
+                                text: dock.icons.g("start")
+                                font.family: dock.icons.font !== "" ? dock.icons.font : Theme.iconFont
+                                font.pixelSize: Math.round(dock.iconSize * 0.55)
+                                color: Theme.accent
+                            }
 
-                        // The four squares when the icon pack has no Windows glyph.
-                        Grid {
-                            anchors.centerIn: parent
-                            visible: dock.icons.g("start") === ""
-                            columns: 2
-                            spacing: 2
+                            // The four squares when the icon pack has no Windows glyph.
+                            Grid {
+                                anchors.centerIn: parent
+                                visible: dock.icons.g("start") === ""
+                                columns: 2
+                                spacing: 2
 
-                            Repeater {
-                                model: 4
+                                Repeater {
+                                    model: 4
 
-                                Rectangle {
-                                    width: Math.round(dock.iconSize * 0.22)
-                                    height: width
-                                    radius: 1
-                                    color: Theme.accent
+                                    Rectangle {
+                                        width: Math.round(dock.iconSize * 0.22)
+                                        height: width
+                                        radius: 1
+                                        color: Theme.accent
+                                    }
                                 }
                             }
                         }
+
+                        Tooltip {
+                            text: "Start (right click: Nerdium)"
+                        }
+
+                        HoverHandler {
+                            id: startHover
+                        }
+
+                        TapHandler {
+                            acceptedButtons: Qt.LeftButton
+                            onTapped: Shell.openStartMenu()
+                        }
+
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: dock.menuRequested()
+                        }
                     }
 
-                    Tooltip {
-                        text: "Start (right click: Nerdium)"
+                    Rectangle {
+                        visible: start.visible
+                        width: dock.vertical ? dock.iconSize * 0.7 : 1
+                        height: dock.vertical ? 1 : dock.iconSize * 0.7
+                        color: Theme.popupBorder
                     }
 
-                    HoverHandler {
-                        id: startHover
+                    Taskbar {
+                        id: taskbar
+
+                        iconSize: dock.iconSize
+                        grouping: dock.conf.grouping
+                        groupBy: dock.conf.groupBy
+                        windowPicker: dock.conf.windowPicker
+                        tooltip: true
+                        showOnlyVisible: true
+                        showCount: false
+                        indicator: true
+                        indicatorDot: true
+                        idleOpacity: 1.0
+                        buttonBackgrounds: false
+                        buttonBorder: 0
+                        buttonPadding: 5
+                        activePadding: 5
+                        buttonMargin: 1
+                        buttonHeight: dock.buttonSize
+                        magnification: dock.magnification
+                        magnifyOrigin: dock.edgeName === "top" ? Item.Top : dock.edgeName === "left" ? Item.Left : dock.edgeName === "right" ? Item.Right : Item.Bottom
+                        // The window's hover covers the room the icons grow into; the taskbar's own
+                        // does not, so the dock tells it where the cursor is.
+                        magnifyAt: {
+                            if (!hover.hovered)
+                                return -1;
+                            const p = taskbar.mapFromItem(hoverArea, hover.point.position.x, hover.point.position.y);
+                            return dock.vertical ? p.y : p.x;
+                        }
+                        // Most of the screen edge; past that the icons scroll.
+                        maxLength: Math.max(200, (dock.vertical ? win.modelData.height : win.modelData.width) * 0.8)
                     }
-
-                    TapHandler {
-                        acceptedButtons: Qt.LeftButton
-                        onTapped: Shell.openStartMenu()
-                    }
-
-                    TapHandler {
-                        acceptedButtons: Qt.RightButton
-                        onTapped: dock.menuRequested()
-                    }
-                }
-
-                Rectangle {
-                    visible: start.visible
-                    width: dock.vertical ? dock.iconSize * 0.7 : 1
-                    height: dock.vertical ? 1 : dock.iconSize * 0.7
-                    color: Theme.popupBorder
-                }
-
-                Taskbar {
-                    id: taskbar
-
-                    iconSize: dock.iconSize
-                    grouping: dock.conf.grouping
-                    groupBy: dock.conf.groupBy
-                    windowPicker: dock.conf.windowPicker
-                    tooltip: true
-                    showOnlyVisible: true
-                    showCount: false
-                    indicator: true
-                    indicatorDot: true
-                    idleOpacity: 1.0
-                    buttonBackgrounds: false
-                    buttonBorder: 0
-                    buttonPadding: 5
-                    activePadding: 5
-                    buttonMargin: 1
-                    buttonHeight: dock.buttonSize
-                    magnification: dock.magnification
-                    magnifyOrigin: dock.edgeName === "top" ? Item.Top : dock.edgeName === "left" ? Item.Left : dock.edgeName === "right" ? Item.Right : Item.Bottom
-                    // Most of the screen edge; past that the icons scroll.
-                    maxLength: Math.max(200, (dock.vertical ? win.modelData.height : win.modelData.width) * 0.8)
                 }
             }
         }

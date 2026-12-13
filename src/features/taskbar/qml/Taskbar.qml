@@ -34,7 +34,9 @@ import waku.services as S
 // `magnification` (1: off) makes a dock: the icon under the cursor grows to that scale and its
 // neighbours within `magnifyRange` icon widths grow less, away from `magnifyOrigin` (the side the
 // icons stand on, Item.Bottom for a dock at the bottom). The buttons keep their size, so the strip
-// does not move; leave room on the magnified side. `buttonBackgrounds: false` drops the hover and
+// does not move; leave room on the magnified side. The enlarged icons reach past the taskbar,
+// where its own hover cannot follow: a dock that watches the cursor over that room too sets
+// `magnifyAt` (the cursor along the strip, in the taskbar's coordinates; -1 when away). `buttonBackgrounds: false` drops the hover and
 // active fills, and `indicatorDot` draws a dot under a running app instead of a bar.
 //
 // There is no hover preview, no peek and no drag to reorder. On a panel docked to the left or right
@@ -99,13 +101,15 @@ Item {
     property int magnifyOrigin: Item.Bottom
     property bool buttonBackgrounds: true
     property bool indicatorDot: false
+    // Set by a dock that follows the cursor itself (see above); unset, the taskbar's own hover.
+    property real magnifyAt: -2
 
-    // Where the cursor is along the strip (root coordinates), -1 when it is not over the taskbar.
-    readonly property real hoverAlong: magnifyHover.hovered ? (vertical ? magnifyHover.point.position.y : magnifyHover.point.position.x) : -1
+    // Where the cursor is along the strip (root coordinates), -1 when it is away.
+    readonly property real hoverAlong: magnifyAt > -2 ? magnifyAt : magnifyHover.hovered ? (vertical ? magnifyHover.point.position.y : magnifyHover.point.position.x) : -1
 
     HoverHandler {
         id: magnifyHover
-        enabled: root.magnification > 1
+        enabled: root.magnification > 1 && root.magnifyAt <= -2
     }
 
     visible: !(hideEmpty && buttons.count === 0)

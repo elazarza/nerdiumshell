@@ -448,3 +448,34 @@ TEST(MaskPollerTest, ARealTimerTickFlipsTheWindow) {
   f.at(10, 10);
   EXPECT_TRUE(QTest::qWaitFor([&] { return !f.clickThrough(); }, 2000));
 }
+
+// The window turns click-through while the cursor is still over it (it left the region): Windows then
+// sends the window no mouse leave, so Qt Quick would keep every item hovered. The poller sends one.
+TEST(MaskPollerTest, TurningClickThroughTellsTheWindowTheMouseLeft) {
+  struct LeaveCounter : QObject {
+    int leaves = 0;
+    bool eventFilter(QObject*, QEvent* event) override {
+      if (event->type() == QEvent::Leave) ++leaves;
+      return false;
+    }
+  } counter;
+  Fixture f;
+  f.window.installEventFilter(&counter);
+  f.window.show();
+  f.poller->refresh();
+  f.at(50, 25);  // inside the region: takes input
+  f.poller->poll();
+  ASSERT_FALSE(f.clickThrough());
+  const int before = counter.leaves;
+  f.at(300, 200);  // still over the window, outside the region
+  f.poller->poll();
+  ASSERT_TRUE(f.clickThrough());
+  EXPECT_EQ(counter.leaves, before + 1);
+  f.at(310, 210);  // stays click-through: no second leave
+  f.poller->poll();
+  EXPECT_EQ(counter.leaves, before + 1);
+  f.at(50, 25);  // back in: input again, no leave
+  f.poller->poll();
+  EXPECT_FALSE(f.clickThrough());
+  EXPECT_EQ(counter.leaves, before + 1);
+}
