@@ -40,7 +40,15 @@ QtObject {
                 "grouping": true,
                 "groupBy": "app",
                 "windowPicker": true,
-                "showStart": true
+                "showStart": true,
+                // "panel": a strip along the edge; "floating": a macOS-style dock (FloatingDock.qml)
+                "style": "panel",
+                "floating": {
+                    "iconSize": 40,
+                    "magnify": true,
+                    "autoHide": false,
+                    "gap": 8
+                }
             },
             "icons": "fluent",
             "rotation": {

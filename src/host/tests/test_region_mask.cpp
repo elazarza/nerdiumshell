@@ -325,3 +325,27 @@ TEST(RegionMaskTest, EveryPropertyChangeReachesTheMaskPoller) {
   }
   EXPECT_FALSE(clickThrough(h));
 }
+
+
+// An `item` region whose item changes size or place without drawing anything (an empty Item,
+// as a dock's input area is) must still reach the poller: no frame comes to tell it. Here the
+// box grows under a resting cursor, and the window takes input there at once.
+TEST(RegionMaskTest, AnItemRegionFollowsAnEmptyItemThatResizes) {
+  Harness h;
+  h.start(maskShell(QStringLiteral("import waku"), QStringLiteral(R"(
+    mask: Region { item: box }
+)")));
+  ASSERT_TRUE(h.host->reload()) << qPrintable(h.host->error());
+  settle();
+  QObject* box = h.shellWindow()->findChild<QObject*>(QStringLiteral("box"));
+  ASSERT_NE(box, nullptr);
+  cursorAt(h, 520, 100);  // below the box (y 10..40)
+  h.host->maskHub()->tick();
+  ASSERT_TRUE(clickThrough(h));
+  box->setProperty("height", 120);  // now y 10..130: under the cursor
+  h.host->maskHub()->tick();
+  EXPECT_FALSE(clickThrough(h));
+  box->setProperty("y", 300);  // moved away again
+  h.host->maskHub()->tick();
+  EXPECT_TRUE(clickThrough(h));
+}

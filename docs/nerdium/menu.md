@@ -20,7 +20,7 @@ the menu open so you can change several.
 | **Appearance → Font** | any installed font for the bar and popups, or the theme's default |
 | **Appearance → Icons** | the icon pack (below) |
 | **Appearance → Menu Bar** | hide or show; position (top, bottom, left, right); background (opaque, glassy, clear); size; indicators (clock and its format, keyboard language, desktops, music, tray, Wi-Fi, Bluetooth, volume, battery, CPU, RAM, notifications, control center, a Nerdium button) |
-| **Appearance → Dock** | hide or show; **merge with the bar** (the Windows-taskbar layout: Start and app icons at the bar's start) or a separate dock with its own position; icon size; **group windows** (by app, by program, by app id, or not at all); the **window picker**; the Start button |
+| **Appearance → Dock** | hide or show; **Dock Style**: in the bar (the Windows-taskbar layout: Start and app icons at the bar's start), a panel along an edge, or **floating** (macOS style: large icons on a rounded pill off the screen edge, magnified under the cursor, optional **auto-hide**); position; icon size; **group windows** (by app, by program, by app id, or not at all); the **window picker**; the Start button |
 | **Monitor** | the system monitor (below) |
 | **Trigger** | screenshot, do not disturb, light and dark mode, next background, reload |
 | **Setup** | start at sign-in, open the config folder, edit the bar, the settings or the theme tweaks, run the doctor |
@@ -55,7 +55,9 @@ to go back to all of them.
   },
   "dock": {
     "visible": true, "merged": true, "edge": "bottom",
-    "iconSize": 18, "grouping": true, "groupBy": "app", "windowPicker": true, "showStart": true
+    "iconSize": 18, "grouping": true, "groupBy": "app", "windowPicker": true, "showStart": true,
+    "style": "panel",
+    "floating": { "iconSize": 40, "magnify": true, "autoHide": false, "gap": 8 }
   },
   "icons": "fluent",
   "rotation": { "enabled": false, "minutes": 30, "perMonitor": true, "shuffle": true },
@@ -69,6 +71,8 @@ to go back to all of them.
 | `bar.style` | `opaque`, `glassy` (blur behind), `clear` |
 | `bar.clockFormat` | a [Qt date format](https://doc.qt.io/qt-6/qml-qtqml-qt.html#formatDateTime-method), e.g. `dddd h:mm AP` |
 | `dock.merged` | `true`: the dock's icons are in the bar; `false`: a separate dock on `dock.edge` |
+| `dock.style` | with `merged` off: `panel` (a strip along the edge) or `floating` (a macOS-style dock); put the bar on another edge, e.g. `{"bar":{"edge":"top"}}` |
+| `dock.floating.*` | the floating dock: `iconSize` (32, 40, 48, 56), `magnify` (icons grow under the cursor), `autoHide` (slides away; touch the edge to bring it back; otherwise maximised windows stop above it), `gap` (pixels between the dock and the screen edge) |
 | `dock.groupBy` | with `grouping` on: `app` (one button per app, every File Explorer window together), `process` (every window of one program, e.g. all Chrome profiles), `id` (Windows' app id: each Explorer folder apart) |
 | `dock.windowPicker` | `true`: clicking a button with several windows shows a live preview of each to pick from; `false`: the click goes to the next window |
 | `icons` | a pack in `%LOCALAPPDATA%\Programs\Nerdium\iconpacks`: `fluent`, `classic`, `nerd`, `text` |

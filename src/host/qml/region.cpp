@@ -4,7 +4,17 @@ namespace waku::host {
 
 void Region::setItem(QQuickItem* item) {
   if (item_ == item) return;
+  for (const QMetaObject::Connection& connection : itemConnections_) disconnect(connection);
+  itemConnections_.clear();
   item_ = item;
+  if (item) {
+    // An item that moves or resizes without drawing anything (an empty input area) brings no
+    // frame to tell the poller, so the region tells it.
+    for (const auto signal : {&QQuickItem::xChanged, &QQuickItem::yChanged,
+                              &QQuickItem::widthChanged, &QQuickItem::heightChanged}) {
+      itemConnections_.append(connect(item, signal, this, &Region::treeChanged));
+    }
+  }
   emit itemChanged();
 }
 

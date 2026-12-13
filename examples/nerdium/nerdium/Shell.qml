@@ -77,6 +77,13 @@ ShellRoot {
         onMenuRequested: shell.openMenu()
     }
 
+    FloatingDock {
+        settings: shell.settings
+        icons: shell.icons
+        rebuilding: shell.rebuilding
+        onMenuRequested: shell.openMenu()
+    }
+
     Menu {
         id: menuWindow
         brandFont: brand.name

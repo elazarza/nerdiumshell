@@ -4,7 +4,8 @@ import waku
 import waku.widgets
 
 // The dock on its own: the Start button and the app icons on an island centred on its edge, used
-// when settings.dock.merged is false (merged, they live in the bar).
+// when settings.dock.merged is false and dock.style is "panel" (merged, they live in the bar;
+// "floating" is FloatingDock.qml).
 Panel {
     id: dock
 
@@ -23,7 +24,7 @@ Panel {
     edge: edgeOf(conf.edge)
     thickness: conf.iconSize + 30
     exclusive: true
-    enabled: conf.visible && !conf.merged && !rebuilding
+    enabled: conf.visible && !conf.merged && conf.style !== "floating" && !rebuilding
     backdrop: Backdrop.None
     background: "transparent"
 

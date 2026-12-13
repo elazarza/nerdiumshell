@@ -31,6 +31,12 @@ import waku.services as S
 // view. A bar gives it the room its other widgets leave (PanelLayout's startGroup, centerGroup and
 // endGroup tell where they are).
 //
+// `magnification` (1: off) makes a dock: the icon under the cursor grows to that scale and its
+// neighbours within `magnifyRange` icon widths grow less, away from `magnifyOrigin` (the side the
+// icons stand on, Item.Bottom for a dock at the bottom). The buttons keep their size, so the strip
+// does not move; leave room on the magnified side. `buttonBackgrounds: false` drops the hover and
+// active fills, and `indicatorDot` draws a dot under a running app instead of a bar.
+//
 // There is no hover preview, no peek and no drag to reorder. On a panel docked to the left or right
 // edge the buttons stack top to bottom and the button in front does not widen.
 Item {
@@ -88,6 +94,19 @@ Item {
     property bool indicator: false
     // Opacity of the icon of a pinned app that is not running (Python YASB does not dim it).
     property real idleOpacity: 1.0
+    property real magnification: 1.0
+    property real magnifyRange: 2.5
+    property int magnifyOrigin: Item.Bottom
+    property bool buttonBackgrounds: true
+    property bool indicatorDot: false
+
+    // Where the cursor is along the strip (root coordinates), -1 when it is not over the taskbar.
+    readonly property real hoverAlong: magnifyHover.hovered ? (vertical ? magnifyHover.point.position.y : magnifyHover.point.position.x) : -1
+
+    HoverHandler {
+        id: magnifyHover
+        enabled: root.magnification > 1
+    }
 
     visible: !(hideEmpty && buttons.count === 0)
     implicitWidth: vertical ? strip.implicitWidth : (overflowing ? maxLength : fullLength)
@@ -232,6 +251,8 @@ Item {
                         Qt.callLater(root.ensureVisible, button)
 
                     objectName: "taskbarButton-" + model.key
+                    // A magnified icon draws over its neighbours.
+                    z: iconImage.scale
                     width: root.buttonBorder * 2 + sidePadding + root.iconSize + (grouped ? badge.width + 1 : 0) + endPadding
                     height: root.buttonHeight
 
@@ -244,6 +265,7 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent
+                        visible: root.buttonBackgrounds
                         radius: Math.min(root.buttonRadius, height / 2)
                         color: button.model.flashing ? Theme.warnFill : (button.model.active || button.grouped) ? Theme.barFillHover : hover.hovered ? Theme.barFillHover : "transparent"
 
@@ -255,6 +277,7 @@ Item {
                     }
 
                     Image {
+                        id: iconImage
                         x: root.buttonBorder + button.sidePadding
                         anchors.verticalCenter: parent.verticalCenter
                         width: root.iconSize
@@ -266,6 +289,23 @@ Item {
                         cache: false
                         opacity: button.model.running ? (button.model.minimized ? root.minimizedOpacity : 1) : root.idleOpacity
                         source: button.model.iconUrl
+                        transformOrigin: root.magnifyOrigin
+                        // 1 + (magnification - 1) on the icon under the cursor, easing off with a
+                        // cosine over magnifyRange icon widths.
+                        scale: {
+                            if (root.magnification <= 1 || root.hoverAlong < 0)
+                                return 1;
+                            const c = button.mapToItem(root, button.width / 2, button.height / 2);
+                            const d = Math.abs((root.vertical ? c.y : c.x) - root.hoverAlong) / (root.iconSize * root.magnifyRange);
+                            return d >= 1 ? 1 : 1 + (root.magnification - 1) * Math.cos(d * Math.PI / 2);
+                        }
+
+                        Behavior on scale {
+                            NumberAnimation {
+                                duration: 90
+                                easing.type: Easing.OutQuad
+                            }
+                        }
                     }
 
                     // A running app has a small bar under its icon, longer for the window in front.
@@ -274,10 +314,10 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 1
-                        width: button.model.active ? 12 : 5
-                        height: 2
-                        radius: 1
-                        color: Theme.accent
+                        width: root.indicatorDot ? 4 : button.model.active ? 12 : 5
+                        height: root.indicatorDot ? 4 : 2
+                        radius: height / 2
+                        color: root.indicatorDot && !button.model.active ? Theme.text : Theme.accent
                     }
 
                     // The window count: Python's `.app-count`, a small accent badge at the top right of

@@ -207,6 +207,8 @@ Window {
         const s = root.settings;
         const bar = s.data.bar;
         const dock = s.data.dock;
+        const dockFloat = dock.floating || ({});
+        const floatingDock = !dock.merged && dock.style === "floating";
         const rot = s.data.rotation;
         return {
             "main": {
@@ -344,12 +346,46 @@ Window {
                 "title": "Dock",
                 "items": [
                     { "label": dock.visible ? "Hide Dock" : "Show Dock", "glyph": dock.visible ? g("hide") : g("show"), "run": () => { s.toggle("dock.visible"); return true; } },
-                    toggleItem("Merge with Bar", g("merge"), "dock.merged"),
+                    { "label": "Dock Style", "glyph": g("dock"), "page": "dockStyle" },
                     { "label": "Position Dock", "glyph": g("dock"), "page": "dockPosition", "disabled": dock.merged },
-                    { "label": "Icon Size", "glyph": g("size"), "page": "dockSize" },
+                    { "label": "Icon Size", "glyph": g("size"), "page": floatingDock ? "dockFloatSize" : "dockSize" },
+                    { "label": "Magnify Icons", "glyph": g("size"), "checked": floatingDock && dockFloat.magnify !== false, "disabled": !floatingDock, "run": () => { root.setting("dock.floating.magnify", dockFloat.magnify === false); return true; } },
+                    { "label": "Auto-Hide", "glyph": g("hide"), "checked": floatingDock && dockFloat.autoHide === true, "disabled": !floatingDock, "run": () => { root.setting("dock.floating.autoHide", dockFloat.autoHide !== true); return true; } },
                     { "label": "Group Windows", "glyph": g("group"), "page": "dockGroup", "checked": dock.grouping },
                     toggleItem("Window Picker", g("picker"), "dock.windowPicker"),
                     toggleItem("Start Button", g("start") !== "" ? g("start") : g("apps"), "dock.showStart")
+                ]
+            },
+            "dockStyle": {
+                "title": "Dock Style",
+                "items": [
+                    {
+                        "label": "In the Bar",
+                        "glyph": g("merge"),
+                        "checked": dock.merged,
+                        "run": () => { root.setting("dock.merged", true); return true; }
+                    },
+                    {
+                        "label": "Panel",
+                        "glyph": g("dock"),
+                        "checked": !dock.merged && !floatingDock,
+                        "run": () => { root.setting("dock.merged", false); root.setting("dock.style", "panel"); return true; }
+                    },
+                    {
+                        "label": "Floating (macOS style)",
+                        "glyph": g("dock"),
+                        "checked": floatingDock,
+                        "run": () => { root.setting("dock.merged", false); root.setting("dock.style", "floating"); return true; }
+                    }
+                ]
+            },
+            "dockFloatSize": {
+                "title": "Icon Size",
+                "items": [
+                    choice("Small", g("size"), "dock.floating.iconSize", 32),
+                    choice("Medium", g("size"), "dock.floating.iconSize", 40),
+                    choice("Large", g("size"), "dock.floating.iconSize", 48),
+                    choice("Huge", g("size"), "dock.floating.iconSize", 56)
                 ]
             },
             "dockGroup": {

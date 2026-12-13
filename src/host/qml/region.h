@@ -78,7 +78,7 @@ class Region : public QObject {
 
  signals:
   // One notify signal per property, so a binding can read one while writing another. (Moving the
-  // item does not emit; the window's next frame tells the poller to read the region again.)
+  // item does not emit these; it emits treeChanged.)
   void xChanged();
   void yChanged();
   void widthChanged();
@@ -88,8 +88,9 @@ class Region : public QObject {
   void shapeChanged();
   void regionsChanged();
   // This region or any region below it changed (any property, item, intersection or the child
-  // list). The mask poller listens to the root; an item that moves does not emit, the window's
-  // frame request (afterAnimating) does.
+  // list), or the item moved or resized itself. The mask poller listens to the root. An item that
+  // moves because an ancestor moved does not emit; the window's frame request (afterAnimating)
+  // covers that.
   void treeChanged();
 
  private:
@@ -105,6 +106,7 @@ class Region : public QObject {
   RegionShape::Enum shape_ = RegionShape::Rect;
   Intersection::Enum intersection_ = Intersection::Combine;
   QPointer<QQuickItem> item_;
+  QList<QMetaObject::Connection> itemConnections_;
   QList<QPointer<Region>> regions_;
 };
 

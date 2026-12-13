@@ -213,7 +213,7 @@ opens the Nerdium menu, Omarchy style, in your theme's colours:
 | Menu | Inside |
 | --- | --- |
 | Apps | search and start any app |
-| Appearance | **Theme** and **Background** pickers (big preview cards), **Background Rotation** (a timer, a different picture per screen, shuffle, add your own), **Font**, **Icons** (Fluent, Classic, Nerd, Text), **Menu Bar** (position top/bottom/left/right, opaque/glassy/clear, size, which indicators and the clock format), **Dock** (merged into the bar like the Windows taskbar, or a separate dock on any edge; icon size; grouping by app or program; a window picker with live previews) |
+| Appearance | **Theme** and **Background** pickers (big preview cards), **Background Rotation** (a timer, a different picture per screen, shuffle, add your own), **Font**, **Icons** (Fluent, Classic, Nerd, Text), **Menu Bar** (position top/bottom/left/right, opaque/glassy/clear, size, which indicators and the clock format), **Dock** (merged into the bar like the Windows taskbar, a separate dock on any edge, or a floating macOS-style dock with magnified icons and auto-hide; icon size; grouping by app or program; a window picker with live previews) |
 | Monitor | a btop-style system monitor: CPU and every core, memory, disks, network, processes |
 | Trigger, Setup, Install, Remove, Update, Learn, System | screenshot and toggles, start at sign-in and config files, themes and fonts, updates, docs, lock / sleep / restart / shut down |
 

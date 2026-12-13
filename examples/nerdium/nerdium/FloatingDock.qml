@@ -1,0 +1,233 @@
+pragma ComponentBehavior: Bound
+import QtQuick
+import waku
+import waku.widgets
+import waku.services
+
+// The floating dock (settings.dock.style "floating", not merged with the bar): the Start tile and
+// the app icons on a rounded pill that floats off the screen edge, as on macOS. The icons are
+// large (dock.floating.iconSize), grow under the cursor (dock.floating.magnify) and a dot marks a
+// running app. With dock.floating.autoHide the dock slides away and comes back when the cursor
+// touches its edge; otherwise it reserves its room, so maximised windows stop above it.
+//
+// The window is wider and taller than the pill: the room around it is where magnified icons grow.
+// A mask keeps that room click-through, so only the pill (and, while the cursor is on it, the room
+// the icons grew into) takes the mouse.
+Variants {
+    id: dock
+
+    required property var settings
+    required property var icons
+    required property bool rebuilding
+
+    signal menuRequested
+
+    readonly property var conf: settings.data.dock
+    readonly property var floating: conf.floating || ({})
+    readonly property int iconSize: floating.iconSize || 40
+    readonly property real magnification: floating.magnify === false ? 1.0 : 1.5
+    readonly property bool autoHide: floating.autoHide === true
+    readonly property int gap: floating.gap !== undefined ? floating.gap : 8
+    readonly property string edgeName: conf.edge || "bottom"
+    readonly property bool vertical: edgeName === "left" || edgeName === "right"
+    // Inside the pill, around the icons.
+    readonly property int pad: 7
+    readonly property int buttonSize: iconSize + 10
+    readonly property int pillThickness: buttonSize + 2 * pad
+    // Room for an icon at full magnification, across the edge and at both ends.
+    readonly property int headroom: Math.ceil(iconSize * (magnification - 1)) + 6
+
+    model: conf.visible && !conf.merged && conf.style === "floating" && !rebuilding ? ScreenList.match(["all"]) : []
+
+    delegate: PanelWindow {
+        id: win
+
+        required property ShellScreen modelData
+
+        // While the cursor is on the dock; it stays out for a moment after the cursor leaves.
+        readonly property bool hovering: hover.hovered
+        readonly property bool shown: !dock.autoHide || hovering || linger.running
+        onHoveringChanged: if (!hovering)
+            linger.restart()
+
+        screen: modelData
+        anchors.bottom: dock.edgeName === "bottom"
+        anchors.top: dock.edgeName === "top"
+        anchors.left: dock.edgeName === "left"
+        anchors.right: dock.edgeName === "right"
+        color: "transparent"
+        implicitWidth: dock.vertical ? dock.gap + dock.pillThickness + dock.headroom : pill.length + 2 * dock.headroom
+        implicitHeight: dock.vertical ? pill.length + 2 * dock.headroom : dock.gap + dock.pillThickness + dock.headroom
+        exclusionMode: dock.autoHide ? ExclusionMode.Ignore : ExclusionMode.Normal
+        exclusiveZone: dock.autoHide ? 0 : dock.gap + dock.pillThickness
+        mask: Region {
+            item: inputArea
+        }
+
+        Timer {
+            id: linger
+            interval: 700
+        }
+
+        // What takes the mouse: the pill (and the room its icons grow into while the cursor is on
+        // it); when hidden, a thin strip along the screen edge that brings the dock back.
+        Item {
+            id: inputArea
+
+            readonly property int across: !win.shown ? 3 : win.hovering ? dock.gap + dock.pillThickness + dock.headroom : dock.gap + dock.pillThickness
+
+            x: dock.vertical ? (dock.edgeName === "left" ? 0 : win.width - across) : pill.x
+            y: dock.vertical ? pill.y : (dock.edgeName === "top" ? 0 : win.height - across)
+            width: dock.vertical ? across : pill.width
+            height: dock.vertical ? pill.height : across
+        }
+
+        // A pointer handler needs an item to watch: the whole window (the mask limits it further).
+        Item {
+            anchors.fill: parent
+
+            HoverHandler {
+                id: hover
+            }
+        }
+
+        Rectangle {
+            id: pill
+
+            // Along the edge.
+            readonly property real length: (dock.vertical ? content.implicitHeight : content.implicitWidth) + 2 * dock.pad
+            // How far it slid out of view (auto-hide).
+            property real slide: win.shown ? 0 : dock.gap + dock.pillThickness + 4
+
+            Behavior on slide {
+                NumberAnimation {
+                    duration: 220
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            width: dock.vertical ? dock.pillThickness : length
+            height: dock.vertical ? length : dock.pillThickness
+            x: dock.vertical ? (dock.edgeName === "left" ? dock.gap - slide : win.width - dock.gap - width + slide) : (win.width - width) / 2
+            y: dock.vertical ? (win.height - height) / 2 : (dock.edgeName === "top" ? dock.gap - slide : win.height - dock.gap - height + slide)
+            radius: Math.min(18, dock.pillThickness / 2)
+            color: Qt.alpha(Theme.surface, 0.86)
+            border.color: Theme.popupBorder
+            border.width: 1
+
+            Grid {
+                id: content
+
+                anchors.centerIn: parent
+                rows: dock.vertical ? -1 : 1
+                columns: dock.vertical ? 1 : -1
+                spacing: 6
+                verticalItemAlignment: Grid.AlignVCenter
+                horizontalItemAlignment: Grid.AlignHCenter
+
+                // Start: the Windows key's menu on a click, the Nerdium menu on a right click.
+                Item {
+                    id: start
+
+                    visible: dock.conf.showStart
+                    width: dock.buttonSize
+                    height: dock.buttonSize
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: dock.iconSize
+                        height: dock.iconSize
+                        radius: dock.iconSize / 4
+                        color: startHover.hovered ? Theme.accentFill : Qt.alpha(Theme.accent, 0.18)
+                        scale: startHover.hovered && dock.magnification > 1 ? 1.15 : 1
+                        transformOrigin: dock.edgeName === "top" ? Item.Top : dock.edgeName === "left" ? Item.Left : dock.edgeName === "right" ? Item.Right : Item.Bottom
+
+                        Behavior on scale {
+                            NumberAnimation {
+                                duration: 120
+                            }
+                        }
+
+                        Text {
+                            anchors.centerIn: parent
+                            visible: dock.icons.g("start") !== ""
+                            text: dock.icons.g("start")
+                            font.family: dock.icons.font !== "" ? dock.icons.font : Theme.iconFont
+                            font.pixelSize: Math.round(dock.iconSize * 0.55)
+                            color: Theme.accent
+                        }
+
+                        // The four squares when the icon pack has no Windows glyph.
+                        Grid {
+                            anchors.centerIn: parent
+                            visible: dock.icons.g("start") === ""
+                            columns: 2
+                            spacing: 2
+
+                            Repeater {
+                                model: 4
+
+                                Rectangle {
+                                    width: Math.round(dock.iconSize * 0.22)
+                                    height: width
+                                    radius: 1
+                                    color: Theme.accent
+                                }
+                            }
+                        }
+                    }
+
+                    Tooltip {
+                        text: "Start (right click: Nerdium)"
+                    }
+
+                    HoverHandler {
+                        id: startHover
+                    }
+
+                    TapHandler {
+                        acceptedButtons: Qt.LeftButton
+                        onTapped: Shell.openStartMenu()
+                    }
+
+                    TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        onTapped: dock.menuRequested()
+                    }
+                }
+
+                Rectangle {
+                    visible: start.visible
+                    width: dock.vertical ? dock.iconSize * 0.7 : 1
+                    height: dock.vertical ? 1 : dock.iconSize * 0.7
+                    color: Theme.popupBorder
+                }
+
+                Taskbar {
+                    id: taskbar
+
+                    iconSize: dock.iconSize
+                    grouping: dock.conf.grouping
+                    groupBy: dock.conf.groupBy
+                    windowPicker: dock.conf.windowPicker
+                    tooltip: true
+                    showOnlyVisible: true
+                    showCount: false
+                    indicator: true
+                    indicatorDot: true
+                    idleOpacity: 1.0
+                    buttonBackgrounds: false
+                    buttonBorder: 0
+                    buttonPadding: 5
+                    activePadding: 5
+                    buttonMargin: 1
+                    buttonHeight: dock.buttonSize
+                    magnification: dock.magnification
+                    magnifyOrigin: dock.edgeName === "top" ? Item.Top : dock.edgeName === "left" ? Item.Left : dock.edgeName === "right" ? Item.Right : Item.Bottom
+                    // Most of the screen edge; past that the icons scroll.
+                    maxLength: Math.max(200, (dock.vertical ? win.modelData.height : win.modelData.width) * 0.8)
+                }
+            }
+        }
+    }
+}
