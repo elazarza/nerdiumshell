@@ -32,6 +32,8 @@ Variants {
     // shows it), or "always".
     readonly property string hideMode: floating.autoHide === true || floating.autoHide === "maximized" ? "maximized" : floating.autoHide === "always" ? "always" : "never"
     readonly property bool autoHide: hideMode !== "never"
+    // dock.floating.border: the thin outline around the pill (default on).
+    readonly property bool outline: floating.border !== false
     readonly property int gap: floating.gap !== undefined ? floating.gap : 8
     readonly property string edgeName: conf.edge || "bottom"
     readonly property bool vertical: edgeName === "left" || edgeName === "right"
@@ -135,7 +137,7 @@ Variants {
                 radius: Math.min(18, dock.pillThickness / 2)
                 color: Qt.alpha(Theme.surface, 0.86)
                 border.color: Theme.popupBorder
-                border.width: 1
+                border.width: dock.outline ? 1 : 0
 
                 Grid {
                     id: content

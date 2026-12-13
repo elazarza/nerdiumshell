@@ -57,7 +57,7 @@ to go back to all of them.
     "visible": true, "merged": true, "edge": "bottom",
     "iconSize": 18, "grouping": true, "groupBy": "app", "windowPicker": true, "showStart": true,
     "style": "panel",
-    "floating": { "iconSize": 40, "magnify": true, "autoHide": false, "gap": 8 }
+    "floating": { "iconSize": 40, "magnify": true, "autoHide": false, "border": true, "gap": 8 }
   },
   "icons": "fluent",
   "rotation": { "enabled": false, "minutes": 30, "perMonitor": true, "shuffle": true },
@@ -72,7 +72,7 @@ to go back to all of them.
 | `bar.clockFormat` | a [Qt date format](https://doc.qt.io/qt-6/qml-qtqml-qt.html#formatDateTime-method), e.g. `dddd h:mm AP` |
 | `dock.merged` | `true`: the dock's icons are in the bar; `false`: a separate dock on `dock.edge` |
 | `dock.style` | with `merged` off: `panel` (a strip along the edge) or `floating` (a macOS-style dock); put the bar on another edge, e.g. `{"bar":{"edge":"top"}}` |
-| `dock.floating.*` | the floating dock: `iconSize` (32, 40, 48, 56), `magnify` (icons grow under the cursor), `autoHide`: `false` (never; maximised windows stop above the dock), `"maximized"` (or `true`: hides only while a maximised or fullscreen window is in front on that screen, and shows again on the desktop or when an ordinary window is in front), `"always"`; a hidden dock comes back when the cursor touches its edge, `gap` (pixels between the dock and the screen edge) |
+| `dock.floating.*` | the floating dock: `iconSize` (32, 40, 48, 56), `magnify` (icons grow under the cursor), `autoHide`: `false` (never; maximised windows stop above the dock), `"maximized"` (or `true`: hides only while a maximised or fullscreen window is in front on that screen, and shows again on the desktop or when an ordinary window is in front), `"always"`; a hidden dock comes back when the cursor touches its edge; `border` (the thin outline around the dock; `false` for none), `gap` (pixels between the dock and the screen edge) |
 | `dock.groupBy` | with `grouping` on: `app` (one button per app, every File Explorer window together), `process` (every window of one program, e.g. all Chrome profiles), `id` (Windows' app id: each Explorer folder apart) |
 | `dock.windowPicker` | `true`: clicking a button with several windows shows a live preview of each to pick from; `false`: the click goes to the next window |
 | `icons` | a pack in `%LOCALAPPDATA%\Programs\Nerdium\iconpacks`: `fluent`, `classic`, `nerd`, `text` |

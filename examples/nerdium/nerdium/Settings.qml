@@ -47,6 +47,7 @@ QtObject {
                     "iconSize": 40,
                     "magnify": true,
                     "autoHide": false,
+                    "border": true,
                     "gap": 8
                 }
             },
