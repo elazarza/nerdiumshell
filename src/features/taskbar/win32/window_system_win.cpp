@@ -180,7 +180,7 @@ class Win32WindowSystem final : public WindowSystem {
     info.className = windowClass(hwnd);
     info.isCloaked = windowCloaked(hwnd);
     info.monitor = reinterpret_cast<WindowHandle>(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONULL));
-    info.canMinimize = canMinimize(handle);
+    info.canMinimize = (static_cast<DWORD>(GetWindowLongW(hwnd, GWL_STYLE)) & WS_MINIMIZEBOX) != 0;
 
     DWORD pid = 0;
     GetWindowThreadProcessId(hwnd, &pid);

@@ -29,6 +29,8 @@ class FakeSystem final : public WindowSystem {
     // False: fails the cheap pre-check (a child, hidden or tool window).
     bool candidate = true;
     bool iconic = false;
+    // The window that owns this one (a dialog's main window); 0: none.
+    WindowHandle owner = 0;
     QString uniqueId = QStringLiteral("app");
     QRect rect{0, 0, 800, 600};
   };
@@ -87,6 +89,8 @@ class FakeSystem final : public WindowSystem {
     return found != rows.end() ? found->second.rect : QRect();
   }
   std::pair<WindowHandle, WindowHandle> resolveBaseAndFocus(WindowHandle hwnd) const override {
+    const auto found = rows.find(hwnd);
+    if (found != rows.end() && found->second.owner != 0) return {found->second.owner, hwnd};
     return {hwnd, hwnd};
   }
   bool isOwnerRootActive(WindowHandle base) const override { return foreground == base; }

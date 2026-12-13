@@ -197,6 +197,18 @@ void WindowTracker::handleWinEvent(unsigned eventType, WindowHandle hwnd, long i
       }
       QTimer::singleShot(0, this, [this, hwnd] { guarded("show", [&] { onWindowShow(hwnd); }); });
       break;
+    case shell::kEventObjectNameChange:
+      // A window can show before it has a title, which keeps it off the taskbar until it gets
+      // one (SQL Server Management Studio, whose Connect dialog also takes the focus at once, so
+      // no activation brings it in). A tracked window's title follows the shell's redraw,
+      // debounced; a window that cannot qualify is skipped without a query, as for show.
+      if (isTracked(hwnd) || !system_->mayBeTaskbarWindow(hwnd)) break;
+      QTimer::singleShot(0, this, [this, hwnd] {
+        guarded("name change", [&] {
+          if (!isTracked(hwnd)) addWindow(hwnd);
+        });
+      });
+      break;
     case shell::kEventObjectHide:
       if (!isTracked(hwnd)) break;  // onWindowHide ignores an untracked window
       QTimer::singleShot(0, this, [this, hwnd] { guarded("hide", [&] { onWindowHide(hwnd); }); });
@@ -264,6 +276,15 @@ void WindowTracker::onWindowActivated(WindowHandle hwnd) {
     activate(hwnd);
   } else if (hwnd != 0) {
     addWindow(hwnd, /*active=*/true);
+    // An owned window (a dialog) has no button of its own: the window that owns it is the one
+    // in front, as on the Windows taskbar, and is brought in if it was missed.
+    const WindowHandle owner = isTracked(hwnd) ? 0 : system_->resolveBaseAndFocus(hwnd).first;
+    if (owner != 0 && owner != hwnd) {
+      if (isTracked(owner))
+        activate(owner);
+      else
+        addWindow(owner, /*active=*/true);
+    }
   } else if (foreground != 0 && isTracked(foreground)) {
     activate(foreground);
   }

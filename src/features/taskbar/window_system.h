@@ -39,6 +39,9 @@ struct WindowInfo {
   std::optional<QString> processName;
   std::uint32_t pid = 0;
   QString processPath;
+  // The window has a minimize box (strictFiltering shows only those), even while it is disabled:
+  // Windows disables a main window while its modal dialog is open. Whether it can be minimized
+  // right now is WindowSystem::canMinimize.
   bool canMinimize = false;
   WindowProgress progress;
 
@@ -72,6 +75,7 @@ class WindowSystem {
   // ApplicationWindow.is_taskbar_window(): top level, titled, not immersive shell, passes the
   // taskbar policy and the built-in ignore lists. Uses info.title/className as given.
   virtual bool isTaskbarWindow(const WindowInfo& info) const = 0;
+  // It has a minimize box and is enabled now (not behind its own modal dialog).
   virtual bool canMinimize(WindowHandle hwnd) const = 0;
   virtual WindowHandle monitorOfWindow(WindowHandle hwnd) const = 0;
   // Screen rectangle of the window; a null rect when it cannot be read.

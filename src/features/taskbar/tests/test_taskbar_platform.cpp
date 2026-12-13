@@ -166,6 +166,65 @@ TEST_F(TrackerTest, ActivatingAnUnknownWindowAddsItActive) {
   EXPECT_EQ(events, (QStringList{"add 101"}));
 }
 
+// SQL Server Management Studio: the main window shows before it has a title (so it does not
+// qualify yet), its Connect dialog takes the focus at once, and the title comes after. The name
+// change and the dialog's activation each bring the main window in.
+TEST_F(TrackerTest, AWindowThatGetsItsTitleAfterShowingIsAdded) {
+  system_->add(kFirst, QString());
+  ASSERT_TRUE(tracker_->start(1));
+  tracker_->handleWinEvent(shell::kEventObjectShow, kFirst, 0, 0);
+  runQueued();
+  EXPECT_FALSE(tracker_->isTracked(kFirst));
+  system_->rows[kFirst].info.title = QStringLiteral("Microsoft SQL Server Management Studio");
+  tracker_->handleWinEvent(shell::kEventObjectNameChange, kFirst, 0, 0);
+  runQueued();
+  EXPECT_TRUE(tracker_->isTracked(kFirst));
+  EXPECT_EQ(events, (QStringList{"add 101"}));
+}
+
+TEST_F(TrackerTest, ANameChangeOfATrackedOrNonCandidateWindowCostsNothing) {
+  system_->add(kFirst);
+  system_->add(kSecond).candidate = false;
+  ASSERT_TRUE(tracker_->start(1));
+  events.clear();
+  system_->queries = 0;
+  // A tracked window's title follows the shell's redraw (debounced), not every name change.
+  tracker_->handleWinEvent(shell::kEventObjectNameChange, kFirst, 0, 0);
+  tracker_->handleWinEvent(shell::kEventObjectNameChange, kSecond, 0, 0);
+  tracker_->handleWinEvent(shell::kEventObjectNameChange, kFirst, 4, 0);  // a child object
+  runQueued();
+  EXPECT_TRUE(events.isEmpty());
+  EXPECT_EQ(system_->queries, 0);
+}
+
+TEST_F(TrackerTest, ActivatingAnOwnedDialogAddsItsOwnerActive) {
+  ASSERT_TRUE(tracker_->start(1));
+  system_->add(kFirst, QStringLiteral("Microsoft SQL Server Management Studio"));
+  FakeSystem::Row& dialog = system_->add(kSecond, QStringLiteral("Connect to Server"));
+  dialog.taskbar = false;  // owned: no button of its own
+  dialog.owner = kFirst;
+  tracker_->handleShellHook(shell::kWindowActivated, kSecond);
+  EXPECT_TRUE(tracker_->isTracked(kFirst));
+  EXPECT_TRUE(tracker_->isActive(kFirst));
+  EXPECT_FALSE(tracker_->isTracked(kSecond));
+  EXPECT_EQ(events, (QStringList{"add 101"}));
+}
+
+TEST_F(TrackerTest, ActivatingAnOwnedDialogMarksItsTrackedOwnerActive) {
+  system_->add(kFirst);
+  system_->add(kSecond);
+  ASSERT_TRUE(tracker_->start(1));
+  tracker_->handleShellHook(shell::kWindowActivated, kSecond);
+  FakeSystem::Row& dialog = system_->add(kThird, QStringLiteral("Save As"));
+  dialog.taskbar = false;
+  dialog.owner = kFirst;
+  events.clear();
+  tracker_->handleShellHook(shell::kWindowActivated, kThird);
+  EXPECT_TRUE(tracker_->isActive(kFirst));
+  EXPECT_FALSE(tracker_->isActive(kSecond));
+  EXPECT_EQ(events.size(), 2);  // kSecond off, kFirst on
+}
+
 TEST_F(TrackerTest, FlashSetsTheFlagOnceAndActivationClearsIt) {
   system_->add(kFirst);
   ASSERT_TRUE(tracker_->start(1));
@@ -326,6 +385,24 @@ TEST_F(TrackerTest, RedrawsWithinTheDelayShareOneTimer) {
 }
 
 // --- platform helpers
+
+// Windows disables a main window while its modal dialog is open (SQL Server Management Studio's
+// Connect dialog, any Save As): it keeps its button. Only minimizing it waits for the dialog.
+TEST(TaskbarWindowSystem, AWindowDisabledByItsDialogStillQualifiesAsMinimizable) {
+  HWND hwnd = CreateWindowExW(0, L"STATIC", L"Main", WS_OVERLAPPEDWINDOW, 0, 0, 100, 100, nullptr,
+                              nullptr, GetModuleHandleW(nullptr), nullptr);
+  ASSERT_NE(hwnd, nullptr);
+  const auto system = makeWin32WindowSystem();
+  const auto handle = reinterpret_cast<WindowHandle>(hwnd);
+  EXPECT_TRUE(system->query(handle).canMinimize);
+  EnableWindow(hwnd, FALSE);
+  EXPECT_TRUE(system->query(handle).canMinimize);
+  EXPECT_FALSE(system->canMinimize(handle));
+  EnableWindow(hwnd, TRUE);
+  SetWindowLongW(hwnd, GWL_STYLE, GetWindowLongW(hwnd, GWL_STYLE) & ~WS_MINIMIZEBOX);
+  EXPECT_FALSE(system->query(handle).canMinimize);
+  DestroyWindow(hwnd);
+}
 
 TEST(TaskbarIdentity, CommandLineArgumentsSplitOffTheProgram) {
   EXPECT_EQ(commandLineArguments(QStringLiteral("\"C:\\Windows\\system32\\mmc.exe\" devmgmt.msc")),

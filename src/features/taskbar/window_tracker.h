@@ -28,6 +28,7 @@ constexpr unsigned kEventSystemMinimizeStart = 0x0016;
 constexpr unsigned kEventSystemMinimizeEnd = 0x0017;
 constexpr unsigned kEventObjectShow = 0x8002;
 constexpr unsigned kEventObjectHide = 0x8003;
+constexpr unsigned kEventObjectNameChange = 0x800C;
 constexpr unsigned kEventObjectCloaked = 0x8017;
 constexpr unsigned kEventObjectUncloaked = 0x8018;
 }  // namespace shell
