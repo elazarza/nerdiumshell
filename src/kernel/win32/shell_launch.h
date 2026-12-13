@@ -41,4 +41,12 @@ bool launchHiddenShell(const QString& commandLine);
 // it, such as an elevated window in front).
 bool pressStartKey();
 
+// Opens the Start menu on the monitor under the cursor (the screen whose Start button was just
+// clicked), or closes it when it is open. Windows ties Start to a monitor only through the taskbar
+// you click, and a bar that hides the taskbar leaves it on the primary monitor; this asks the
+// shell's immersive launcher (undocumented COM in Explorer, CLSID_ImmersiveShell, the calls
+// ExplorerPatcher and Open-Shell make) to connect to that monitor first. When that interface is
+// not there (another Windows build), it falls back to pressStartKey(). GUI thread (an STA).
+bool openStartMenuHere();
+
 }  // namespace waku::kernel

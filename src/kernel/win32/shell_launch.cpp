@@ -1,7 +1,9 @@
 #include "kernel/win32/shell_launch.h"
 
 #include <windows.h>
+#include <servprov.h>
 #include <shellapi.h>
+#include <wrl/client.h>
 
 #include <QDebug>
 #include <QDir>
@@ -70,6 +72,76 @@ bool launchHiddenShell(const QString& commandLine) {
                                       QStringLiteral("/c \"") + commandLine + QStringLiteral("\""));
   if (!ok) qWarning().noquote() << "Failed to run" << commandLine;
   return ok;
+}
+
+namespace {
+
+// Explorer's immersive shell and two of its services. Undocumented: the slots are the ones this
+// code calls, in vtable order, with the others as placeholders (from ExplorerPatcher's StartMenu.h;
+// verified on build 26200).
+constexpr CLSID kClsidImmersiveShell = {
+    0xc2f03a33, 0x21f5, 0x47fa, {0xb4, 0xbb, 0x15, 0x63, 0x62, 0xa2, 0xf2, 0x39}};
+constexpr GUID kSidMonitorService = {
+    0x47094e3a, 0x0cf2, 0x430f, {0x80, 0x6f, 0xcf, 0x9e, 0x4f, 0x0f, 0x12, 0xdd}};
+constexpr GUID kSidLauncher = {
+    0x6f86e01c, 0xc649, 0x4d61, {0xbe, 0x23, 0xf1, 0x32, 0x2d, 0xde, 0xca, 0x9d}};
+
+MIDL_INTERFACE("4D4C1E64-E410-4FAA-BAFA-59CA069BFEC2")
+IImmersiveMonitorService : public IUnknown {
+ public:
+  virtual HRESULT STDMETHODCALLTYPE GetCount() = 0;
+  virtual HRESULT STDMETHODCALLTYPE GetConnectedCount() = 0;
+  virtual HRESULT STDMETHODCALLTYPE GetAt() = 0;
+  virtual HRESULT STDMETHODCALLTYPE GetFromHandle(HMONITOR monitor, IUnknown** immersive) = 0;
+};
+
+MIDL_INTERFACE("D8D60399-A0F1-F987-5551-321FD1B49864")
+IImmersiveLauncher10RS : public IUnknown {
+ public:
+  virtual HRESULT STDMETHODCALLTYPE ShowStartView(int method, int flags) = 0;
+  virtual HRESULT STDMETHODCALLTYPE Dismiss() = 0;
+  virtual HRESULT STDMETHODCALLTYPE Unknown5() = 0;
+  virtual HRESULT STDMETHODCALLTYPE Unknown6() = 0;
+  virtual HRESULT STDMETHODCALLTYPE IsVisible(BOOL* visible) = 0;
+  virtual HRESULT STDMETHODCALLTYPE Unknown8() = 0;
+  virtual HRESULT STDMETHODCALLTYPE Unknown9() = 0;
+  virtual HRESULT STDMETHODCALLTYPE ConnectToMonitor(IUnknown* monitor) = 0;
+};
+
+// False when the launcher is not reachable; true when it showed or dismissed Start.
+bool toggleStartOn(HMONITOR monitor) {
+  using Microsoft::WRL::ComPtr;
+  ComPtr<IServiceProvider> shell;
+  if (FAILED(CoCreateInstance(kClsidImmersiveShell, nullptr,
+                              CLSCTX_LOCAL_SERVER | CLSCTX_NO_CODE_DOWNLOAD,
+                              IID_PPV_ARGS(&shell)))) {
+    return false;
+  }
+  ComPtr<IImmersiveLauncher10RS> launcher;
+  if (FAILED(shell->QueryService(kSidLauncher, IID_PPV_ARGS(&launcher))) || !launcher) {
+    return false;
+  }
+  BOOL visible = FALSE;
+  if (SUCCEEDED(launcher->IsVisible(&visible)) && visible) return SUCCEEDED(launcher->Dismiss());
+  ComPtr<IImmersiveMonitorService> monitors;
+  ComPtr<IUnknown> immersiveMonitor;
+  if (SUCCEEDED(shell->QueryService(kSidMonitorService, IID_PPV_ARGS(&monitors))) && monitors &&
+      SUCCEEDED(monitors->GetFromHandle(monitor, &immersiveMonitor)) && immersiveMonitor) {
+    launcher->ConnectToMonitor(immersiveMonitor.Get());
+  }
+  // 11: the method Explorer's own Start button uses (ExplorerPatcher and Open-Shell pass it too).
+  return SUCCEEDED(launcher->ShowStartView(11, 0));
+}
+
+}  // namespace
+
+bool openStartMenuHere() {
+  POINT cursor{};
+  GetCursorPos(&cursor);
+  const ComScope com(ComApartment::SingleThreaded);
+  if (toggleStartOn(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY))) return true;
+  qInfo() << "openStartMenuHere: the shell's launcher is not available; pressing the Windows key";
+  return pressStartKey();
 }
 
 bool pressStartKey() {

@@ -29,7 +29,7 @@ QString defaultConfigHome() {
 Shell::Shell(QObject* parent)
     : Shell(Launcher{startDetached, kernel::launchHiddenShell,
                      [](const QString& target) { kernel::shellOpen(target); },
-                     kernel::pressStartKey},
+                     kernel::openStartMenuHere},
             defaultConfigHome(), parent) {}
 
 Shell::Shell(Launcher launcher, QString configHome, QObject* parent)

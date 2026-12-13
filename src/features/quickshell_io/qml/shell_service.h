@@ -46,7 +46,8 @@ class Shell : public QObject {
   Q_INVOKABLE bool command(const QString& commandLine);
   // ShellExecute "open" on a URL, file or folder. An empty target is ignored.
   Q_INVOKABLE void open(const QString& target);
-  // Opens the Windows Start menu (a tap of the Windows key). False when it could not be sent.
+  // Opens the Windows Start menu on the screen under the cursor (the one whose Start button was
+  // clicked), or closes it when it is open. False when it could not.
   Q_INVOKABLE bool openStartMenu();
   // The value of an environment variable, "" when it is not set.
   Q_INVOKABLE QString env(const QString& name) const;

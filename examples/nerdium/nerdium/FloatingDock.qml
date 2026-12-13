@@ -44,11 +44,21 @@ Variants {
 
         required property ShellScreen modelData
 
-        // While the cursor is on the dock; it stays out for a moment after the cursor leaves.
+        // While the cursor is on the dock; it stays out for a moment after the cursor leaves. Set
+        // only from here and the timer, never from a binding on `hovering`: a hover that drops for
+        // a frame (a tooltip window, the mask catching up) must not start the slide away, or the
+        // dock dips and comes back under the cursor.
         readonly property bool hovering: hover.hovered
-        readonly property bool shown: !dock.autoHide || hovering || linger.running
-        onHoveringChanged: if (!hovering)
-            linger.restart()
+        property bool revealed: false
+        readonly property bool shown: !dock.autoHide || revealed
+        onHoveringChanged: {
+            if (hovering) {
+                linger.stop();
+                revealed = true;
+            } else {
+                linger.restart();
+            }
+        }
 
         screen: modelData
         anchors.bottom: dock.edgeName === "bottom"
@@ -67,6 +77,7 @@ Variants {
         Timer {
             id: linger
             interval: 700
+            onTriggered: win.revealed = win.hovering
         }
 
         // What takes the mouse: the pill (and the room its icons grow into while the cursor is on
@@ -74,7 +85,7 @@ Variants {
         Item {
             id: inputArea
 
-            readonly property int across: !win.shown ? 3 : win.hovering ? dock.gap + dock.pillThickness + dock.headroom : dock.gap + dock.pillThickness
+            readonly property int across: !win.shown ? 3 : (win.hovering || win.revealed) ? dock.gap + dock.pillThickness + dock.headroom : dock.gap + dock.pillThickness
 
             x: dock.vertical ? (dock.edgeName === "left" ? 0 : win.width - across) : pill.x
             y: dock.vertical ? pill.y : (dock.edgeName === "top" ? 0 : win.height - across)
