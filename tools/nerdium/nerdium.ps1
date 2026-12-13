@@ -49,7 +49,9 @@ function Start-Nerdium {
     if (Test-Running) { Write-Host 'Nerdium is already running.'; return }
     if (-not (Test-Path $Waku)) { throw "waku.exe not found in $Home_. Reinstall Nerdium." }
     $env:WAKU_CONFIG_HOME = $ConfigHome
-    Start-Process -FilePath $Waku -WorkingDirectory $Home_
+    # --supervise: a watchdog waku.exe starts the bar and starts it again if it crashes (after three
+    # crashes in two minutes it gives the Windows taskbar back). Exits: %LOCALAPPDATA%\waku\supervisor.log.
+    Start-Process -FilePath $Waku -ArgumentList '--supervise' -WorkingDirectory $Home_
     for ($i = 0; $i -lt 20 -and -not (Test-Running); $i++) { Start-Sleep -Milliseconds 250 }
     Start-Sleep -Seconds 1
     & $Wakuc status
@@ -68,6 +70,7 @@ function Set-Autostart([string]$State) {
             $shell = New-Object -ComObject WScript.Shell
             $s = $shell.CreateShortcut($StartupLink)
             $s.TargetPath = $Waku
+            $s.Arguments = '--supervise'
             $s.WorkingDirectory = $Home_
             $s.Description = 'Nerdium desktop shell'
             $s.Save()
@@ -77,7 +80,11 @@ function Set-Autostart([string]$State) {
             Remove-Item -LiteralPath $StartupLink -ErrorAction SilentlyContinue
             Write-Host 'Nerdium no longer starts when you sign in.'
         }
-        default { if (Test-Path $StartupLink) { 'on' } else { 'off' } }
+        default {
+            if (-not (Test-Path $StartupLink)) { return 'off' }
+            $args_ = (New-Object -ComObject WScript.Shell).CreateShortcut($StartupLink).Arguments
+            if ($args_ -match '--supervise') { 'on' } else { 'on, without the crash watchdog (run: nerdium autostart on)' }
+        }
     }
 }
 

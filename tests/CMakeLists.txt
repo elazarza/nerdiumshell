@@ -23,6 +23,7 @@ add_executable(waku_tests main.cpp
   integration/test_hotkeys_shared.cpp
   integration/test_quickshell_glue.cpp
   integration/test_safe_mode.cpp
+  integration/test_supervisor.cpp
   integration/test_vertical_panel.cpp
   integration/test_widget_popups.cpp
   integration/test_wakukeys_args.cpp

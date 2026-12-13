@@ -297,6 +297,7 @@ comes back) and keeps `%USERPROFILE%\.config\nerdium` unless you pass `-RemoveCo
 | Windows sit under the bar | the panel needs `exclusive: true`; re-maximise windows that were open before |
 | The bar is gone after an edit | `nerdium status` shows the QML error; the previous bar keeps running until the file loads |
 | The wallpaper changes back | a work or school policy sets it; ask your IT team |
+| The bar vanished | Nerdium starts it again by itself; after three crashes in two minutes it gives the Windows taskbar back. `%LOCALAPPDATA%\waku\supervisor.log` lists every exit; `nerdium start` brings it back |
 | The taskbar stays hidden after a crash | `nerdium taskbar show`, or start and stop Nerdium once |
 
 `nerdium doctor` checks all of these.

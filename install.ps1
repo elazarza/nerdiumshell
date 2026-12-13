@@ -225,10 +225,11 @@ try {
 
     # 6. Shortcuts.
     $programs = [Environment]::GetFolderPath('Programs')
-    New-Shortcut (Join-Path $programs 'Nerdium.lnk') (Join-Path $Dest 'waku.exe')
+    # --supervise: the bar is started again if it crashes (see nerdium.ps1 Start-Nerdium).
+    New-Shortcut (Join-Path $programs 'Nerdium.lnk') (Join-Path $Dest 'waku.exe') '--supervise'
     $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Nerdium.lnk'
     if ($legacyAutostart -or (-not $NoAutostart -and (-not $Update -or (Test-Path $startup)))) {
-        New-Shortcut $startup (Join-Path $Dest 'waku.exe')
+        New-Shortcut $startup (Join-Path $Dest 'waku.exe') '--supervise'
     }
 
     # 7. Start.

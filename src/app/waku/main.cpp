@@ -1,9 +1,12 @@
 #include <Windows.h>
 #include <combaseapi.h>
+#include <shellapi.h>
 
 #include <QCommandLineParser>
 #include <QDebug>
+#include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QProcess>
@@ -11,10 +14,12 @@
 #include <QQuickWindow>
 #include <cstdlib>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "app/waku/font_engine.h"
 #include "app/waku/quickshell_glue.h"
+#include "app/waku/supervisor.h"
 #include "control/control.h"
 #include "features/tiling/qml/tiling_service.h"
 #include "features/tiling/tiling_command.h"
@@ -71,9 +76,103 @@ void restartAtExit() {
   }
 }
 
+// The command line as Windows has it (argv is in the ANSI code page, which loses characters).
+QStringList wideArguments() {
+  QStringList arguments;
+  int count = 0;
+  LPWSTR* words = CommandLineToArgvW(GetCommandLineW(), &count);
+  if (!words) return arguments;
+  for (int i = 1; i < count; ++i) arguments << QString::fromWCharArray(words[i]);
+  LocalFree(words);
+  return arguments;
+}
+
+QString ownExecutable() {
+  std::wstring path(32768, L'\0');
+  const DWORD length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
+  return QString::fromWCharArray(path.data(), static_cast<int>(length));
+}
+
+// One line per bar exit, in %LOCALAPPDATA%\waku\supervisor.log (cut back to empty past 256 KB).
+void superviseLog(const QString& line) {
+  const QString path =
+      QDir(waku::kernel::appDataDir()).filePath(QStringLiteral("supervisor.log"));
+  QFile file(path);
+  const bool tooBig = file.exists() && file.size() > 256 * 1024;
+  if (!file.open(QIODevice::WriteOnly | QIODevice::Text |
+                 (tooBig ? QIODevice::Truncate : QIODevice::Append))) {
+    return;
+  }
+  file.write((QDateTime::currentDateTime().toString(Qt::ISODate) + QLatin1Char(' ') + line +
+              QLatin1Char('\n'))
+                 .toUtf8());
+}
+
+// Starts `line` and, when `wait`, returns its exit code once it ends (0 without `wait`); empty
+// when it cannot start. Every exit code is possible, ~0 included (Stop-Process).
+std::optional<DWORD> runProcess(const QString& line, bool wait) {
+  std::wstring command = line.toStdWString();
+  STARTUPINFOW startup{};
+  startup.cb = sizeof(startup);
+  PROCESS_INFORMATION process{};
+  if (!CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr,
+                      &startup, &process)) {
+    superviseLog(QStringLiteral("could not start: %1 (error %2)").arg(line).arg(GetLastError()));
+    return std::nullopt;
+  }
+  CloseHandle(process.hThread);
+  DWORD code = 0;
+  if (wait) {
+    WaitForSingleObject(process.hProcess, INFINITE);
+    GetExitCodeProcess(process.hProcess, &code);
+  }
+  CloseHandle(process.hProcess);
+  return code;
+}
+
+// waku.exe --supervise (app/waku/supervisor.h): runs the bar as a child and starts it again when
+// it crashes. Builds no application: nothing here touches Qt's GUI.
+int supervise(const QStringList& arguments) {
+  const QString exe = ownExecutable();
+  const QString child = waku::app::commandLine(exe, waku::app::childArguments(arguments));
+  waku::app::RestartPolicy policy;
+  superviseLog(QStringLiteral("supervising: %1").arg(child));
+  for (;;) {
+    const ULONGLONG started = GetTickCount64();
+    const std::optional<DWORD> exited = runProcess(child, /*wait=*/true);
+    if (!exited) return 1;
+    const DWORD code = *exited;
+    const ULONGLONG now = GetTickCount64();
+    const waku::app::Decision decision = policy.afterExit(
+        code, static_cast<qint64>(now), static_cast<qint64>(now - started));
+    const QString ran = QStringLiteral("after %1 s").arg((now - started) / 1000);
+    switch (decision.next) {
+      case waku::app::Next::Stop:
+        superviseLog(QStringLiteral("exit %1 %2: %3, stopping")
+                         .arg(waku::app::exitCodeText(code), ran, decision.reason));
+        return 0;
+      case waku::app::Next::Restart:
+        superviseLog(QStringLiteral("exit %1 %2: %3, starting again in %4 s")
+                         .arg(waku::app::exitCodeText(code), ran, decision.reason)
+                         .arg(decision.delayMs / 1000));
+        Sleep(static_cast<DWORD>(decision.delayMs));
+        break;
+      case waku::app::Next::GiveUp:
+        superviseLog(QStringLiteral("exit %1 %2: %3, giving up and restoring the Windows taskbar")
+                         .arg(waku::app::exitCodeText(code), ran, decision.reason));
+        runProcess(waku::app::commandLine(exe, {QStringLiteral("--recover-taskbar")}),
+                   /*wait=*/true);
+        return 2;
+    }
+  }
+}
+
 }  // namespace
 
 int main(int argc, char* argv[]) {
+  if (const QStringList arguments = wideArguments(); waku::app::wantsSupervisor(arguments)) {
+    return supervise(arguments);
+  }
   waku::host::startTrace();
   // Keeps the process MTA alive for the whole run. Icon and shortcut reads on pool threads do
   // CoInitializeEx(MTA) ... CoUninitialize() per call; without this the last one out tears the MTA
@@ -172,6 +271,15 @@ int main(int argc, char* argv[]) {
       QStringLiteral("watch"),
       QStringLiteral("Reload the shell when a file in the config home changes. Off by default: "
                      "run `wakuc reload` to apply an edit."));
+  QCommandLineOption superviseOpt(
+      QStringLiteral("supervise"),
+      QStringLiteral("Run the bar as a child process and start it again when it crashes; after "
+                     "three crashes within two minutes, restore the Windows taskbar and stop. "
+                     "Exits are logged in %LOCALAPPDATA%\\waku\\supervisor.log."));
+  QCommandLineOption recoverTaskbarOpt(
+      QStringLiteral("recover-taskbar"),
+      QStringLiteral("Undo what a bar that is no longer running did to the Windows taskbar, then "
+                     "exit. Used by --supervise when it gives up."));
   QCommandLineOption logFileOpt(
       QStringLiteral("log-file"),
       QStringLiteral("Write a diagnostics log (JSON Lines) to <file>: every log message, the start "
@@ -191,7 +299,17 @@ int main(int argc, char* argv[]) {
   parser.addOption(noTrayOpt);
   parser.addOption(noAppBarOpt);
   parser.addOption(safeOpt);
+  parser.addOption(superviseOpt);
+  parser.addOption(recoverTaskbarOpt);
   parser.process(app);
+  if (parser.isSet(recoverTaskbarOpt)) {
+    if (!waku::kernel::liveDesktop()) return 0;
+    const auto system = waku::host::makeWin32TaskbarSystem();
+    const auto markers = waku::host::makeFileMarkerStore(
+        QDir(waku::kernel::appDataDir()).filePath(QStringLiteral("taskbar_hidden.marker")));
+    waku::host::WindowsTaskbarHider hider(*system, *markers, QCoreApplication::applicationPid());
+    return hider.recoverStale() ? 0 : 3;
+  }
   if (!fontEngine.error.isEmpty()) qWarning().noquote() << "waku:" << fontEngine.error;
   waku::kernel::setCapabilityDisabled(QStringLiteral("tray"), parser.isSet(noTrayOpt));
   waku::kernel::setCapabilityDisabled(QStringLiteral("hotkeys"), parser.isSet(noHotkeysOpt));
