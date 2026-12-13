@@ -209,6 +209,7 @@ Window {
         const dock = s.data.dock;
         const dockFloat = dock.floating || ({});
         const floatingDock = !dock.merged && dock.style === "floating";
+        const dockHide = dockFloat.autoHide === true || dockFloat.autoHide === "maximized" ? "maximized" : dockFloat.autoHide === "always" ? "always" : "never";
         const rot = s.data.rotation;
         return {
             "main": {
@@ -350,7 +351,7 @@ Window {
                     { "label": "Position Dock", "glyph": g("dock"), "page": "dockPosition", "disabled": dock.merged },
                     { "label": "Icon Size", "glyph": g("size"), "page": floatingDock ? "dockFloatSize" : "dockSize" },
                     { "label": "Magnify Icons", "glyph": g("size"), "checked": floatingDock && dockFloat.magnify !== false, "disabled": !floatingDock, "run": () => { root.setting("dock.floating.magnify", dockFloat.magnify === false); return true; } },
-                    { "label": "Auto-Hide", "glyph": g("hide"), "checked": floatingDock && dockFloat.autoHide === true, "disabled": !floatingDock, "run": () => { root.setting("dock.floating.autoHide", dockFloat.autoHide !== true); return true; } },
+                    { "label": "Auto-Hide", "glyph": g("hide"), "page": "dockAutoHide", "checked": floatingDock && dockHide !== "never", "disabled": !floatingDock },
                     { "label": "Group Windows", "glyph": g("group"), "page": "dockGroup", "checked": dock.grouping },
                     toggleItem("Window Picker", g("picker"), "dock.windowPicker"),
                     toggleItem("Start Button", g("start") !== "" ? g("start") : g("apps"), "dock.showStart")
@@ -376,6 +377,29 @@ Window {
                         "glyph": g("dock"),
                         "checked": floatingDock,
                         "run": () => { root.setting("dock.merged", false); root.setting("dock.style", "floating"); return true; }
+                    }
+                ]
+            },
+            "dockAutoHide": {
+                "title": "Auto-Hide",
+                "items": [
+                    {
+                        "label": "Never",
+                        "glyph": g("show"),
+                        "checked": dockHide === "never",
+                        "run": () => { root.setting("dock.floating.autoHide", false); return true; }
+                    },
+                    {
+                        "label": "When a Window Is Maximized",
+                        "glyph": g("hide"),
+                        "checked": dockHide === "maximized",
+                        "run": () => { root.setting("dock.floating.autoHide", "maximized"); return true; }
+                    },
+                    {
+                        "label": "Always",
+                        "glyph": g("hide"),
+                        "checked": dockHide === "always",
+                        "run": () => { root.setting("dock.floating.autoHide", "always"); return true; }
                     }
                 ]
             },

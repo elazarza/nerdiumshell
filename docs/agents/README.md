@@ -90,8 +90,8 @@ have `colors.toml` (Omarchy 4) or `alacritty.toml` (Omarchy 3), else it is refus
 **Change the bar or dock.** Edit `nerdium.json` (read it first; keep it valid JSON; change only
 the keys asked for). Examples: bar on top `{"bar":{"edge":"top"}}`; a separate dock at the bottom
 `{"dock":{"merged":false,"edge":"bottom"}}`; a floating macOS-style dock with the bar on top
-`{"bar":{"edge":"top"},"dock":{"merged":false,"style":"floating"}}` (auto-hide:
-`{"dock":{"floating":{"autoHide":true}}}`); hide the CPU `{"bar":{"indicators":{"cpu":false}}}`;
+`{"bar":{"edge":"top"},"dock":{"merged":false,"style":"floating"}}` (auto-hide only while a window is maximised:
+`{"dock":{"floating":{"autoHide":"maximized"}}}`, or `"always"`); hide the CPU `{"bar":{"indicators":{"cpu":false}}}`;
 12-hour clock `{"bar":{"clockFormat":"ddd d MMM   h:mm AP"}}`; Nerd icons `{"icons":"nerd"}`;
 rotate backgrounds every hour on each screen `{"rotation":{"enabled":true,"minutes":60,"perMonitor":true}}`.
 The bar follows on save. Then `nerdium status` must end in `error=none`. All keys:

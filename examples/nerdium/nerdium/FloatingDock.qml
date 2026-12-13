@@ -7,7 +7,8 @@ import waku.services
 // The floating dock (settings.dock.style "floating", not merged with the bar): the Start tile and
 // the app icons on a rounded pill that floats off the screen edge, as on macOS. The icons are
 // large (dock.floating.iconSize), grow under the cursor (dock.floating.magnify) and a dot marks a
-// running app. With dock.floating.autoHide the dock slides away and comes back when the cursor
+// running app. With dock.floating.autoHide ("maximized": while a maximised window is in front on
+// its screen; "always") the dock slides away and comes back when the cursor
 // touches its edge; otherwise it reserves its room, so maximised windows stop above it.
 //
 // The window is wider and taller than the pill: the room around it is where magnified icons grow.
@@ -26,7 +27,11 @@ Variants {
     readonly property var floating: conf.floating || ({})
     readonly property int iconSize: floating.iconSize || 40
     readonly property real magnification: floating.magnify === false ? 1.0 : 1.5
-    readonly property bool autoHide: floating.autoHide === true
+    // dock.floating.autoHide: false (never), "maximized" or true (only while a maximised or
+    // fullscreen window is in front on that screen; the desktop or an ordinary window in front
+    // shows it), or "always".
+    readonly property string hideMode: floating.autoHide === true || floating.autoHide === "maximized" ? "maximized" : floating.autoHide === "always" ? "always" : "never"
+    readonly property bool autoHide: hideMode !== "never"
     readonly property int gap: floating.gap !== undefined ? floating.gap : 8
     readonly property string edgeName: conf.edge || "bottom"
     readonly property bool vertical: edgeName === "left" || edgeName === "right"
@@ -50,7 +55,10 @@ Variants {
         // dock dips and comes back under the cursor.
         readonly property bool hovering: hover.hovered
         property bool revealed: false
-        readonly property bool shown: !dock.autoHide || revealed
+        // screenFullscreen: a maximised or fullscreen window in front on this screen (the host checks
+        // every half second).
+        readonly property bool covered: dock.hideMode === "always" || screenFullscreen
+        readonly property bool shown: !dock.autoHide || !covered || revealed
         onHoveringChanged: {
             if (hovering) {
                 linger.stop();
