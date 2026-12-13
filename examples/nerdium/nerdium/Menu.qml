@@ -352,6 +352,7 @@ Window {
                     { "label": "Icon Size", "glyph": g("size"), "page": floatingDock ? "dockFloatSize" : "dockSize" },
                     { "label": "Magnify Icons", "glyph": g("size"), "checked": floatingDock && dockFloat.magnify !== false, "disabled": !floatingDock, "run": () => { root.setting("dock.floating.magnify", dockFloat.magnify === false); return true; } },
                     { "label": "Dock Border", "glyph": g("dock"), "checked": floatingDock && dockFloat.border !== false, "disabled": !floatingDock, "run": () => { root.setting("dock.floating.border", dockFloat.border === false); return true; } },
+                    { "label": "Hide Delay", "glyph": g("clock"), "page": "dockHideDelay", "disabled": !floatingDock || dockHide === "never" },
                     { "label": "Auto-Hide", "glyph": g("hide"), "page": "dockAutoHide", "checked": floatingDock && dockHide !== "never", "disabled": !floatingDock },
                     { "label": "Group Windows", "glyph": g("group"), "page": "dockGroup", "checked": dock.grouping },
                     toggleItem("Window Picker", g("picker"), "dock.windowPicker"),
@@ -402,6 +403,15 @@ Window {
                         "checked": dockHide === "always",
                         "run": () => { root.setting("dock.floating.autoHide", "always"); return true; }
                     }
+                ]
+            },
+            "dockHideDelay": {
+                "title": "Hide Delay",
+                "items": [
+                    choice("Immediately", g("clock"), "dock.floating.hideDelay", 0),
+                    choice("Quick (0.35 s)", g("clock"), "dock.floating.hideDelay", 350),
+                    choice("Normal (0.7 s)", g("clock"), "dock.floating.hideDelay", 700),
+                    choice("Slow (1.5 s)", g("clock"), "dock.floating.hideDelay", 1500)
                 ]
             },
             "dockFloatSize": {

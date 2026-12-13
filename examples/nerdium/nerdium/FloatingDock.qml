@@ -32,6 +32,8 @@ Variants {
     // shows it), or "always".
     readonly property string hideMode: floating.autoHide === true || floating.autoHide === "maximized" ? "maximized" : floating.autoHide === "always" ? "always" : "never"
     readonly property bool autoHide: hideMode !== "never"
+    // dock.floating.hideDelay: how long the dock stays after the cursor leaves it, in ms (0: at once).
+    readonly property int hideDelay: typeof floating.hideDelay === "number" ? Math.max(0, floating.hideDelay) : 700
     // dock.floating.border: the thin outline around the pill (default on).
     readonly property bool outline: floating.border !== false
     readonly property int gap: floating.gap !== undefined ? floating.gap : 8
@@ -86,7 +88,7 @@ Variants {
 
         Timer {
             id: linger
-            interval: 700
+            interval: Math.max(1, dock.hideDelay)
             onTriggered: win.revealed = win.hovering
         }
 

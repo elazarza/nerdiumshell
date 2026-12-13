@@ -48,6 +48,7 @@ QtObject {
                     "magnify": true,
                     "autoHide": false,
                     "border": true,
+                    "hideDelay": 700,
                     "gap": 8
                 }
             },
