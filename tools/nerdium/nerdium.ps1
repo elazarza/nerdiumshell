@@ -20,7 +20,7 @@
     nerdium taskbar show | hide
     nerdium config            # open the config folder
     nerdium doctor            # check the install
-    nerdium update            # install the latest release
+    nerdium update            # install the latest release, if it is newer (update force: reinstall)
     nerdium uninstall
     nerdium version
 #>
@@ -42,6 +42,10 @@ $ConfigHome = if ($env:WAKU_CONFIG_HOME) { $env:WAKU_CONFIG_HOME } else { Join-P
 $env:WAKU_CONFIG_HOME = $ConfigHome
 $StartupLink = Join-Path ([Environment]::GetFolderPath('Startup')) 'Nerdium.lnk'
 $Repo = 'elazarza/nerdiumshell'
+# The bar runs `nerdium update auto` when it starts (settings.update.onStart); it writes here.
+$StateDir = Join-Path $env:LOCALAPPDATA 'Nerdium'
+$UpdateLog = Join-Path $StateDir 'update.log'
+$UpdateTried = Join-Path $StateDir 'update-tried.txt'
 
 function Test-Running { return [bool](Get-Process waku -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $Waku }) }
 
@@ -110,6 +114,8 @@ function Invoke-Doctor {
         Write-Host '  info  not running (nerdium start)'
     }
     Write-Host "  info  autostart: $(Set-Autostart '')"
+    $last = if (Test-Path $UpdateLog) { (Get-Content -LiteralPath $UpdateLog -Tail 1) } else { 'never run' }
+    Write-Host "  info  update on start: $last"
     if (-not $script:DoctorOk) { exit 1 }
 }
 
@@ -117,6 +123,65 @@ function Get-Version {
     $v = Join-Path $Home_ 'VERSION'
     if (Test-Path $v) { return ([IO.File]::ReadAllText($v)).Trim() }
     return 'dev'
+}
+
+function Get-LatestVersion {
+    $release = Invoke-RestMethod -UseBasicParsing -TimeoutSec 20 -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers @{ 'User-Agent' = 'nerdium-update' }
+    return ($release.tag_name -replace '^v', '')
+}
+
+# True when $Latest is a later release than $Installed ('dev' or anything unreadable counts as older).
+function Test-Newer([string]$Latest, [string]$Installed) {
+    $l = $null; $i = $null
+    if (-not [version]::TryParse($Latest, [ref]$l)) { return $false }
+    if (-not [version]::TryParse($Installed, [ref]$i)) { return $true }
+    return $l -gt $i
+}
+
+function Write-UpdateLog([string]$Text) {
+    New-Item -ItemType Directory -Force $StateDir | Out-Null
+    if ((Test-Path $UpdateLog) -and (Get-Item $UpdateLog).Length -gt 256KB) { Remove-Item -LiteralPath $UpdateLog }
+    Add-Content -LiteralPath $UpdateLog -Value "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $Text"
+}
+
+# update        install the latest release if it is newer than this one
+# update force  install the latest release whatever is installed
+# update auto   what the bar runs when it starts: quiet, logged to $UpdateLog; a development build
+#               is left alone, and a release that was tried once is not tried again (no update loop)
+function Invoke-Update([string[]]$Options) {
+    $auto = $Options -contains 'auto'
+    $force = $Options -contains 'force'
+    $installed = Get-Version
+    $say = { param($t) if ($auto) { Write-UpdateLog $t } else { Write-Host $t } }
+    try {
+        if ($auto -and $installed -eq 'dev') { & $say 'a development build is installed; not updating'; return }
+        if (-not $force) {
+            $latest = Get-LatestVersion
+            if (-not (Test-Newer $latest $installed)) { & $say "Nerdium $installed is up to date (latest release: $latest)."; return }
+            if ($auto) {
+                $tried = if (Test-Path $UpdateTried) { ([IO.File]::ReadAllText($UpdateTried)).Trim() } else { '' }
+                if ($tried -eq $latest) { & $say "$latest was tried before and $installed is still installed; run nerdium update to try again"; return }
+                New-Item -ItemType Directory -Force $StateDir | Out-Null
+                [IO.File]::WriteAllText($UpdateTried, $latest)
+            }
+            & $say "Updating Nerdium $installed to $latest"
+        }
+        $installer = Join-Path $Home_ 'install.ps1'
+        $extra = @()
+        if ($auto -and -not (Test-Running)) { $extra += '-NoStart' }
+        if ($auto) {
+            # The installer's stderr goes to the log too; under 'Stop' the first line would end this.
+            $ErrorActionPreference = 'Continue'
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer -Update @extra *>&1 | ForEach-Object { "$_" } | Add-Content -LiteralPath $UpdateLog
+            $ErrorActionPreference = 'Stop'
+        } else {
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer -Update @extra
+        }
+        if ($LASTEXITCODE -ne 0) { throw "the installer failed (exit $LASTEXITCODE)" }
+        if ($auto) { Write-UpdateLog "Nerdium $(Get-Version) is installed" }
+    } catch {
+        if ($auto) { Write-UpdateLog "update failed: $($_.Exception.Message)" } else { throw }
+    }
 }
 
 function Reset-Config {
@@ -144,10 +209,7 @@ switch ($Command) {
     'reset-config' { Reset-Config }
     'doctor' { Invoke-Doctor }
     'version' { Get-Version }
-    'update' {
-        $installer = Join-Path $Home_ 'install.ps1'
-        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installer -Update
-    }
+    'update' { Invoke-Update $Rest }
     'uninstall' {
         $uninstaller = Join-Path $Home_ 'uninstall.ps1'
         # Run from a temp copy: the uninstaller deletes this folder.

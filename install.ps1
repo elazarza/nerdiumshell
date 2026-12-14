@@ -111,6 +111,19 @@ try {
     if (-not (Test-Path (Join-Path $source 'waku.exe'))) { throw "No waku.exe in $source" }
     $version = if (Test-Path (Join-Path $source 'VERSION')) { ([IO.File]::ReadAllText((Join-Path $source 'VERSION'))).Trim() } else { 'dev' }
 
+    # An update that downloaded a release hands over to that release's own installer, so what a
+    # release changes in installing applies to the update that brings it (not to the one after).
+    $packaged = Join-Path $source 'install.ps1'
+    if ($Update -and -not $Package -and (Test-Path $packaged)) {
+        $pass = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $packaged, '-Update', '-Package', $source, '-Theme', $Theme)
+        if ($NoAutostart) { $pass += '-NoAutostart' }
+        if ($NoFonts) { $pass += '-NoFonts' }
+        if ($NoStart) { $pass += '-NoStart' }
+        & powershell.exe @pass
+        if ($LASTEXITCODE -ne 0) { throw "The Nerdium $version installer failed ($LASTEXITCODE)." }
+        return
+    }
+
     # 2. Stop a running shell (Nerdium or any waku), so its files can be replaced.
     $running = @(Get-Process waku -ErrorAction SilentlyContinue)
     if ($running) {

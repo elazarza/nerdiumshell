@@ -536,7 +536,8 @@ Window {
                 "title": "Update",
                 "items": [
                     { "label": "Nerdium", "glyph": g("update"), "run": () => { root.tool.console_(["update"]); } },
-                    { "label": "Themes", "glyph": g("theme"), "run": () => { root.tool.theme(["update"]); } }
+                    { "label": "Themes", "glyph": g("theme"), "run": () => { root.tool.theme(["update"]); } },
+                    toggleItem("Update When Nerdium Starts", g("update"), "update.onStart")
                 ]
             },
             "learn": {

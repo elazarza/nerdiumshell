@@ -61,6 +61,11 @@ QtObject {
             },
             "menu": {
                 "hotkey": "win+alt+space"
+            },
+            // On start, install a newer release if there is one (nerdium update auto; the bar
+            // restarts on the new version). Its log: %LOCALAPPDATA%\Nerdium\update.log
+            "update": {
+                "onStart": true
             }
         })
 

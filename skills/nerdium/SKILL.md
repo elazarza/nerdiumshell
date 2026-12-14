@@ -48,7 +48,7 @@ Until the user opens a new shell, call `nerdium.cmd` by its full path as above.
 | Default bar back | `nerdium reset-config` | `nerdium status` |
 | Taskbar back | `nerdium stop` | the Windows taskbar shows |
 | Autostart | `nerdium autostart on` / `off` (with consent) | `nerdium doctor` info line |
-| Update | `nerdium update` | `nerdium version` |
+| Update | `nerdium update` (only if newer; `force` reinstalls). Nerdium also updates itself on start (`update.onStart`) | `nerdium version`; `%LOCALAPPDATA%\Nerdium\update.log` |
 | Remove | `nerdium uninstall` (`-RemoveConfig` deletes the config) | install folder gone |
 
 `nerdium.json` examples: `{"bar":{"edge":"top"}}`, `{"dock":{"merged":false,"edge":"bottom"}}`,

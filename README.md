@@ -281,7 +281,7 @@ what cannot: [docs/shells.md](docs/shells.md). Ready-made ports:
 | `nerdium taskbar show` / `hide` | the Windows taskbar while Nerdium runs |
 | `nerdium config` | open the config folder |
 | `nerdium reset-config` | write the default bar again (themes are kept) |
-| `nerdium update` | install the latest release |
+| `nerdium update` | install the latest release if it is newer (`update force` reinstalls it) |
 | `nerdium uninstall` | remove Nerdium (`-RemoveConfig` also deletes your config) |
 
 The engine's own commands (`wakuc tile ...`, `wakuc desktop ...`, `wakuc wallpaper ...`) work too:
@@ -293,6 +293,11 @@ The engine's own commands (`wakuc tile ...`, `wakuc desktop ...`, `wakuc wallpap
 nerdium update
 nerdium uninstall
 ```
+
+Nerdium also updates itself: each time it starts (at sign-in, say) it checks for a newer release
+and, if there is one, installs it and comes back on it. Turn that off in the menu (Update > Update
+When Nerdium Starts) or with `"update": { "onStart": false }` in `nerdium.json`; what it did is in
+`%LOCALAPPDATA%\Nerdium\update.log` (and on the last line of `nerdium doctor`).
 
 Updating keeps your config, themes and autostart choice. Uninstalling stops Nerdium (the taskbar
 comes back) and keeps `%USERPROFILE%\.config\nerdium` unless you pass `-RemoveConfig`.

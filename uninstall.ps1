@@ -34,6 +34,8 @@ if ([Environment]::GetEnvironmentVariable('WAKU_CONFIG_HOME', 'User') -eq $Confi
 }
 
 if (Test-Path -LiteralPath $Dest) { Remove-Item -LiteralPath $Dest -Recurse -Force }
+$state = Join-Path $env:LOCALAPPDATA 'Nerdium'   # the update log
+if (Test-Path -LiteralPath $state) { Remove-Item -LiteralPath $state -Recurse -Force }
 if ($RemoveConfig -and (Test-Path -LiteralPath $ConfigHome)) { Remove-Item -LiteralPath $ConfigHome -Recurse -Force }
 
 Write-Host 'Nerdium is removed.'

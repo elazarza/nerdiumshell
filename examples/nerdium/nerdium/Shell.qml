@@ -129,6 +129,16 @@ ShellRoot {
         onTriggered: shell.tool.theme(shell.rotateArgs(true))
     }
 
+    // ---------------------------------------------------------------- updates
+
+    // Once per start, a while after it (sign-in is busy and the network may not be up yet): a
+    // newer release is installed and the bar comes back on it. Detached, so it outlives this bar.
+    Timer {
+        interval: 45000
+        running: shell.settings.data.update.onStart !== false
+        onTriggered: shell.tool.nerdium(["update", "auto"])
+    }
+
     // ---------------------------------------------------------------- keyboard and wakuc
 
     GlobalShortcut {
