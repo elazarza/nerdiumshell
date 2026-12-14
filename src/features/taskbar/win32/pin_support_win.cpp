@@ -163,6 +163,31 @@ std::optional<RecentItem> recentItem(IObjectArray* items, UINT index) {
   return std::nullopt;
 }
 
+// The AppUserModelID the shell shows for a file (a shortcut's, through the shell's property
+// handler: some shortcuts keep it where IShellLink's own store does not answer).
+std::optional<QString> shellItemAumid(const QString& path) {
+  const kernel::ComScope com(kernel::ComApartment::MultiThreaded);
+  IPropertyStore* store = nullptr;
+  if (FAILED(SHGetPropertyStoreFromParsingName(wide(path), nullptr, GPS_DEFAULT,
+                                               IID_PPV_ARGS(&store))) ||
+      !store) {
+    return std::nullopt;
+  }
+  std::optional<QString> result;
+  PROPVARIANT value;
+  PropVariantInit(&value);
+  if (SUCCEEDED(store->GetValue(PKEY_AppUserModel_ID, &value))) {
+    PWSTR text = nullptr;
+    if (value.vt != VT_EMPTY && SUCCEEDED(PropVariantToStringAlloc(value, &text)) && text) {
+      if (*text) result = QString::fromWCharArray(text);
+      CoTaskMemFree(text);
+    }
+  }
+  PropVariantClear(&value);
+  store->Release();
+  return result;
+}
+
 std::optional<QString> appNameFromAumid(const QString& aumid) {
   const kernel::ComScope com(kernel::ComApartment::MultiThreaded);
   IShellItem* item = nullptr;
@@ -462,7 +487,11 @@ class Win32PinSupport final : public PinSupport {
     // The id on the app's shortcut: the one the shell files the list under when the app sets it
     // for its process only (no window carries it).
     if (!shortcutPath.isEmpty() && QFileInfo::exists(shortcutPath)) {
-      if (const auto id = shortcutAumid(shortcutPath); id && !ids.contains(*id)) ids << *id;
+      // The pin file keeps it with forward slashes; the shell link loader wants native ones.
+      const QString native = QDir::toNativeSeparators(shortcutPath);
+      auto id = shortcutAumid(native);
+      if (!id) id = shellItemAumid(native);
+      if (id && !ids.contains(*id)) ids << *id;
     }
     QString exe = exePath;
     if (exe.isEmpty() && parts.type == QLatin1String("path")) exe = parts.value;

@@ -782,6 +782,13 @@ TEST(JumpList, DISABLED_ReadsTheJumpListsOfThisPc) {
   const QStringList apps =
       qEnvironmentVariable("WAKU_JUMP_IDS").split(QLatin1Char(';'), Qt::SkipEmptyParts);
   const auto folders = knownFolderIds();
+  // WAKU_JUMP_PIN: "<unique id>|<exe>|<shortcut>", read through the real pin support.
+  if (const QStringList pin = qEnvironmentVariable("WAKU_JUMP_PIN").split(QLatin1Char('|'));
+      pin.size() == 3) {
+    const JumpList list = makeWin32PinSupport()->jumpList(pin[0], pin[1], pin[2], 5);
+    for (const JumpSection& section : list.sections)
+      std::fprintf(stderr, "  pin == %s (%zu)\n", qPrintable(section.title), section.items.size());
+  }
   for (const QString& app : apps) {
     QStringList ids{app};
     if (app.contains(QLatin1Char('\\'))) ids = implicitAppIds(app, folders);
