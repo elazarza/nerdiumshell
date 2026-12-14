@@ -1,5 +1,6 @@
 #include "features/taskbar/window_tracker.h"
 
+#include <QCoreApplication>
 #include <QDebug>
 #include <QTimer>
 #include <algorithm>
@@ -213,6 +214,20 @@ void WindowTracker::handleWinEvent(unsigned eventType, WindowHandle hwnd, long i
       if (!isTracked(hwnd)) break;  // onWindowHide ignores an untracked window
       QTimer::singleShot(0, this, [this, hwnd] { guarded("hide", [&] { onWindowHide(hwnd); }); });
       break;
+    case shell::kEventSystemForeground:
+      // The shell hook's activation does not come for every change of the window in front (not
+      // always while the Windows taskbar is hidden): the system's own event backs it up. The
+      // bar's own windows (a menu it opened) do not take the light off the app in front.
+      QTimer::singleShot(0, this, [this, hwnd] {
+        guarded("foreground", [&] {
+          if (!system_->isWindow(hwnd)) return;
+          if (system_->query(hwnd).pid ==
+              static_cast<std::uint32_t>(QCoreApplication::applicationPid()))
+            return;
+          onWindowActivated(hwnd);
+        });
+      });
+      break;
     case shell::kEventSystemMinimizeStart:
       QTimer::singleShot(0, this, [this, hwnd] { onWindowMinimized(hwnd, true); });
       break;
@@ -258,15 +273,11 @@ void WindowTracker::onWindowActivated(WindowHandle hwnd) {
   };
   std::map<WindowHandle, bool> oldStates;
   for (const auto& [handle, tracked] : windows_) oldStates[handle] = tracked.isActive;
-  for (auto& [handle, tracked] : windows_) {
-    tracked.isActive = false;
-    if (oldStates[handle]) mark(handle);
-  }
+  for (auto& [handle, tracked] : windows_) tracked.isActive = false;
 
   const auto activate = [&](WindowHandle handle) {
     Tracked& tracked = windows_[handle];
     tracked.isActive = true;
-    if (!oldStates[handle]) mark(handle);
     if (tracked.isFlashing) {
       tracked.isFlashing = false;
       mark(handle);
@@ -289,6 +300,12 @@ void WindowTracker::onWindowActivated(WindowHandle hwnd) {
     activate(foreground);
   }
 
+  // Only the windows whose state changed: an activation the shell hook and the foreground event
+  // both report is told once.
+  for (const auto& [handle, tracked] : windows_) {
+    const auto old = oldStates.find(handle);
+    if (old != oldStates.end() && old->second != tracked.isActive) mark(handle);
+  }
   for (WindowHandle handle : toUpdate) {
     const auto found = windows_.find(handle);
     if (found != windows_.end()) emit windowUpdated(handle, asDict(handle, found->second));
@@ -395,6 +412,9 @@ void WindowTracker::addWindow(WindowHandle hwnd, bool active, bool flashing) {
   tracked.progress = progress_->get(hwnd, fresh.pid).value_or(WindowProgress{});
   windows_[hwnd] = tracked;
   emit windowAdded(hwnd, merged(hwnd, tracked, fresh));
+  // A new window that was in front before it qualified (it took the focus while it had no title
+  // or was not shown yet): its activation came and went untracked, so mark it now.
+  if (!active && system_->foregroundWindow() == hwnd) onWindowActivated(hwnd);
 }
 
 void WindowTracker::delayedAdd(WindowHandle hwnd, int delayMs) {

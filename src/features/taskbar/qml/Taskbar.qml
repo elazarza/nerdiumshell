@@ -123,7 +123,9 @@ Item {
     // The popups of the buttons that are open (previews, menus): a dock that hides itself stays
     // out while one is, the cursor being in the popup rather than on the dock.
     property int openPopups: 0
-    readonly property bool holding: openPopups > 0
+    // Drop areas (icons, previews) a dragged file is over: the dock stays out for the whole drag.
+    property int dragsOver: 0
+    readonly property bool holding: openPopups > 0 || dragsOver > 0
     readonly property int menuWidth: 248
 
     // Where the cursor is along the strip (root coordinates), -1 when it is away.
@@ -346,8 +348,8 @@ Item {
                     readonly property var picker: pickerLoader.item
                     readonly property bool pickerOpen: picker !== null && picker.visible
                     readonly property bool menuOpen: menuLoader.item !== null && menuLoader.item.visible
-                    // The cursor on the button or on its preview: the preview stays while it is.
-                    readonly property bool previewHot: hover.hovered || (picker !== null && picker.hovered)
+                    // The cursor (or a drag) on the button or on its preview: the preview stays while it is.
+                    readonly property bool previewHot: hover.hovered || drop.containsDrag || (picker !== null && (picker.hovered || picker.dragCards > 0))
 
                     objectName: "taskbarButton-" + model.key
                     // A magnified icon draws over its neighbours.
@@ -519,6 +521,7 @@ Item {
                             objectName: "taskbarDropArea"
                             anchors.fill: parent
                             enabled: root.dropTargets
+                            onContainsDragChanged: root.dragsOver += containsDrag ? 1 : -1
                             onEntered: drag => {
                                 if (!drag.hasUrls) {
                                     drag.accepted = false;
@@ -539,10 +542,20 @@ Item {
                         }
                     }
 
+                    // As on the Windows taskbar: a drag held on an app with one window brings it up; on
+                    // one with several, their previews open, and a drag held on a preview brings
+                    // that window up.
                     Timer {
                         id: raiseTimer
-                        interval: 650
-                        onTriggered: buttons.raise(button.model.index)
+                        interval: 500
+                        onTriggered: {
+                            if (!drop.containsDrag)
+                                return;
+                            if (button.model.windowCount > 1)
+                                button.openPicker();
+                            else
+                                buttons.raise(button.model.index);
+                        }
                     }
 
                     function leftClick() {
@@ -568,7 +581,8 @@ Item {
                             return;
                         if (previewHot) {
                             previewLeave.stop();
-                            if (!pickerOpen && button.model.running)
+                            // A drag opens previews through raiseTimer (only for several windows).
+                            if (!pickerOpen && button.model.running && hover.hovered)
                                 previewWait.restart();
                         } else {
                             previewWait.stop();
@@ -630,6 +644,8 @@ Item {
                             id: picker
 
                             property var windows: []
+                            // Cards a dragged file is over.
+                            property int dragCards: 0
                             readonly property int cardWidth: 232
                             readonly property int cardHeight: 164
                             readonly property bool hovered: pickerHover.hovered
@@ -794,6 +810,39 @@ Item {
                                         TapHandler {
                                             acceptedButtons: Qt.MiddleButton
                                             onTapped: buttons.closeWindowHandle(card.modelData.hwnd)
+                                        }
+
+                                        // A dragged file held on a preview brings that window up to
+                                        // drop into; dropped here, it opens with the app.
+                                        DropArea {
+                                            anchors.fill: parent
+                                            enabled: root.dropTargets
+                                            onContainsDragChanged: {
+                                                root.dragsOver += containsDrag ? 1 : -1;
+                                                picker.dragCards += containsDrag ? 1 : -1;
+                                            }
+                                            onEntered: drag => {
+                                                if (!drag.hasUrls) {
+                                                    drag.accepted = false;
+                                                    return;
+                                                }
+                                                drag.accept(Qt.CopyAction);
+                                                cardRaise.restart();
+                                            }
+                                            onExited: cardRaise.stop()
+                                            onDropped: dropEvent => {
+                                                cardRaise.stop();
+                                                if (!dropEvent.hasUrls)
+                                                    return;
+                                                buttons.openFiles(button.model.index, dropEvent.urls.map(u => u.toString()));
+                                                dropEvent.accept(Qt.CopyAction);
+                                            }
+                                        }
+
+                                        Timer {
+                                            id: cardRaise
+                                            interval: 400
+                                            onTriggered: buttons.raiseWindow(card.modelData.hwnd)
                                         }
                                     }
                                 }

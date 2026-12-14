@@ -20,6 +20,7 @@
 #include "features/taskbar/taskbar_icons.h"
 #include "features/taskbar/window_system.h"
 #include "kernel/win32/com_scope.h"
+#include "kernel/win32/window_focus.h"
 
 namespace waku::taskbar {
 namespace {
@@ -327,7 +328,9 @@ class Win32WindowSystem final : public WindowSystem {
   void setForeground(WindowHandle hwnd) override {
     SetWindowPos(toHwnd(hwnd), HWND_TOP, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
-    SetForegroundWindow(toHwnd(hwnd));
+    // Refused while another program holds the foreground (File Explorer during a drag over the
+    // dock): the documented AttachThreadInput workaround brings the window up anyway.
+    if (!SetForegroundWindow(toHwnd(hwnd))) kernel::forceForegroundFocus(hwnd);
   }
 
   void closeApplication(WindowHandle handle, bool force) override {

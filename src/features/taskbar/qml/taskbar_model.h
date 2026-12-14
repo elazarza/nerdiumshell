@@ -111,6 +111,8 @@ class TaskbarModel : public QAbstractListModel {
   // Brings the window of the button up (the active one of a group, else its first) without ever
   // minimising it: a file dragged and held over the button.
   Q_INVOKABLE void raise(int row);
+  // The same for one window of a button, by handle (a drag held over its preview).
+  Q_INVOKABLE void raiseWindow(qlonglong hwnd);
   // Starts the app of the button again (a new window), running or pinned.
   Q_INVOKABLE void launchNew(int row);
   // Opens files (file: URLs or paths, as a drop gives them) with the app of the button.

@@ -584,6 +584,35 @@ TEST(TaskbarModel, APinnedAppThatIsNotRunningLaunchesOnClick) {
   EXPECT_TRUE(f.system->log.isEmpty());
 }
 
+TEST(TaskbarModel, TheSystemForegroundEventLightsTheAppInFront) {
+  Fixture f;
+  f.system->add(kFirst, QStringLiteral("One"), QStringLiteral("a"));
+  f.system->add(kSecond, QStringLiteral("Two"), QStringLiteral("b"));
+  f.system->foreground = kFirst;
+  f.start();
+  ASSERT_TRUE(f.at(0, TaskbarModel::ActiveRole).toBool());
+  // No shell hook, only the system event (as while the Windows taskbar is hidden).
+  f.system->foreground = kSecond;
+  f.service->tracker()->handleWinEvent(plat::shell::kEventSystemForeground, kSecond, 0, 0);
+  QCoreApplication::processEvents();
+  EXPECT_FALSE(f.at(0, TaskbarModel::ActiveRole).toBool());
+  EXPECT_TRUE(f.at(1, TaskbarModel::ActiveRole).toBool());
+}
+
+TEST(TaskbarModel, AWindowAlreadyInFrontWhenItIsAddedIsLit) {
+  Fixture f;
+  f.system->add(kFirst, QStringLiteral("One"), QStringLiteral("a"));
+  f.system->foreground = kFirst;
+  f.start();
+  // It took the focus before it qualified: its activation was missed, then it showed.
+  f.system->add(kSecond, QStringLiteral("Two"), QStringLiteral("b"));
+  f.system->foreground = kSecond;
+  f.hook(plat::shell::kWindowCreated, kSecond);
+  ASSERT_EQ(f.rows(), 2);
+  EXPECT_FALSE(f.at(0, TaskbarModel::ActiveRole).toBool());
+  EXPECT_TRUE(f.at(1, TaskbarModel::ActiveRole).toBool());
+}
+
 TEST(TaskbarModel, RaiseBringsAWindowUpButNeverMinimisesIt) {
   Fixture f;
   f.system->add(kFirst, QStringLiteral("Editor"), QStringLiteral("editor"));

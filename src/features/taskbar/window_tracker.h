@@ -24,6 +24,7 @@ constexpr std::uintptr_t kMonitorChanged = 16;
 constexpr std::uintptr_t kRudeAppActivated = 32772;
 constexpr std::uintptr_t kFlash = 32774;
 
+constexpr unsigned kEventSystemForeground = 0x0003;
 constexpr unsigned kEventSystemMinimizeStart = 0x0016;
 constexpr unsigned kEventSystemMinimizeEnd = 0x0017;
 constexpr unsigned kEventObjectShow = 0x8002;

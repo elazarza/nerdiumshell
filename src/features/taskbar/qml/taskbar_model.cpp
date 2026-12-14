@@ -522,6 +522,11 @@ void TaskbarModel::raise(int row) {
   service_->raise(target);
 }
 
+void TaskbarModel::raiseWindow(qlonglong hwnd) {
+  const auto handle = static_cast<WindowHandle>(hwnd);
+  if (service_ && handle != 0 && shownNow(handle)) service_->raise(handle);
+}
+
 void TaskbarModel::launchNew(int row) {
   const Row* r = rowAt(row);
   if (r && service_) service_->launchApp(r->uniqueId, r->members.empty() ? 0 : r->members.front());

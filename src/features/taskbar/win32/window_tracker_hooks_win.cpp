@@ -69,6 +69,7 @@ class Win32TrackerHooks final : public TrackerHooks {
     hook(shell::kEventSystemMinimizeStart, shell::kEventSystemMinimizeEnd, "minimize/restore");
     hook(shell::kEventObjectShow, shell::kEventObjectHide, "show/hide");
     hook(shell::kEventObjectNameChange, shell::kEventObjectNameChange, "name change");
+    hook(shell::kEventSystemForeground, shell::kEventSystemForeground, "foreground");
     return true;
   }
 
