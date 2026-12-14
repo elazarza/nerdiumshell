@@ -1058,7 +1058,16 @@ void ShellHost::syncAppBar(Entry& entry, bool force) {
 
 void ShellHost::decorate(QObject* window, int backdrop) {
   auto* target = qobject_cast<QWindow*>(window);
-  if (!target || !options_.hooks.applyBackdrop) return;
+  if (!target) return;
+  // Popups and tooltips are shown now and then and kept: without this each keeps its graphics
+  // device for good once shown, and a driver that starts threads per device (NVIDIA's starts about
+  // fifty) ends up with a thousand threads after a day of tooltips and menus. Hidden, they let go
+  // of the device and the scene graph; showing one again builds them anew.
+  if (auto* quick = qobject_cast<QQuickWindow*>(target)) {
+    quick->setPersistentGraphics(false);
+    quick->setPersistentSceneGraph(false);
+  }
+  if (!options_.hooks.applyBackdrop) return;
   const auto hwnd = static_cast<quintptr>(target->winId());
   options_.hooks.applyBackdrop(hwnd, static_cast<Backdrop::Kind>(backdrop));
 }

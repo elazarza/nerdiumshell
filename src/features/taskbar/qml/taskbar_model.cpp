@@ -125,6 +125,12 @@ void TaskbarModel::setService(TaskbarService* service) {
   service_ = service;
   if (service_) {
     connect(service_, &TaskbarService::changed, this, &TaskbarModel::rebuild);
+    connect(service_, &TaskbarService::jumpListReady, this, [this](const QString& uniqueId) {
+      for (int i = 0; i < rowCount(); ++i) {
+        const Row* r = rowAt(i);
+        if (r && r->uniqueId == uniqueId) emit jumpListChanged(i);
+      }
+    });
     service_->keepCloakedTasks(!showOnlyVisible_);
   }
   emit serviceChanged();
@@ -565,7 +571,8 @@ QVariantList TaskbarModel::jumpList(int row, int maxRecent) {
   const Row* r = rowAt(row);
   if (!r || !service_) return sections;
   const JumpList list =
-      service_->jumpList(r->uniqueId, r->members.empty() ? 0 : r->members.front(), maxRecent);
+      service_->cachedJumpList(r->uniqueId, r->members.empty() ? 0 : r->members.front(), maxRecent)
+          .list;
   for (const JumpSection& section : list.sections) {
     QVariantList items;
     for (const JumpItem& item : section.items) {
@@ -586,8 +593,16 @@ QVariantList TaskbarModel::jumpList(int row, int maxRecent) {
 QString TaskbarModel::appName(int row) const {
   const Row* r = rowAt(row);
   if (!r || !service_) return {};
-  const QString name = service_->appName(r->uniqueId, r->members.empty() ? 0 : r->members.front());
+  // As last read with the jump list (finding the shortcut takes a while): the window title until.
+  const QString name =
+      service_->cachedJumpList(r->uniqueId, r->members.empty() ? 0 : r->members.front(), 8).appName;
   return name.isEmpty() ? r->title : name;
+}
+
+void TaskbarModel::prefetchJumpList(int row) {
+  const Row* r = rowAt(row);
+  if (r && service_)
+    service_->refreshJumpList(r->uniqueId, r->members.empty() ? 0 : r->members.front(), 8);
 }
 
 void TaskbarModel::runJumpItem(int row, int key) {

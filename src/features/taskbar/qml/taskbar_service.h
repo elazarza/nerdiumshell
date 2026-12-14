@@ -8,11 +8,13 @@
 #include <QQuickImageProvider>
 #include <QString>
 #include <QStringList>
+#include <QThreadPool>
 #include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <vector>
 
 #include "features/taskbar/pin_store.h"
@@ -158,6 +160,19 @@ class TaskbarService : public QObject {
   QString appName(const QString& uniqueId, WindowHandle sample) const;
   // The app's jump list; `sample` is one of its windows (0 for a pinned app that does not run).
   JumpList jumpList(const QString& uniqueId, WindowHandle sample, int maxRecent) const;
+  // The jump list and name of an app as last read (empty until the first read is in), starting a
+  // read in the background when there is none or it is older than a few seconds;
+  // jumpListReady(uniqueId) tells when a fresh one is in. Reading costs up to a second or two
+  // (the list files, each entry, the app's shortcut), so a menu opens at once and fills in.
+  struct JumpEntry {
+    JumpList list;
+    QString appName;
+    qint64 readAt = 0;  // ms since the epoch; 0: never read
+  };
+  JumpEntry cachedJumpList(const QString& uniqueId, WindowHandle sample, int maxRecent);
+  // Starts a background read unless one is running or the last is recent (hovering an icon
+  // warms its menu).
+  void refreshJumpList(const QString& uniqueId, WindowHandle sample, int maxRecent);
   // Runs an entry of it: a document opens with the app, a task runs.
   void runJumpItem(const QString& uniqueId, WindowHandle sample, const JumpItem& item);
   // Pins the app of this window after the existing pinned apps.
@@ -170,6 +185,8 @@ class TaskbarService : public QObject {
   // Windows, activity, minimise state, pins or icons changed: models recompute. Emitted once per
   // event-loop turn, however many updates came in.
   void changed();
+  // A background read of the app's jump list is in (cachedJumpList has it).
+  void jumpListReady(const QString& uniqueId);
 
  private:
   void init(Deps deps);
@@ -189,6 +206,12 @@ class TaskbarService : public QObject {
 
   std::shared_ptr<WindowSystem> system_;
   std::shared_ptr<PinSupport> pins_;
+  // PinSupport's metadata calls keep a cache: one caller at a time (the GUI thread or the
+  // jump-list reader).
+  std::shared_ptr<std::mutex> pinsMutex_ = std::make_shared<std::mutex>();
+  std::map<QString, JumpEntry> jumpCache_;
+  std::set<QString> jumpReading_;
+  QThreadPool jumpPool_;
   WindowTracker* tracker_ = nullptr;  // child of this; null when unavailable
   waku::taskbar::PinStore* pinStore_ = nullptr;
   waku::taskbar::TaskbarIcons* icons_ = nullptr;

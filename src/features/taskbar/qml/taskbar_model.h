@@ -124,10 +124,13 @@ class TaskbarModel : public QAbstractListModel {
   Q_INVOKABLE QVariantList recent(int row, int max = 8);
   // The app's jump list, as the Windows taskbar's right-click menu shows it: [{ title, items:
   // [{ title, key, document, separator }] }] (pinned files, its categories, recent files, its
-  // tasks). runJumpItem(row, key) opens an item of the list last returned.
+  // tasks), as last read; a fresh read runs in the background and jumpListChanged(row) tells when
+  // it is in. runJumpItem(row, key) opens an item of the list last returned.
   Q_INVOKABLE QVariantList jumpList(int row, int maxRecent = 8);
   // The app's name for the menu (its shortcut's, as the Windows taskbar shows it).
   Q_INVOKABLE QString appName(int row) const;
+  // Starts reading the app's jump list in the background, so its menu opens filled (hover).
+  Q_INVOKABLE void prefetchJumpList(int row);
   Q_INVOKABLE void runJumpItem(int row, int key);
   // The windows behind a button, for a window picker: [{ hwnd, title, active, minimized,
   // iconUrl }], in the order they appeared. Empty for a pinned app that does not run. Starts
@@ -143,6 +146,8 @@ class TaskbarModel : public QAbstractListModel {
   void windowChanged();
   void filterChanged();
   void countChanged();
+  // A fresh jump list of the app of `row` is in: ask jumpList(row) again.
+  void jumpListChanged(int row);
 
  private:
   std::vector<JumpItem> jumpItems_;  // the items of the last jumpList(), by key

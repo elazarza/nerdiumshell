@@ -585,6 +585,9 @@ Item {
                             return;
                         if (previewHot) {
                             previewLeave.stop();
+                            // Warm the right-click menu while the cursor rests here.
+                            if (hover.hovered)
+                                buttons.prefetchJumpList(button.model.index);
                             // A drag opens previews through raiseTimer (only for several windows).
                             if (!pickerOpen && button.model.running && hover.hovered)
                                 previewWait.restart();
@@ -909,16 +912,29 @@ Item {
                             property var sections: []
                             property string appName: ""
 
+                            // What is known now; a fresh read (in the background) fills it in.
+                            function fill() {
+                                menu.sections = buttons.jumpList(button.model.index, 8);
+                                menu.appName = buttons.appName(button.model.index);
+                            }
+
+                            Connections {
+                                target: buttons
+                                enabled: menu.visible
+                                function onJumpListChanged(row) {
+                                    if (row === button.model.index)
+                                        menu.fill();
+                                }
+                            }
+
                             objectName: "taskbarMenu"
                             anchor.item: button
                             padding: 6
                             spacing: 2
                             onVisibleChanged: {
                                 root.openPopups += visible ? 1 : -1;
-                                if (visible) {
-                                    menu.sections = buttons.jumpList(button.model.index, 8);
-                                    menu.appName = buttons.appName(button.model.index);
-                                }
+                                if (visible)
+                                    menu.fill();
                             }
                             Component.onDestruction: {
                                 if (visible)

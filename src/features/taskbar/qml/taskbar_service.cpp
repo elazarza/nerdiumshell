@@ -1,6 +1,7 @@
 #include "features/taskbar/qml/taskbar_service.h"
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDebug>
 #include <QJsonObject>
 #include <QPointer>
@@ -78,6 +79,8 @@ TaskbarService::TaskbarService(Deps deps, QObject* parent) : QObject(parent) {
 }
 
 TaskbarService::~TaskbarService() {
+  jumpPool_.clear();
+  jumpPool_.waitForDone();
   if (tracker_) tracker_->stop();
   iconStore_->clear();
 }
@@ -366,7 +369,10 @@ void TaskbarService::launchApp(const QString& uniqueId, WindowHandle sample,
   guarded("launch", [&] {
     PinMetadata metadata{pinStore_->title(uniqueId), pinStore_->shortcutPath(uniqueId)};
     const TaskbarWindow* w = sample ? window(sample) : nullptr;
-    if (metadata.shortcutPath.isEmpty() && w) metadata = pins_->resolveMetadata(w->info, uniqueId);
+    if (metadata.shortcutPath.isEmpty() && w) {
+      const std::lock_guard lock(*pinsMutex_);
+      metadata = pins_->resolveMetadata(w->info, uniqueId);
+    }
     if (files.isEmpty())
       pins_->launch(uniqueId, metadata, QString());
     else
@@ -384,7 +390,10 @@ QString TaskbarService::appName(const QString& uniqueId, WindowHandle sample) co
   QString name = pinStore_->title(uniqueId);
   const TaskbarWindow* w = sample ? window(sample) : nullptr;
   if (name.isEmpty() && w) {
-    guarded("app name", [&] { name = pins_->resolveMetadata(w->info, uniqueId).title; });
+    guarded("app name", [&] {
+      const std::lock_guard lock(*pinsMutex_);
+      name = pins_->resolveMetadata(w->info, uniqueId).title;
+    });
     if (name.isEmpty()) name = w->info.title;
   }
   return name;
@@ -398,10 +407,63 @@ JumpList TaskbarService::jumpList(const QString& uniqueId, WindowHandle sample,
   const QString exe = w ? w->info.processPath : QString();
   guarded("jump list", [&] {
     QString shortcut = pinStore_->shortcutPath(uniqueId);
+    const std::lock_guard lock(*pinsMutex_);
     if (shortcut.isEmpty() && w) shortcut = pins_->resolveMetadata(w->info, uniqueId).shortcutPath;
     list = pins_->jumpList(uniqueId, exe, shortcut, maxRecent);
   });
   return list;
+}
+
+TaskbarService::JumpEntry TaskbarService::cachedJumpList(const QString& uniqueId,
+                                                         WindowHandle sample, int maxRecent) {
+  refreshJumpList(uniqueId, sample, maxRecent);
+  const auto found = jumpCache_.find(uniqueId);
+  return found == jumpCache_.end() ? JumpEntry{} : found->second;
+}
+
+void TaskbarService::refreshJumpList(const QString& uniqueId, WindowHandle sample, int maxRecent) {
+  if (uniqueId.isEmpty() || jumpReading_.count(uniqueId) != 0) return;
+  const qint64 now = QDateTime::currentMSecsSinceEpoch();
+  const auto cached = jumpCache_.find(uniqueId);
+  if (cached != jumpCache_.end() && now - cached->second.readAt < 5000) return;
+  jumpReading_.insert(uniqueId);
+
+  const TaskbarWindow* w = sample ? window(sample) : nullptr;
+  const std::optional<WindowInfo> info = w ? std::optional<WindowInfo>(w->info) : std::nullopt;
+  const QString pinnedShortcut = pinStore_->shortcutPath(uniqueId);
+  const QString pinnedTitle = pinStore_->title(uniqueId);
+  const std::shared_ptr<PinSupport> pins = pins_;
+  const std::shared_ptr<std::mutex> mutex = pinsMutex_;
+  // The destructor waits for this pool, so `this` outlives the task; a result queued after the
+  // service is gone is dropped with it.
+  jumpPool_.start([this, pins, mutex, uniqueId, info, pinnedShortcut, pinnedTitle, maxRecent] {
+    JumpEntry entry;
+    try {
+      const std::lock_guard lock(*mutex);
+      QString shortcut = pinnedShortcut;
+      QString name = pinnedTitle;
+      if (info && (shortcut.isEmpty() || name.isEmpty())) {
+        const PinMetadata metadata = pins->resolveMetadata(*info, uniqueId);
+        if (shortcut.isEmpty()) shortcut = metadata.shortcutPath;
+        if (name.isEmpty()) name = metadata.title;
+      }
+      if (name.isEmpty() && info) name = info->title;
+      entry.appName = name;
+      entry.list =
+          pins->jumpList(uniqueId, info ? info->processPath : QString(), shortcut, maxRecent);
+    } catch (const std::exception& error) {
+      qWarning().noquote() << "Taskbar: jump list failed:" << error.what();
+    }
+    entry.readAt = QDateTime::currentMSecsSinceEpoch();
+    QMetaObject::invokeMethod(
+        this,
+        [this, uniqueId, entry] {
+          jumpReading_.erase(uniqueId);
+          jumpCache_[uniqueId] = entry;
+          emit jumpListReady(uniqueId);
+        },
+        Qt::QueuedConnection);
+  });
 }
 
 void TaskbarService::runJumpItem(const QString& uniqueId, WindowHandle sample,
@@ -420,7 +482,11 @@ void TaskbarService::pinWindow(WindowHandle hwnd) {
       qWarning() << "Taskbar: cannot pin, the app could not be identified";
       return;
     }
-    PinMetadata metadata = pins_->resolveMetadata(w->info, *w->uniqueId);
+    PinMetadata metadata;
+    {
+      const std::lock_guard lock(*pinsMutex_);
+      metadata = pins_->resolveMetadata(w->info, *w->uniqueId);
+    }
     if (metadata.title.isEmpty()) metadata.title = w->info.title;
     QJsonObject json{{QStringLiteral("title"), metadata.title}};
     if (!metadata.shortcutPath.isEmpty())
