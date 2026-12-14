@@ -986,8 +986,17 @@ TEST_F(TaskbarWidgetTest, RestingOnAnIconShowsItsWindowsWithoutTakingTheFocus) {
       [&] { return visibleWindow(QStringLiteral("taskbarPicker")) == nullptr; }, 2000));
 }
 
-TEST_F(TaskbarWidgetTest, TheMenuListsRecentFilesAndStartsTheAppAgain) {
-  pins_->recent = {{QStringLiteral("notes.txt"), QStringLiteral("C:\\notes.txt")}};
+TEST_F(TaskbarWidgetTest, TheMenuShowsTheJumpListAndStartsTheAppAgain) {
+  plat::JumpItem notes;
+  notes.title = QStringLiteral("notes.txt");
+  notes.path = QStringLiteral("C:\\notes.txt");
+  notes.document = true;
+  plat::JumpItem incognito;
+  incognito.title = QStringLiteral("New incognito window");
+  incognito.path = QStringLiteral("C:\\app.exe");
+  incognito.arguments = QStringLiteral("--incognito");
+  pins_->jump.sections = {{QStringLiteral("Recent"), {notes}},
+                          {QStringLiteral("Tasks"), {incognito}}};
   system_->add(kFirst, QStringLiteral("One"), QStringLiteral("a"));
   Harness h;
   ASSERT_TRUE(start(h));
@@ -997,24 +1006,54 @@ TEST_F(TaskbarWidgetTest, TheMenuListsRecentFilesAndStartsTheAppAgain) {
                       centerIn(h.window(), QStringLiteral("taskbarButton-w:101")));
     return QTest::qWaitFor([&] { return visibleWindow(QStringLiteral("taskbarMenu")); }, 2000);
   };
+  // Rows made by a Repeater are in the item tree, not under the window's content in QObject terms.
+  const auto itemNamed = [](QQuickWindow* menu, const QString& text) -> QQuickItem* {
+    std::vector<QQuickItem*> todo{menu->contentItem()};
+    while (!todo.empty()) {
+      QQuickItem* item = todo.back();
+      todo.pop_back();
+      if (item->objectName() == QLatin1String("taskbarMenuJumpItem") &&
+          item->property("text").toString() == text) {
+        return item;
+      }
+      for (QQuickItem* child : item->childItems()) todo.push_back(child);
+    }
+    return nullptr;
+  };
+  const auto clickItem = [](QQuickWindow* menu, QQuickItem* item) {
+    QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier,
+                      item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+  };
+
   ASSERT_TRUE(openMenu());
   QQuickWindow* menu = visibleWindow(QStringLiteral("taskbarMenu"));
   ASSERT_TRUE(QTest::qWaitForWindowExposed(menu));
-  QQuickItem* recent = findItem(menu, QStringLiteral("taskbarMenuRecent"));
-  ASSERT_NE(recent, nullptr);
-  EXPECT_EQ(recent->property("text").toString(), QStringLiteral("notes.txt"));
-  EXPECT_EQ(findItem(menu, QStringLiteral("taskbarMenuOpen"))->property("text").toString(),
-            QStringLiteral("One"));
-  QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier,
-                    centerIn(menu, QStringLiteral("taskbarMenuRecent")));
-  ASSERT_TRUE(QTest::qWaitFor([&] { return !pins_->opened.isEmpty(); }, 2000));
-  EXPECT_EQ(pins_->opened.front(), QStringLiteral("a|C:\\notes.txt|C:\\lnk\\One.lnk"));
+  EXPECT_EQ(pins_->jumpAsks.size(), 1);
+  QQuickItem* task = itemNamed(menu, QStringLiteral("New incognito window"));
+  ASSERT_NE(task, nullptr);
+  ASSERT_NE(itemNamed(menu, QStringLiteral("notes.txt")), nullptr);
+  clickItem(menu, task);
+  ASSERT_TRUE(QTest::qWaitFor([&] { return !pins_->ranTasks.isEmpty(); }, 2000));
+  EXPECT_EQ(pins_->ranTasks.front(), QStringLiteral("C:\\app.exe --incognito"));
 
+  // A document opens with the app.
   ASSERT_TRUE(QTest::qWaitFor([&] { return !menu->isVisible(); }, 2000));
   QTest::qWait(300);  // the click that closed it does not reopen it
   ASSERT_TRUE(openMenu());
   menu = visibleWindow(QStringLiteral("taskbarMenu"));
   ASSERT_TRUE(QTest::qWaitForWindowExposed(menu));
+  clickItem(menu, itemNamed(menu, QStringLiteral("notes.txt")));
+  ASSERT_TRUE(QTest::qWaitFor([&] { return !pins_->opened.isEmpty(); }, 2000));
+  EXPECT_EQ(pins_->opened.front(), QStringLiteral("a|C:\\notes.txt|C:\\lnk\\One.lnk"));
+
+  // The app itself starts again.
+  ASSERT_TRUE(QTest::qWaitFor([&] { return !menu->isVisible(); }, 2000));
+  QTest::qWait(300);
+  ASSERT_TRUE(openMenu());
+  menu = visibleWindow(QStringLiteral("taskbarMenu"));
+  ASSERT_TRUE(QTest::qWaitForWindowExposed(menu));
+  EXPECT_EQ(findItem(menu, QStringLiteral("taskbarMenuOpen"))->property("text").toString(),
+            QStringLiteral("One"));
   QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier,
                     centerIn(menu, QStringLiteral("taskbarMenuOpen")));
   ASSERT_TRUE(QTest::qWaitFor([&] { return !pins_->launches.isEmpty(); }, 2000));

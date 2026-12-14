@@ -380,6 +380,25 @@ std::vector<RecentItem> TaskbarService::recentItems(const QString& uniqueId, int
   return items;
 }
 
+JumpList TaskbarService::jumpList(const QString& uniqueId, WindowHandle sample,
+                                  int maxRecent) const {
+  JumpList list;
+  if (uniqueId.isEmpty()) return list;
+  const TaskbarWindow* w = sample ? window(sample) : nullptr;
+  const QString exe = w ? w->info.processPath : QString();
+  guarded("jump list", [&] { list = pins_->jumpList(uniqueId, exe, maxRecent); });
+  return list;
+}
+
+void TaskbarService::runJumpItem(const QString& uniqueId, WindowHandle sample,
+                                 const JumpItem& item) {
+  if (item.document) {
+    if (!item.path.isEmpty()) launchApp(uniqueId, sample, {item.path});
+    return;
+  }
+  guarded("jump task", [&] { pins_->runJumpTask(item); });
+}
+
 void TaskbarService::pinWindow(WindowHandle hwnd) {
   guarded("pin", [&] {
     const TaskbarWindow* w = window(hwnd);

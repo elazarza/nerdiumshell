@@ -522,6 +522,10 @@ Item {
                             anchors.fill: parent
                             enabled: root.dropTargets
                             onContainsDragChanged: root.dragsOver += containsDrag ? 1 : -1
+                            Component.onDestruction: {
+                                if (containsDrag)
+                                    root.dragsOver -= 1;
+                            }
                             onEntered: drag => {
                                 if (!drag.hasUrls) {
                                     drag.accepted = false;
@@ -561,10 +565,10 @@ Item {
                     function leftClick() {
                         const several = button.model.running && button.model.windowCount > 1;
                         if (several && (root.windowPicker || root.hoverPreview)) {
-                            // With hover previews a click leaves an open preview open, as Windows does.
+                            // A second click on the icon closes the previews again.
                             if (!button.pickerOpen)
                                 button.openPicker();
-                            else if (!root.hoverPreview)
+                            else
                                 button.picker.close();
                             return;
                         }
@@ -651,10 +655,26 @@ Item {
                             readonly property bool hovered: pickerHover.hovered
 
                             function reload() {
-                                picker.windows = buttons.windows(button.model.index);
+                                const next = buttons.windows(button.model.index);
+                                // The same windows: keep the cards (rebuilding them every second would
+                                // drop a hover or a drag on them).
+                                if (JSON.stringify(next) !== JSON.stringify(picker.windows))
+                                    picker.windows = next;
                                 if (picker.visible && picker.windows.length === 0)
                                     picker.close();
                             }
+
+                            // Whether the cursor is on the icon (its hit area) or on this popup, from the
+                            // cursor itself: a window that never takes the focus does not always hear the
+                            // mouse leave, and a click elsewhere must close it.
+                            function cursorNear() {
+                                const c = buttons.cursorPos();
+                                if (c.x >= picker.x && c.x < picker.x + picker.width && c.y >= picker.y && c.y < picker.y + picker.height)
+                                    return true;
+                                const o = hit.mapToGlobal(0, 0);
+                                return c.x >= o.x && c.x < o.x + hit.width && c.y >= o.y && c.y < o.y + hit.height;
+                            }
+                            property int awayTicks: 0
 
                             objectName: "taskbarPicker"
                             anchor.item: button
@@ -677,6 +697,25 @@ Item {
                                 repeat: true
                                 running: picker.visible
                                 onTriggered: picker.reload()
+                            }
+
+                            // A preview that does not take the focus closes once the cursor has been away
+                            // from the icon and the preview for a moment, or when the mouse is pressed
+                            // elsewhere (the cursor is away then too).
+                            Timer {
+                                interval: 120
+                                repeat: true
+                                running: picker.visible && !picker.takesFocus
+                                onRunningChanged: picker.awayTicks = 0
+                                onTriggered: {
+                                    if (picker.cursorNear() || root.dragsOver > 0) {
+                                        picker.awayTicks = 0;
+                                        return;
+                                    }
+                                    picker.awayTicks += 1;
+                                    if (picker.awayTicks >= 3)
+                                        picker.close();
+                                }
                             }
 
                             Connections {
@@ -815,11 +854,18 @@ Item {
                                         // A dragged file held on a preview brings that window up to
                                         // drop into; dropped here, it opens with the app.
                                         DropArea {
+                                            id: cardDrop
                                             anchors.fill: parent
                                             enabled: root.dropTargets
                                             onContainsDragChanged: {
                                                 root.dragsOver += containsDrag ? 1 : -1;
                                                 picker.dragCards += containsDrag ? 1 : -1;
+                                            }
+                                            Component.onDestruction: {
+                                                if (containsDrag) {
+                                                    root.dragsOver -= 1;
+                                                    picker.dragCards -= 1;
+                                                }
                                             }
                                             onEntered: drag => {
                                                 if (!drag.hasUrls) {
@@ -859,7 +905,8 @@ Item {
                         PopupWindow {
                             id: menu
 
-                            property var recentItems: []
+                            // The jump list: [{ title, items: [{ title, key, document, separator }] }].
+                            property var sections: []
 
                             objectName: "taskbarMenu"
                             anchor.item: button
@@ -868,45 +915,74 @@ Item {
                             onVisibleChanged: {
                                 root.openPopups += visible ? 1 : -1;
                                 if (visible)
-                                    menu.recentItems = buttons.recent(button.model.index, 8);
+                                    menu.sections = buttons.jumpList(button.model.index, 8);
                             }
                             Component.onDestruction: {
                                 if (visible)
                                     root.openPopups -= 1;
                             }
 
-                            Text {
-                                objectName: "taskbarMenuRecentTitle"
-                                visible: menu.recentItems.length > 0
-                                leftPadding: 8
-                                topPadding: 2
-                                bottomPadding: 2
-                                color: Theme.text
-                                opacity: 0.6
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.smallFontSize
-                                font.weight: Font.DemiBold
-                                text: "Recent"
-                            }
-
                             Repeater {
-                                model: menu.recentItems
+                                model: menu.sections
 
-                                delegate: MenuRow {
+                                delegate: Column {
+                                    id: section
+
                                     required property var modelData
 
-                                    objectName: "taskbarMenuRecent"
-                                    glyph: ""
-                                    text: modelData.title
-                                    onTriggered: {
-                                        menu.close();
-                                        buttons.openFiles(button.model.index, [modelData.path]);
+                                    objectName: "taskbarMenuSection"
+                                    spacing: 2
+
+                                    Text {
+                                        objectName: "taskbarMenuSectionTitle"
+                                        leftPadding: 8
+                                        topPadding: 4
+                                        bottomPadding: 2
+                                        color: Theme.text
+                                        opacity: 0.6
+                                        font.family: Theme.fontFamily
+                                        font.pixelSize: Theme.smallFontSize
+                                        font.weight: Font.DemiBold
+                                        text: section.modelData.title
+                                    }
+
+                                    Repeater {
+                                        model: section.modelData.items
+
+                                        delegate: Item {
+                                            id: entry
+
+                                            required property var modelData
+
+                                            width: root.menuWidth
+                                            height: entry.modelData.separator ? 9 : 30
+
+                                            Rectangle {
+                                                visible: entry.modelData.separator
+                                                anchors.centerIn: parent
+                                                width: parent.width - 16
+                                                height: 1
+                                                color: Theme.popupBorder
+                                            }
+
+                                            MenuRow {
+                                                objectName: "taskbarMenuJumpItem"
+                                                visible: !entry.modelData.separator
+                                                // A document, or a task (its own picture is not read yet).
+                                                glyph: entry.modelData.document ? "\uE8A5" : "\uE7C3"
+                                                text: entry.modelData.title
+                                                onTriggered: {
+                                                    menu.close();
+                                                    buttons.runJumpItem(button.model.index, entry.modelData.key);
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
 
                             Rectangle {
-                                visible: menu.recentItems.length > 0
+                                visible: menu.sections.length > 0
                                 width: root.menuWidth
                                 height: 1
                                 color: Theme.popupBorder

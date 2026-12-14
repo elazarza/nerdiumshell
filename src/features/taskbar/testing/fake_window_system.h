@@ -163,6 +163,13 @@ class FakePins final : public PinSupport {
                                 recent.begin() + std::min<size_t>(recent.size(), max));
     return out;
   }
+  JumpList jumpList(const QString& uniqueId, const QString& exePath, int) const override {
+    jumpAsks << uniqueId + QLatin1Char('|') + exePath;
+    return jump;
+  }
+  void runJumpTask(const JumpItem& item) override {
+    ranTasks << item.path + QLatin1Char(' ') + item.arguments;
+  }
   RecycleBinInfo recycleBinInfo() const override { return bin; }
   void emptyRecycleBin() override { ++emptied; }
   std::vector<QuickAccessFolder> quickAccessFolders() const override { return folders; }
@@ -179,6 +186,9 @@ class FakePins final : public PinSupport {
   QStringList launchedIds;  // the ids alone
   QStringList opened;       // "<id>|<file;file>|<shortcut>" per openFiles
   std::vector<RecentItem> recent;
+  JumpList jump;
+  mutable QStringList jumpAsks;  // "<id>|<exe>" per jumpList
+  QStringList ranTasks;          // "<path> <arguments>" per runJumpTask
   bool noShellIcon = false;
   std::optional<QString> toastPath;
   RecycleBinInfo bin;

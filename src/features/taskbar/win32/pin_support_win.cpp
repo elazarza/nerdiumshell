@@ -454,6 +454,47 @@ class Win32PinSupport final : public PinSupport {
     return result;
   }
 
+  JumpList jumpList(const QString& uniqueId, const QString& exePath, int maxRecent) const override {
+    const UniqueIdParts parts = parseUniqueId(uniqueId);
+    QStringList ids;
+    if (parts.type == QLatin1String("aumid")) ids << parts.value;
+    QString exe = exePath;
+    if (exe.isEmpty() && parts.type == QLatin1String("path")) exe = parts.value;
+    // File Explorer files its list under its AppUserModelID, whatever window it is.
+    if (parts.type == QLatin1String("explorer") ||
+        QFileInfo(exe).fileName().compare(QLatin1String("explorer.exe"), Qt::CaseInsensitive) ==
+            0) {
+      ids << QStringLiteral("Microsoft.Windows.Explorer");
+    }
+    ids << implicitAppIds(QDir::toNativeSeparators(exe), knownFolderIds());
+    JumpList list = readJumpList(ids, maxRecent);
+    // No recent files in the files, but the shell knows some (an AppUserModelID app).
+    bool hasRecent = false;
+    for (const JumpSection& section : list.sections) {
+      hasRecent = hasRecent || section.title == QLatin1String("Recent") ||
+                  section.title == QLatin1String("Frequent");
+    }
+    if (!hasRecent) {
+      JumpSection recent{QStringLiteral("Recent"), {}};
+      for (const RecentItem& found : recentItems(uniqueId, maxRecent)) {
+        JumpItem item;
+        item.title = found.title;
+        item.path = found.path;
+        item.document = true;
+        recent.items.push_back(item);
+      }
+      if (!recent.items.empty()) {
+        // Before the tasks, as the shell orders them.
+        auto at = list.sections.end();
+        if (!list.sections.empty() && list.sections.back().title == QLatin1String("Tasks")) --at;
+        list.sections.insert(at, std::move(recent));
+      }
+    }
+    return list;
+  }
+
+  void runJumpTask(const JumpItem& item) override { runJumpItem(item); }
+
   RecycleBinInfo recycleBinInfo() const override {
     SHQUERYRBINFO info = {};
     info.cbSize = sizeof(info);

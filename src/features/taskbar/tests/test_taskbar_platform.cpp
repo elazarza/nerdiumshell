@@ -3,6 +3,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QImage>
 #include <QJsonObject>
 #include <QPixmap>
@@ -10,10 +11,13 @@
 #include <QTemporaryDir>
 #include <QTest>
 #include <QTimer>
+#include <QtEndian>
 #include <atomic>
+#include <cstdio>
 #include <map>
 
 #include "features/taskbar/app_identity.h"
+#include "features/taskbar/jump_list.h"
 #include "features/taskbar/package_logo.h"
 #include "features/taskbar/pin_store.h"
 #include "features/taskbar/pin_support.h"
@@ -658,4 +662,138 @@ TEST(TaskbarIcons, SamePictureTellsARescaledCopyFromAnotherPicture) {
   EXPECT_FALSE(samePicture(own, draw(128, QColor(30, 120, 220), false)));
   EXPECT_FALSE(samePicture(own, draw(128, QColor(240, 200, 20), true)));
   EXPECT_FALSE(samePicture(own, IconBitmap{}));
+}
+
+TEST(JumpList, FileIdsAreTheShellsCrc64OfTheAppId) {
+  // File Explorer's, as every jump list tool knows it.
+  EXPECT_EQ(jumpListFileId(QStringLiteral("Microsoft.Windows.Explorer")),
+            QStringLiteral("f01b4d95cf55d32a"));
+  EXPECT_EQ(jumpListFileId(QStringLiteral("microsoft.windows.explorer")),
+            QStringLiteral("f01b4d95cf55d32a"));  // case does not matter
+}
+
+TEST(JumpList, AnAppWithoutAnIdIsFiledUnderItsPathOrItsKnownFolder) {
+  const std::vector<std::pair<QString, QString>> folders{
+      {QStringLiteral("C:\\Program Files (x86)"),
+       QStringLiteral("{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}")},
+      {QStringLiteral("C:\\Program Files"),
+       QStringLiteral("{6D809377-6AF0-444B-8957-A3773F02200E}")}};
+  EXPECT_EQ(
+      implicitAppIds(QStringLiteral("C:\\Program Files (x86)\\Tool\\tool.exe"), folders),
+      (QStringList{QStringLiteral("C:\\Program Files (x86)\\Tool\\tool.exe"),
+                   QStringLiteral("{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}\\Tool\\tool.exe")}));
+  EXPECT_EQ(implicitAppIds(QStringLiteral("D:\\apps\\a.exe"), folders),
+            (QStringList{QStringLiteral("D:\\apps\\a.exe")}));
+  EXPECT_TRUE(implicitAppIds(QString(), folders).isEmpty());
+}
+
+namespace {
+
+QByteArray u32(quint32 value) {
+  QByteArray bytes(4, '\0');
+  qToLittleEndian(value, bytes.data());
+  return bytes;
+}
+
+// A link for the fake reader: "L", its length byte, then the title.
+QByteArray fakeLink(const QString& title) {
+  const QByteArray clsid = QByteArray::fromHex("0114020000000000c000000000000046");
+  const QByteArray text = title.toUtf8();
+  return clsid + QByteArray("L") + char(text.size()) + text;
+}
+
+std::optional<std::pair<qsizetype, JumpItem>> readFakeLink(const QByteArray& data, qsizetype at) {
+  if (at + 2 > data.size() || data.at(at) != 'L') return std::nullopt;
+  const int length = static_cast<unsigned char>(data.at(at + 1));
+  JumpItem item;
+  item.title = QString::fromUtf8(data.mid(at + 2, length));
+  return std::make_pair(qsizetype(2 + length), item);
+}
+
+}  // namespace
+
+TEST(JumpList, CustomDestinationsGiveCategoriesKnownListsAndTasks) {
+  QByteArray file = u32(2) + u32(3) + u32(0);
+  // A custom category "Most visited" with two links.
+  const QString name = QStringLiteral("Most visited");
+  QByteArray named(2, '\0');
+  qToLittleEndian(static_cast<quint16>(name.size()), named.data());
+  for (const QChar ch : name) {
+    QByteArray unit(2, '\0');
+    qToLittleEndian(static_cast<quint16>(ch.unicode()), unit.data());
+    named += unit;
+  }
+  file += u32(0) + named + u32(2) + fakeLink(QStringLiteral("a")) + fakeLink(QStringLiteral("b")) +
+          u32(0xBABFFBAB);
+  file += u32(1) + u32(2) + u32(0xBABFFBAB);  // Recent goes here
+  file += u32(2) + u32(1) + fakeLink(QStringLiteral("New window")) + u32(0xBABFFBAB);
+  const auto categories = parseCustomDestinations(file, readFakeLink);
+  ASSERT_EQ(categories.size(), 3u);
+  EXPECT_EQ(categories[0].kind, CustomCategory::Kind::Custom);
+  EXPECT_EQ(categories[0].name, name);
+  ASSERT_EQ(categories[0].items.size(), 2u);
+  EXPECT_EQ(categories[0].items[1].title, QStringLiteral("b"));
+  EXPECT_EQ(categories[1].kind, CustomCategory::Kind::Known);
+  EXPECT_EQ(categories[1].known, 2);
+  EXPECT_EQ(categories[2].kind, CustomCategory::Kind::Tasks);
+  EXPECT_EQ(categories[2].items.front().title, QStringLiteral("New window"));
+
+  // Damage after the first category: what came before is kept.
+  QByteArray broken = file;
+  broken.truncate(file.indexOf(u32(1) + u32(2)) + 6);
+  EXPECT_EQ(parseCustomDestinations(broken, readFakeLink).size(), 1u);
+  EXPECT_TRUE(parseCustomDestinations(QByteArray("junk"), readFakeLink).empty());
+}
+
+TEST(JumpList, DestListEntriesGiveStreamPinAndPath) {
+  const auto entry = [](qint32 stream, qint32 pin, qint64 used, const QString& path) {
+    QByteArray bytes(130, '\0');
+    qToLittleEndian(stream, bytes.data() + 0x58);
+    qToLittleEndian(used, bytes.data() + 0x64);
+    qToLittleEndian(pin, bytes.data() + 0x6C);
+    qToLittleEndian(static_cast<quint16>(path.size()), bytes.data() + 0x80);
+    for (const QChar ch : path) {
+      QByteArray unit(2, '\0');
+      qToLittleEndian(static_cast<quint16>(ch.unicode()), unit.data());
+      bytes += unit;
+    }
+    return bytes + QByteArray(4, '\0');
+  };
+  QByteArray stream = u32(4) + u32(2) + QByteArray(24, '\0');
+  stream += entry(0x1a, -1, 200, QStringLiteral("C:\\docs\\a.txt"));
+  stream += entry(0x1b, 0, 100, QStringLiteral("C:\\docs\\pinned.txt"));
+  const auto entries = parseDestList(stream);
+  ASSERT_EQ(entries.size(), 2u);
+  EXPECT_EQ(entries[0].stream, 0x1a);
+  EXPECT_EQ(entries[0].pinOrder, -1);
+  EXPECT_EQ(entries[0].lastUsed, 200);
+  EXPECT_EQ(entries[0].path, QStringLiteral("C:\\docs\\a.txt"));
+  EXPECT_EQ(entries[1].pinOrder, 0);
+  // Windows 11 writes version 6 in the same layout.
+  QByteArray six = stream;
+  qToLittleEndian(quint32(6), six.data());
+  EXPECT_EQ(parseDestList(six).size(), 2u);
+  EXPECT_TRUE(parseDestList(u32(1) + u32(1)).empty());  // Windows 7's layout: not read
+}
+
+TEST(JumpList, DISABLED_ReadsTheJumpListsOfThisPc) {
+  // A manual check against the real files: --gtest_also_run_disabled_tests. WAKU_JUMP_IDS lists
+  // app ids or program paths, separated by semicolons.
+  const QStringList apps =
+      qEnvironmentVariable("WAKU_JUMP_IDS").split(QLatin1Char(';'), Qt::SkipEmptyParts);
+  const auto folders = knownFolderIds();
+  for (const QString& app : apps) {
+    QStringList ids{app};
+    if (app.contains(QLatin1Char('\\'))) ids = implicitAppIds(app, folders);
+    const JumpList list = readJumpList(ids, 5);
+    std::fprintf(stderr, "### %s\n", qPrintable(app));
+    for (const JumpSection& section : list.sections) {
+      std::fprintf(stderr, "  == %s\n", qPrintable(section.title));
+      for (const JumpItem& item : section.items) {
+        std::fprintf(stderr, "     %s%s | %s %s\n", item.separator ? "[sep] " : "",
+                     qPrintable(item.title), qPrintable(item.path),
+                     qPrintable(item.arguments.left(60)));
+      }
+    }
+  }
 }

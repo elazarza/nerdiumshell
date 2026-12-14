@@ -3,6 +3,7 @@
 #include <QtQml/qqmlregistration.h>
 
 #include <QAbstractListModel>
+#include <QPointF>
 #include <QPointer>
 #include <QString>
 #include <QStringList>
@@ -113,12 +114,19 @@ class TaskbarModel : public QAbstractListModel {
   Q_INVOKABLE void raise(int row);
   // The same for one window of a button, by handle (a drag held over its preview).
   Q_INVOKABLE void raiseWindow(qlonglong hwnd);
+  // The mouse cursor, in global logical coordinates (as a window's x and y).
+  Q_INVOKABLE QPointF cursorPos() const;
   // Starts the app of the button again (a new window), running or pinned.
   Q_INVOKABLE void launchNew(int row);
   // Opens files (file: URLs or paths, as a drop gives them) with the app of the button.
   Q_INVOKABLE void openFiles(int row, const QStringList& urls);
   // The documents in the app's jump list, recent first: [{ title, path }].
   Q_INVOKABLE QVariantList recent(int row, int max = 8);
+  // The app's jump list, as the Windows taskbar's right-click menu shows it: [{ title, items:
+  // [{ title, key, document, separator }] }] (pinned files, its categories, recent files, its
+  // tasks). runJumpItem(row, key) opens an item of the list last returned.
+  Q_INVOKABLE QVariantList jumpList(int row, int maxRecent = 8);
+  Q_INVOKABLE void runJumpItem(int row, int key);
   // The windows behind a button, for a window picker: [{ hwnd, title, active, minimized,
   // iconUrl }], in the order they appeared. Empty for a pinned app that does not run. Starts
   // loading the icons it does not have yet; ask again for the loaded ones.
@@ -135,6 +143,8 @@ class TaskbarModel : public QAbstractListModel {
   void countChanged();
 
  private:
+  std::vector<JumpItem> jumpItems_;  // the items of the last jumpList(), by key
+
   struct Row {
     QString key;
     QString uniqueId;

@@ -7,6 +7,7 @@
 #include <optional>
 #include <vector>
 
+#include "features/taskbar/jump_list.h"
 #include "features/taskbar/window_system.h"
 
 namespace waku::taskbar {
@@ -91,6 +92,13 @@ class PinSupport {
   // The documents in the app's jump list (IApplicationDocumentLists, recent first), at most `max`.
   // Only an app with an AppUserModelID ("aumid:" ids) has a list the shell can name.
   virtual std::vector<RecentItem> recentItems(const QString& uniqueId, int max) const = 0;
+  // The app's jump list as the Windows taskbar shows it (jump_list.h): pinned files, its own
+  // categories, recent files (at most `maxRecent`) and its tasks. `exePath` is its program, for
+  // apps filed under their path.
+  virtual JumpList jumpList(const QString& uniqueId, const QString& exePath,
+                            int maxRecent) const = 0;
+  // Runs a task of a jump list (documents open with the app through openFiles).
+  virtual void runJumpTask(const JumpItem& item) = 0;
   // SHQueryRecycleBinW over all bins.
   virtual RecycleBinInfo recycleBinInfo() const = 0;
   // SHEmptyRecycleBinW with its confirmation and progress UI; blocks, so call it off the GUI

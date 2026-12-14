@@ -1,5 +1,6 @@
 #include "features/taskbar/qml/taskbar_model.h"
 
+#include <QCursor>
 #include <QDebug>
 #include <QDir>
 #include <QUrl>
@@ -527,6 +528,8 @@ void TaskbarModel::raiseWindow(qlonglong hwnd) {
   if (service_ && handle != 0 && shownNow(handle)) service_->raise(handle);
 }
 
+QPointF TaskbarModel::cursorPos() const { return QCursor::pos(); }
+
 void TaskbarModel::launchNew(int row) {
   const Row* r = rowAt(row);
   if (r && service_) service_->launchApp(r->uniqueId, r->members.empty() ? 0 : r->members.front());
@@ -554,6 +557,37 @@ QVariantList TaskbarModel::recent(int row, int max) {
         QVariantMap{{QStringLiteral("title"), item.title}, {QStringLiteral("path"), item.path}});
   }
   return result;
+}
+
+QVariantList TaskbarModel::jumpList(int row, int maxRecent) {
+  QVariantList sections;
+  jumpItems_.clear();
+  const Row* r = rowAt(row);
+  if (!r || !service_) return sections;
+  const JumpList list =
+      service_->jumpList(r->uniqueId, r->members.empty() ? 0 : r->members.front(), maxRecent);
+  for (const JumpSection& section : list.sections) {
+    QVariantList items;
+    for (const JumpItem& item : section.items) {
+      items.append(QVariantMap{{QStringLiteral("title"), item.title},
+                               {QStringLiteral("key"), static_cast<int>(jumpItems_.size())},
+                               {QStringLiteral("document"), item.document},
+                               {QStringLiteral("separator"), item.separator}});
+      jumpItems_.push_back(item);
+    }
+    if (!items.isEmpty()) {
+      sections.append(
+          QVariantMap{{QStringLiteral("title"), section.title}, {QStringLiteral("items"), items}});
+    }
+  }
+  return sections;
+}
+
+void TaskbarModel::runJumpItem(int row, int key) {
+  const Row* r = rowAt(row);
+  if (!r || !service_ || key < 0 || key >= static_cast<int>(jumpItems_.size())) return;
+  service_->runJumpItem(r->uniqueId, r->members.empty() ? 0 : r->members.front(),
+                        jumpItems_[static_cast<size_t>(key)]);
 }
 
 void TaskbarModel::launch(int row) {
