@@ -396,7 +396,11 @@ JumpList TaskbarService::jumpList(const QString& uniqueId, WindowHandle sample,
   if (uniqueId.isEmpty()) return list;
   const TaskbarWindow* w = sample ? window(sample) : nullptr;
   const QString exe = w ? w->info.processPath : QString();
-  guarded("jump list", [&] { list = pins_->jumpList(uniqueId, exe, maxRecent); });
+  guarded("jump list", [&] {
+    QString shortcut = pinStore_->shortcutPath(uniqueId);
+    if (shortcut.isEmpty() && w) shortcut = pins_->resolveMetadata(w->info, uniqueId).shortcutPath;
+    list = pins_->jumpList(uniqueId, exe, shortcut, maxRecent);
+  });
   return list;
 }
 

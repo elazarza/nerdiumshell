@@ -1028,7 +1028,9 @@ TEST_F(TaskbarWidgetTest, TheMenuShowsTheJumpListAndStartsTheAppAgain) {
   ASSERT_TRUE(openMenu());
   QQuickWindow* menu = visibleWindow(QStringLiteral("taskbarMenu"));
   ASSERT_TRUE(QTest::qWaitForWindowExposed(menu));
-  EXPECT_EQ(pins_->jumpAsks.size(), 1);
+  // Asked with the window's program and the app's shortcut (FakePins resolves "<title>.lnk").
+  ASSERT_EQ(pins_->jumpAsks.size(), 1);
+  EXPECT_TRUE(pins_->jumpAsks.front().endsWith(QStringLiteral("|C:\\lnk\\One.lnk")));
   QQuickItem* task = itemNamed(menu, QStringLiteral("New incognito window"));
   ASSERT_NE(task, nullptr);
   ASSERT_NE(itemNamed(menu, QStringLiteral("notes.txt")), nullptr);

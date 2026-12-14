@@ -94,9 +94,10 @@ class PinSupport {
   virtual std::vector<RecentItem> recentItems(const QString& uniqueId, int max) const = 0;
   // The app's jump list as the Windows taskbar shows it (jump_list.h): pinned files, its own
   // categories, recent files (at most `maxRecent`) and its tasks. `exePath` is its program, for
-  // apps filed under their path.
+  // apps filed under their path; `shortcutPath` its Start menu shortcut, whose AppUserModelID an
+  // app that sets one only for its process (Visual Studio Code) files its list under.
   virtual JumpList jumpList(const QString& uniqueId, const QString& exePath,
-                            int maxRecent) const = 0;
+                            const QString& shortcutPath, int maxRecent) const = 0;
   // Runs a task of a jump list (documents open with the app through openFiles).
   virtual void runJumpTask(const JumpItem& item) = 0;
   // SHQueryRecycleBinW over all bins.

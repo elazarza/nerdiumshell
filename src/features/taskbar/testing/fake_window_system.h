@@ -163,8 +163,9 @@ class FakePins final : public PinSupport {
                                 recent.begin() + std::min<size_t>(recent.size(), max));
     return out;
   }
-  JumpList jumpList(const QString& uniqueId, const QString& exePath, int) const override {
-    jumpAsks << uniqueId + QLatin1Char('|') + exePath;
+  JumpList jumpList(const QString& uniqueId, const QString& exePath, const QString& shortcutPath,
+                    int) const override {
+    jumpAsks << uniqueId + QLatin1Char('|') + exePath + QLatin1Char('|') + shortcutPath;
     return jump;
   }
   void runJumpTask(const JumpItem& item) override {
@@ -187,7 +188,7 @@ class FakePins final : public PinSupport {
   QStringList opened;       // "<id>|<file;file>|<shortcut>" per openFiles
   std::vector<RecentItem> recent;
   JumpList jump;
-  mutable QStringList jumpAsks;  // "<id>|<exe>" per jumpList
+  mutable QStringList jumpAsks;  // "<id>|<exe>|<shortcut>" per jumpList
   QStringList ranTasks;          // "<path> <arguments>" per runJumpTask
   bool noShellIcon = false;
   std::optional<QString> toastPath;

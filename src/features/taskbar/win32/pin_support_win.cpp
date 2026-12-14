@@ -454,10 +454,16 @@ class Win32PinSupport final : public PinSupport {
     return result;
   }
 
-  JumpList jumpList(const QString& uniqueId, const QString& exePath, int maxRecent) const override {
+  JumpList jumpList(const QString& uniqueId, const QString& exePath, const QString& shortcutPath,
+                    int maxRecent) const override {
     const UniqueIdParts parts = parseUniqueId(uniqueId);
     QStringList ids;
     if (parts.type == QLatin1String("aumid")) ids << parts.value;
+    // The id on the app's shortcut: the one the shell files the list under when the app sets it
+    // for its process only (no window carries it).
+    if (!shortcutPath.isEmpty() && QFileInfo::exists(shortcutPath)) {
+      if (const auto id = shortcutAumid(shortcutPath); id && !ids.contains(*id)) ids << *id;
+    }
     QString exe = exePath;
     if (exe.isEmpty() && parts.type == QLatin1String("path")) exe = parts.value;
     // File Explorer files its list under its AppUserModelID, whatever window it is.
