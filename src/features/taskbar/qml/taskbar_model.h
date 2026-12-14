@@ -126,6 +126,8 @@ class TaskbarModel : public QAbstractListModel {
   // [{ title, key, document, separator }] }] (pinned files, its categories, recent files, its
   // tasks). runJumpItem(row, key) opens an item of the list last returned.
   Q_INVOKABLE QVariantList jumpList(int row, int maxRecent = 8);
+  // The app's name for the menu (its shortcut's, as the Windows taskbar shows it).
+  Q_INVOKABLE QString appName(int row) const;
   Q_INVOKABLE void runJumpItem(int row, int key);
   // The windows behind a button, for a window picker: [{ hwnd, title, active, minimized,
   // iconUrl }], in the order they appeared. Empty for a pinned app that does not run. Starts

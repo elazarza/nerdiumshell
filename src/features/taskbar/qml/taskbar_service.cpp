@@ -380,6 +380,16 @@ std::vector<RecentItem> TaskbarService::recentItems(const QString& uniqueId, int
   return items;
 }
 
+QString TaskbarService::appName(const QString& uniqueId, WindowHandle sample) const {
+  QString name = pinStore_->title(uniqueId);
+  const TaskbarWindow* w = sample ? window(sample) : nullptr;
+  if (name.isEmpty() && w) {
+    guarded("app name", [&] { name = pins_->resolveMetadata(w->info, uniqueId).title; });
+    if (name.isEmpty()) name = w->info.title;
+  }
+  return name;
+}
+
 JumpList TaskbarService::jumpList(const QString& uniqueId, WindowHandle sample,
                                   int maxRecent) const {
   JumpList list;

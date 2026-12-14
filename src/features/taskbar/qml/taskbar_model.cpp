@@ -583,6 +583,13 @@ QVariantList TaskbarModel::jumpList(int row, int maxRecent) {
   return sections;
 }
 
+QString TaskbarModel::appName(int row) const {
+  const Row* r = rowAt(row);
+  if (!r || !service_) return {};
+  const QString name = service_->appName(r->uniqueId, r->members.empty() ? 0 : r->members.front());
+  return name.isEmpty() ? r->title : name;
+}
+
 void TaskbarModel::runJumpItem(int row, int key) {
   const Row* r = rowAt(row);
   if (!r || !service_ || key < 0 || key >= static_cast<int>(jumpItems_.size())) return;

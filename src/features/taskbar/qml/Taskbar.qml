@@ -907,6 +907,7 @@ Item {
 
                             // The jump list: [{ title, items: [{ title, key, document, separator }] }].
                             property var sections: []
+                            property string appName: ""
 
                             objectName: "taskbarMenu"
                             anchor.item: button
@@ -914,8 +915,10 @@ Item {
                             spacing: 2
                             onVisibleChanged: {
                                 root.openPopups += visible ? 1 : -1;
-                                if (visible)
+                                if (visible) {
                                     menu.sections = buttons.jumpList(button.model.index, 8);
+                                    menu.appName = buttons.appName(button.model.index);
+                                }
                             }
                             Component.onDestruction: {
                                 if (visible)
@@ -968,8 +971,9 @@ Item {
                                             MenuRow {
                                                 objectName: "taskbarMenuJumpItem"
                                                 visible: !entry.modelData.separator
-                                                // A document, or a task (its own picture is not read yet).
-                                                glyph: entry.modelData.document ? "\uE8A5" : "\uE7C3"
+                                                                // A document, or a task: the app's picture, as Windows draws most.
+                                                glyph: "\uE8A5"
+                                                picture: entry.modelData.document ? "" : button.model.iconUrl
                                                 text: entry.modelData.title
                                                 onTriggered: {
                                                     menu.close();
@@ -991,7 +995,7 @@ Item {
                             MenuRow {
                                 objectName: "taskbarMenuOpen"
                                 picture: button.model.iconUrl
-                                text: button.model.title
+                                text: menu.appName !== "" ? menu.appName : button.model.title
                                 onTriggered: {
                                     menu.close();
                                     buttons.launchNew(button.model.index);

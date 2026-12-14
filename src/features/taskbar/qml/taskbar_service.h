@@ -154,6 +154,8 @@ class TaskbarService : public QObject {
   void launchApp(const QString& uniqueId, WindowHandle sample, const QStringList& files = {});
   // The documents in the app's jump list, recent first.
   std::vector<RecentItem> recentItems(const QString& uniqueId, int max) const;
+  // The app's name, as its Start menu shortcut has it (not a window title).
+  QString appName(const QString& uniqueId, WindowHandle sample) const;
   // The app's jump list; `sample` is one of its windows (0 for a pinned app that does not run).
   JumpList jumpList(const QString& uniqueId, WindowHandle sample, int maxRecent) const;
   // Runs an entry of it: a document opens with the app, a task runs.
