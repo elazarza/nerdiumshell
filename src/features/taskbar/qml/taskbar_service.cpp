@@ -301,8 +301,13 @@ void TaskbarService::activate(WindowHandle hwnd) {
   bringToForeground(hwnd);
 }
 
+void TaskbarService::raise(WindowHandle hwnd) {
+  if (isPseudo(hwnd)) return;
+  bringToForeground(hwnd, false);
+}
+
 // Port of TaskbarWidget::bringToForeground without the preview and flash timers.
-void TaskbarService::bringToForeground(WindowHandle hwnd) {
+void TaskbarService::bringToForeground(WindowHandle hwnd, bool minimizeWhenActive) {
   guarded("activate", [&] {
     if (!system_->isWindow(hwnd)) return;
     const auto [base, focusTarget] = system_->resolveBaseAndFocus(hwnd);
@@ -320,7 +325,7 @@ void TaskbarService::bringToForeground(WindowHandle hwnd) {
       return;
     }
     if (isActive) {
-      if (system_->canMinimize(hwnd)) system_->minimizeWindow(base);
+      if (minimizeWhenActive && system_->canMinimize(hwnd)) system_->minimizeWindow(base);
       return;
     }
     system_->showWindow(base);
@@ -353,6 +358,26 @@ void TaskbarService::launchPinned(const QString& uniqueId) {
     const PinMetadata metadata{pinStore_->title(uniqueId), pinStore_->shortcutPath(uniqueId)};
     pins_->launch(uniqueId, metadata, QString());
   });
+}
+
+void TaskbarService::launchApp(const QString& uniqueId, WindowHandle sample,
+                               const QStringList& files) {
+  if (uniqueId.isEmpty()) return;
+  guarded("launch", [&] {
+    PinMetadata metadata{pinStore_->title(uniqueId), pinStore_->shortcutPath(uniqueId)};
+    const TaskbarWindow* w = sample ? window(sample) : nullptr;
+    if (metadata.shortcutPath.isEmpty() && w) metadata = pins_->resolveMetadata(w->info, uniqueId);
+    if (files.isEmpty())
+      pins_->launch(uniqueId, metadata, QString());
+    else
+      pins_->openFiles(uniqueId, metadata, files);
+  });
+}
+
+std::vector<RecentItem> TaskbarService::recentItems(const QString& uniqueId, int max) const {
+  std::vector<RecentItem> items;
+  guarded("recent", [&] { items = pins_->recentItems(uniqueId, max); });
+  return items;
 }
 
 void TaskbarService::pinWindow(WindowHandle hwnd) {

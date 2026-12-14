@@ -14,7 +14,8 @@ import waku.services as S
 //
 // `hide` lists executable names whose icons are never shown. Windows' own battery, volume and
 // network icons are left out unless `showSystemIcons` is set. `iconsPerRow` is the width of the
-// popup grid. `collapsedText` and `expandedText` are the chevron's glyphs. `stateDir` moves the
+// popup grid. The chevron is a full-size chevron glyph (Theme.iconFont) pointing where the popup
+// opens; `collapsedText` and `expandedText`, when set, are drawn instead. `stateDir` moves the
 // pin state folder away from %LOCALAPPDATA%\waku (for tests). When the tray cannot be used the
 // widget says "tray unavailable" and hovering it shows why. On a panel docked to the left or right
 // edge the icons stack top to bottom.
@@ -29,8 +30,13 @@ Strip {
     property bool showSystemIcons: false
     property int pinModifier: Qt.ControlModifier
     property bool tooltip: true
-    property string collapsedText: "▾"
-    property string expandedText: "▴"
+    property string collapsedText: ""
+    property string expandedText: ""
+    // Segoe Fluent / MDL2 chevrons: up, down, left, right. The popup opens away from the panel's
+    // edge: up from a bottom bar (as the Windows taskbar's "^"), down from a top one.
+    readonly property int panelEdge: QsWindow.window !== null ? QsWindow.window.dockEdge : DockEdge.Bottom
+    readonly property string towardPopup: panelEdge === DockEdge.Top ? "\uE70D" : panelEdge === DockEdge.Left ? "\uE76C" : panelEdge === DockEdge.Right ? "\uE76B" : "\uE70E"
+    readonly property string awayFromPopup: panelEdge === DockEdge.Top ? "\uE70E" : panelEdge === DockEdge.Left ? "\uE76B" : panelEdge === DockEdge.Right ? "\uE76C" : "\uE70D"
     property string stateDir: ""
 
     // Icons currently shown (not hidden by their program) on each side.
@@ -116,6 +122,7 @@ Strip {
         objectName: "trayChevron"
         visible: root.showUnpinned && root.unpinnedInPopup && root.shownUnpinned > 0
         text: overflow.visible ? root.expandedText : root.collapsedText
+        icon: root.collapsedText !== "" ? "" : (overflow.visible ? root.awayFromPopup : root.towardPopup)
         tooltip: "Hidden icons"
 
         onClicked: overflow.toggle()

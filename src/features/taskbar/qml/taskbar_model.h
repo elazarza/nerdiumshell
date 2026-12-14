@@ -108,6 +108,15 @@ class TaskbarModel : public QAbstractListModel {
   Q_INVOKABLE void togglePin(int row);
   // Starts the pinned app of the button.
   Q_INVOKABLE void launch(int row);
+  // Brings the window of the button up (the active one of a group, else its first) without ever
+  // minimising it: a file dragged and held over the button.
+  Q_INVOKABLE void raise(int row);
+  // Starts the app of the button again (a new window), running or pinned.
+  Q_INVOKABLE void launchNew(int row);
+  // Opens files (file: URLs or paths, as a drop gives them) with the app of the button.
+  Q_INVOKABLE void openFiles(int row, const QStringList& urls);
+  // The documents in the app's jump list, recent first: [{ title, path }].
+  Q_INVOKABLE QVariantList recent(int row, int max = 8);
   // The windows behind a button, for a window picker: [{ hwnd, title, active, minimized,
   // iconUrl }], in the order they appeared. Empty for a pinned app that does not run. Starts
   // loading the icons it does not have yet; ask again for the loaded ones.

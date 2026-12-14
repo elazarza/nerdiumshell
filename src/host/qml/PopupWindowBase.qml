@@ -13,6 +13,9 @@ Window {
     // the screen edge.
     property real gap: Theme.popupGap
     property real margin: 8
+    // False: the popup never takes the focus (a hover preview over the window you work in); it
+    // then closes only through close(), a click in the panel or another popup logic.
+    property bool takesFocus: true
     // Quickshell's size properties: when set (0 or more) they size the window; unset (-1), the content does.
     property real implicitWidth: -1
     property real implicitHeight: -1
@@ -89,7 +92,7 @@ Window {
             open();
     }
 
-    flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+    flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | (takesFocus ? 0 : Qt.WindowDoesNotAcceptFocus)
     color: "transparent"
     screen: anchor.item && bar ? screenOf(anchor.item) : null
     width: implicitWidth >= 0 ? implicitWidth : contentWidth
@@ -137,7 +140,8 @@ Window {
                 reposition();
             if (shellWindow && shellWindow.host)
                 shellWindow.host.decorate(popup, shellWindow.backdrop);
-            requestActivate();
+            if (takesFocus)
+                requestActivate();
             opened();
         } else {
             closedAt = Date.now();

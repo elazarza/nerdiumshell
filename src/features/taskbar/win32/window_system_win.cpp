@@ -15,7 +15,9 @@
 #include <vector>
 
 #include "features/taskbar/app_identity.h"
+#include "features/taskbar/package_logo.h"
 #include "features/taskbar/pin_support.h"
+#include "features/taskbar/taskbar_icons.h"
 #include "features/taskbar/window_system.h"
 #include "kernel/win32/com_scope.h"
 
@@ -275,15 +277,26 @@ class Win32WindowSystem final : public WindowSystem {
     bool answered = true;
     IconBitmap own = ownIcon(hwnd, answered);
     IconBitmap image;
-    if (!own.isNull() && own.width >= size) image = std::move(own);
+    const WindowInfo info = query(handle);
+    const auto aumid = aumidForWindow(handle, info.pid);
+    // Only Store app IDs (Family!App) give the real icon, their exe has a generic one.
+    const bool store = aumid && aumid->contains(QLatin1Char('!'));
+    // A Store app as the Windows taskbar draws it: its package logo for a dark surface, not the
+    // window's own icon (often a dark mark meant for a light title bar).
+    if (store) image = packageLogo(*aumid, size);
+    if (image.isNull() && !own.isNull() && own.width >= size) image = std::move(own);
 
     if (image.isNull()) {
-      const WindowInfo info = query(handle);
-      const auto aumid = aumidForWindow(handle, info.pid);
-      // Only Store app IDs (Family!App) give the real icon, their exe has a generic one.
-      if (aumid && aumid->contains(QLatin1Char('!')))
-        image = shellIcon(QStringLiteral("shell:AppsFolder\\") + *aumid, size);
-      if (image.isNull() && !info.processPath.isEmpty()) image = shellIcon(info.processPath, size);
+      IconBitmap app;
+      if (store) app = shellIcon(QStringLiteral("shell:AppsFolder\\") + *aumid, size);
+      if (app.isNull() && !info.processPath.isEmpty()) app = shellIcon(info.processPath, size);
+      // The window's own icon is small (WM_GETICON gives 32 px or so) and blurs when a dock
+      // magnifies it; its program file holds the same picture large. A different picture is the
+      // window's own (a folder in File Explorer, a web app in a browser) and stays.
+      if (!own.isNull() && (app.isNull() || !samePicture(own, app)))
+        image = std::move(own);
+      else
+        image = std::move(app);
     }
     if (image.isNull()) {
       // The window class' small and big icons, the larger one wins.

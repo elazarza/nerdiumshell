@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QString>
+#include <QStringList>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -42,6 +43,12 @@ struct QuickAccessFolder {
   QString path;
 };
 
+// A document in an app's jump list.
+struct RecentItem {
+  QString title;
+  QString path;
+};
+
 struct ShortcutInfo {
   QString target;
   QString arguments;
@@ -76,6 +83,14 @@ class PinSupport {
   // PinManager.launch_pinned_app.
   virtual void launch(const QString& uniqueId, const PinMetadata& metadata,
                       const QString& extraArguments) = 0;
+  // Opens `files` (paths) with the app: a Store app through its file activation
+  // (IApplicationActivationManager), any other app started again with the quoted paths after its
+  // own arguments.
+  virtual void openFiles(const QString& uniqueId, const PinMetadata& metadata,
+                         const QStringList& files) = 0;
+  // The documents in the app's jump list (IApplicationDocumentLists, recent first), at most `max`.
+  // Only an app with an AppUserModelID ("aumid:" ids) has a list the shell can name.
+  virtual std::vector<RecentItem> recentItems(const QString& uniqueId, int max) const = 0;
   // SHQueryRecycleBinW over all bins.
   virtual RecycleBinInfo recycleBinInfo() const = 0;
   // SHEmptyRecycleBinW with its confirmation and progress UI; blocks, so call it off the GUI

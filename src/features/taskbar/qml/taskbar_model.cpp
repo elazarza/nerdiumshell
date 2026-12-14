@@ -2,6 +2,7 @@
 
 #include <QDebug>
 #include <QDir>
+#include <QUrl>
 #include <QVariantMap>
 #include <algorithm>
 #include <exception>
@@ -508,6 +509,46 @@ void TaskbarModel::activateWindow(qlonglong hwnd) {
 void TaskbarModel::closeWindowHandle(qlonglong hwnd) {
   const auto handle = static_cast<WindowHandle>(hwnd);
   if (service_ && handle != 0 && shownNow(handle)) service_->closeWindow(handle);
+}
+
+void TaskbarModel::raise(int row) {
+  const Row* r = rowAt(row);
+  if (!r || !service_ || r->members.empty()) return;
+  WindowHandle target = r->members.front();
+  for (WindowHandle hwnd : r->members) {
+    const TaskbarWindow* w = service_->window(hwnd);
+    if (w && w->info.isActive) target = hwnd;
+  }
+  service_->raise(target);
+}
+
+void TaskbarModel::launchNew(int row) {
+  const Row* r = rowAt(row);
+  if (r && service_) service_->launchApp(r->uniqueId, r->members.empty() ? 0 : r->members.front());
+}
+
+void TaskbarModel::openFiles(int row, const QStringList& urls) {
+  const Row* r = rowAt(row);
+  if (!r || !service_) return;
+  QStringList files;
+  for (const QString& text : urls) {
+    const QUrl url(text);
+    const QString path = url.isLocalFile() ? url.toLocalFile() : text;
+    if (!path.isEmpty() && !path.contains(QLatin1String("://"))) files << path;
+  }
+  if (!files.isEmpty())
+    service_->launchApp(r->uniqueId, r->members.empty() ? 0 : r->members.front(), files);
+}
+
+QVariantList TaskbarModel::recent(int row, int max) {
+  QVariantList result;
+  const Row* r = rowAt(row);
+  if (!r || !service_) return result;
+  for (const RecentItem& item : service_->recentItems(r->uniqueId, max)) {
+    result.append(
+        QVariantMap{{QStringLiteral("title"), item.title}, {QStringLiteral("path"), item.path}});
+  }
+  return result;
 }
 
 void TaskbarModel::launch(int row) {

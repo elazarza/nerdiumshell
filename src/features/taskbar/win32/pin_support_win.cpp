@@ -22,6 +22,7 @@
 #include <utility>
 
 #include "features/taskbar/app_identity.h"
+#include "features/taskbar/package_logo.h"
 #include "kernel/win32/com_scope.h"
 #include "kernel/win32/environment.h"
 
@@ -91,6 +92,75 @@ std::optional<QString> shortcutAumid(const QString& path) {
   }
   link->Release();
   return result;
+}
+
+// Opens `files` with a Store app (ActivateForFile), as File Explorer's "Open with" does.
+bool activateForFiles(const QString& aumid, const QStringList& files) {
+  const kernel::ComScope com(kernel::ComApartment::MultiThreaded);
+  std::vector<PIDLIST_ABSOLUTE> pidls;
+  for (const QString& file : files) {
+    PIDLIST_ABSOLUTE pidl = nullptr;
+    if (SUCCEEDED(
+            SHParseDisplayName(wide(QDir::toNativeSeparators(file)), nullptr, &pidl, 0, nullptr)) &&
+        pidl) {
+      pidls.push_back(pidl);
+    }
+  }
+  bool ok = false;
+  IShellItemArray* array = nullptr;
+  if (!pidls.empty() &&
+      SUCCEEDED(SHCreateShellItemArrayFromIDLists(static_cast<UINT>(pidls.size()),
+                                                  const_cast<PCIDLIST_ABSOLUTE_ARRAY>(pidls.data()),
+                                                  &array)) &&
+      array) {
+    IApplicationActivationManager* manager = nullptr;
+    if (SUCCEEDED(CoCreateInstance(CLSID_ApplicationActivationManager, nullptr, CLSCTX_LOCAL_SERVER,
+                                   IID_PPV_ARGS(&manager))) &&
+        manager) {
+      DWORD pid = 0;
+      ok = SUCCEEDED(manager->ActivateForFile(wide(aumid), array, L"open", &pid));
+      manager->Release();
+    }
+    array->Release();
+  }
+  for (PIDLIST_ABSOLUTE pidl : pidls) CoTaskMemFree(pidl);
+  return ok;
+}
+
+// One entry of a jump list: a shell item (a file) or a shell link (its target and description).
+std::optional<RecentItem> recentItem(IObjectArray* items, UINT index) {
+  IShellItem* item = nullptr;
+  if (SUCCEEDED(items->GetAt(index, IID_PPV_ARGS(&item))) && item) {
+    RecentItem result;
+    PWSTR text = nullptr;
+    if (SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &text)) && text) {
+      result.path = QString::fromWCharArray(text);
+      CoTaskMemFree(text);
+    }
+    if (SUCCEEDED(item->GetDisplayName(SIGDN_NORMALDISPLAY, &text)) && text) {
+      result.title = QString::fromWCharArray(text);
+      CoTaskMemFree(text);
+    }
+    item->Release();
+    if (result.path.isEmpty()) return std::nullopt;
+    if (result.title.isEmpty()) result.title = QFileInfo(result.path).fileName();
+    return result;
+  }
+  IShellLinkW* link = nullptr;
+  if (SUCCEEDED(items->GetAt(index, IID_PPV_ARGS(&link))) && link) {
+    RecentItem result;
+    wchar_t buffer[MAX_PATH * 2] = {};
+    if (SUCCEEDED(link->GetPath(buffer, static_cast<int>(std::size(buffer)), nullptr, 0)))
+      result.path = QString::fromWCharArray(buffer);
+    buffer[0] = L'\0';
+    if (SUCCEEDED(link->GetDescription(buffer, static_cast<int>(std::size(buffer)))))
+      result.title = QString::fromWCharArray(buffer);
+    link->Release();
+    if (result.path.isEmpty()) return std::nullopt;
+    if (result.title.isEmpty()) result.title = QFileInfo(result.path).fileName();
+    return result;
+  }
+  return std::nullopt;
 }
 
 std::optional<QString> appNameFromAumid(const QString& aumid) {
@@ -223,8 +293,10 @@ class Win32PinSupport final : public PinSupport {
                         int size) const override {
     const UniqueIdParts parts = parseUniqueId(uniqueId);
     const kernel::ComScope com(kernel::ComApartment::MultiThreaded);
-    if (parts.type == QLatin1String("aumid"))
+    if (parts.type == QLatin1String("aumid")) {
+      if (IconBitmap logo = packageLogo(parts.value, size); !logo.isNull()) return logo;
       return shellItemIcon(QStringLiteral("shell:AppsFolder\\") + parts.value, size);
+    }
     if (!metadata.shortcutPath.isEmpty() && QFileInfo(metadata.shortcutPath).isFile())
       return shortcutIcon(metadata.shortcutPath, size);
     if (parts.type == QLatin1String("explorer")) return shellItemIcon(parts.value, size);
@@ -339,6 +411,47 @@ class Win32PinSupport final : public PinSupport {
                    workingDirectory)) {
       qWarning().noquote() << "Taskbar: failed to launch" << target;
     }
+  }
+
+  void openFiles(const QString& uniqueId, const PinMetadata& metadata,
+                 const QStringList& files) override {
+    if (files.isEmpty()) return;
+    const UniqueIdParts parts = parseUniqueId(uniqueId);
+    // A Store app (Family!App) takes files through its file activation, not a command line.
+    if (parts.type == QLatin1String("aumid") && parts.value.contains(QLatin1Char('!')) &&
+        metadata.shortcutPath.isEmpty() && activateForFiles(parts.value, files)) {
+      return;
+    }
+    QStringList quoted;
+    for (const QString& file : files)
+      quoted << QLatin1Char('"') + QDir::toNativeSeparators(file) + QLatin1Char('"');
+    launch(uniqueId, metadata, quoted.join(QLatin1Char(' ')));
+  }
+
+  std::vector<RecentItem> recentItems(const QString& uniqueId, int max) const override {
+    std::vector<RecentItem> result;
+    const UniqueIdParts parts = parseUniqueId(uniqueId);
+    if (parts.type != QLatin1String("aumid") || parts.value.isEmpty() || max <= 0) return result;
+    const kernel::ComScope com(kernel::ComApartment::MultiThreaded);
+    IApplicationDocumentLists* lists = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_ApplicationDocumentLists, nullptr, CLSCTX_INPROC_SERVER,
+                                IID_PPV_ARGS(&lists))) ||
+        !lists) {
+      return result;
+    }
+    IObjectArray* items = nullptr;
+    if (SUCCEEDED(lists->SetAppID(wide(parts.value))) &&
+        SUCCEEDED(lists->GetList(ADLT_RECENT, static_cast<UINT>(max), IID_PPV_ARGS(&items))) &&
+        items) {
+      UINT count = 0;
+      items->GetCount(&count);
+      for (UINT i = 0; i < count && static_cast<int>(result.size()) < max; ++i) {
+        if (auto item = recentItem(items, i)) result.push_back(std::move(*item));
+      }
+      items->Release();
+    }
+    lists->Release();
+    return result;
   }
 
   RecycleBinInfo recycleBinInfo() const override {

@@ -124,7 +124,9 @@ class TaskbarService : public QObject {
   const std::shared_ptr<WindowSystem>& system() const { return system_; }
 
   // --- icons
-  static constexpr int kIconSize = 32;
+  // Large enough for a dock icon magnified on a high-DPI screen (40 px x 1.5 x 150 %); the widgets
+  // draw it smaller with mipmaps.
+  static constexpr int kIconSize = 128;
   // The icon of a window, or of a pinned app that does not run when `key` is a pseudo handle;
   // null while it loads (asynchronous loads bump the revision and emit changed()).
   // GUI thread only (it starts loads); TaskbarModel calls it for every row.
@@ -140,10 +142,18 @@ class TaskbarService : public QObject {
   // --- actions (nothing here throws)
   // Focus: restore when minimised, minimise when already active, else bring to the front.
   void activate(WindowHandle hwnd);
+  // Brings the window up (restored when minimised) and never minimises it: a drag held over its
+  // button.
+  void raise(WindowHandle hwnd);
   // The window after the active one among `members` (the first when none is active).
   void cycle(const std::vector<WindowHandle>& members);
   void closeWindow(WindowHandle hwnd);
   void launchPinned(const QString& uniqueId);
+  // Starts the app `uniqueId` again (a new window), with `files` to open when given. `sample` is
+  // one of its windows (0 for a pinned app that does not run), for finding how to start it.
+  void launchApp(const QString& uniqueId, WindowHandle sample, const QStringList& files = {});
+  // The documents in the app's jump list, recent first.
+  std::vector<RecentItem> recentItems(const QString& uniqueId, int max) const;
   // Pins the app of this window after the existing pinned apps.
   void pinWindow(WindowHandle hwnd);
   void unpinApp(const QString& uniqueId);
@@ -164,7 +174,7 @@ class TaskbarService : public QObject {
   void onIconsChanged();
   void scheduleChanged();
   TaskbarWindow* find(WindowHandle hwnd);
-  void bringToForeground(WindowHandle hwnd);
+  void bringToForeground(WindowHandle hwnd, bool minimizeWhenActive = true);
 
   struct IconEntry {
     QImage image;

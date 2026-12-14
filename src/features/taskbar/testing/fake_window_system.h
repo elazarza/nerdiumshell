@@ -7,6 +7,7 @@
 #include <QRect>
 #include <QString>
 #include <QStringList>
+#include <algorithm>
 #include <atomic>
 #include <functional>
 #include <map>
@@ -152,6 +153,16 @@ class FakePins final : public PinSupport {
     launchedIds << uniqueId;
     launches << uniqueId + QLatin1Char('|') + extra + QLatin1Char('|') + metadata.shortcutPath;
   }
+  void openFiles(const QString& uniqueId, const PinMetadata& metadata,
+                 const QStringList& files) override {
+    opened << uniqueId + QLatin1Char('|') + files.join(QLatin1Char(';')) + QLatin1Char('|') +
+                  metadata.shortcutPath;
+  }
+  std::vector<RecentItem> recentItems(const QString&, int max) const override {
+    std::vector<RecentItem> out(recent.begin(),
+                                recent.begin() + std::min<size_t>(recent.size(), max));
+    return out;
+  }
   RecycleBinInfo recycleBinInfo() const override { return bin; }
   void emptyRecycleBin() override { ++emptied; }
   std::vector<QuickAccessFolder> quickAccessFolders() const override { return folders; }
@@ -166,6 +177,8 @@ class FakePins final : public PinSupport {
   mutable QStringList iconLoads;
   QStringList launches;     // "<id>|<extra>|<shortcut>" per launch
   QStringList launchedIds;  // the ids alone
+  QStringList opened;       // "<id>|<file;file>|<shortcut>" per openFiles
+  std::vector<RecentItem> recent;
   bool noShellIcon = false;
   std::optional<QString> toastPath;
   RecycleBinInfo bin;

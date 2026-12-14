@@ -12,7 +12,8 @@ import waku.services as S
 // unpin, move left, move right, refresh); a plain right click still goes to the program.
 //
 // `model` is the row of the icon (roles of TrayIconModel); `pins` is the TrayPins that owns its
-// place; `activated` is emitted after a click that went to the program.
+// place; `activated` is emitted after a click that went to the program (after a left click, once
+// the double-click time has passed without a second click).
 Item {
     id: root
 
@@ -82,11 +83,22 @@ Item {
                 // The release of the double click: the service swallows it, which also clears the
                 // flag so that the next real click is not swallowed.
                 S.Systray.click(root.model.id, Qt.LeftButton);
+                settle.stop();
+                root.activated();
             } else {
                 S.Systray.click(root.model.id, Qt.LeftButton);
+                // `activated` closes the hidden-icons popup: wait out the double-click time first,
+                // or the second click of a double click (which opens many programs, FortiClient's
+                // console for one) would find the popup gone.
+                settle.restart();
             }
-            root.activated();
         }
+    }
+
+    Timer {
+        id: settle
+        interval: Qt.styleHints.mouseDoubleClickInterval + 50
+        onTriggered: root.activated()
     }
 
     TapHandler {

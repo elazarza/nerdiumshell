@@ -53,11 +53,12 @@ Variants {
 
         required property ShellScreen modelData
 
-        // While the cursor is on the dock; it stays out for a moment after the cursor leaves. Set
-        // only from here and the timer, never from a binding on `hovering`: a hover that drops for
-        // a frame (a tooltip window, the mask catching up) must not start the slide away, or the
-        // dock dips and comes back under the cursor.
-        readonly property bool hovering: hover.hovered
+        // While the cursor is on the dock, in one of its previews or menus, or a dragged file is
+        // over it (a drag that reaches the edge brings a hidden dock out); it stays out for a
+        // moment after. `revealed` is set only from here and the timer, never from a binding on
+        // `hovering`: a hover that drops for a frame (a tooltip window, the mask catching up) must
+        // not start the slide away, or the dock dips and comes back under the cursor.
+        readonly property bool hovering: hover.hovered || taskbar.holding || dragOver.containsDrag
         property bool revealed: false
         // screenFullscreen: a maximised or fullscreen window in front on this screen (the host checks
         // every half second).
@@ -115,6 +116,17 @@ Variants {
 
             HoverHandler {
                 id: hover
+            }
+
+            // A file dragged from File Explorer to the edge or over the dock: the dock comes out
+            // (the icons take the drop themselves; this one only watches).
+            DropArea {
+                id: dragOver
+                anchors.fill: parent
+                enabled: dock.conf.dropFiles !== false
+                onDropped: dropEvent => {
+                    dropEvent.accepted = false;
+                }
             }
 
             Rectangle {
@@ -243,6 +255,9 @@ Variants {
                         indicatorDot: true
                         idleOpacity: 1.0
                         buttonBackgrounds: false
+                        dimInactive: dock.conf.dimInactive !== false
+                        hoverPreview: dock.conf.previews !== false
+                        dropTargets: dock.conf.dropFiles !== false
                         buttonBorder: 0
                         buttonPadding: 5
                         activePadding: 5

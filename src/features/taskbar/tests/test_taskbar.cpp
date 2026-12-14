@@ -584,6 +584,63 @@ TEST(TaskbarModel, APinnedAppThatIsNotRunningLaunchesOnClick) {
   EXPECT_TRUE(f.system->log.isEmpty());
 }
 
+TEST(TaskbarModel, RaiseBringsAWindowUpButNeverMinimisesIt) {
+  Fixture f;
+  f.system->add(kFirst, QStringLiteral("Editor"), QStringLiteral("editor"));
+  f.system->add(kSecond, QStringLiteral("Viewer"), QStringLiteral("viewer"));
+  f.system->foreground = kFirst;
+  f.start();
+  ASSERT_EQ(f.rows(), 2);
+  ASSERT_TRUE(f.at(0, TaskbarModel::ActiveRole).toBool());
+  f.model.raise(0);  // already in front: left alone (a click would minimise it)
+  EXPECT_TRUE(f.system->log.isEmpty());
+  f.model.raise(1);
+  EXPECT_EQ(f.system->log,
+            (QStringList{QStringLiteral("show 102"), QStringLiteral("foreground 102")}));
+}
+
+TEST(TaskbarModel, LaunchNewStartsTheAppOfARunningOrPinnedButton) {
+  Fixture f;
+  writePins(pinFileIn(f.dir), {QStringLiteral("x")});
+  f.system->add(kFirst, QStringLiteral("Editor"), QStringLiteral("editor"));
+  f.start();
+  ASSERT_EQ(f.rows(), 2);
+  f.model.launchNew(0);
+  f.model.launchNew(1);
+  // The running app is found through its window (FakePins resolves "<title>.lnk").
+  EXPECT_EQ(f.pins->launches,
+            (QStringList{QStringLiteral("x||"), QStringLiteral("editor||C:\\lnk\\Editor.lnk")}));
+  EXPECT_TRUE(f.system->log.isEmpty());
+}
+
+TEST(TaskbarModel, DroppedFilesOpenWithTheAppOfTheButton) {
+  Fixture f;
+  f.system->add(kFirst, QStringLiteral("Editor"), QStringLiteral("editor"));
+  f.start();
+  ASSERT_EQ(f.rows(), 1);
+  f.model.openFiles(0, {QStringLiteral("file:///C:/docs/a b.txt"), QStringLiteral("C:/docs/c.md"),
+                        QStringLiteral("https://example.com/page")});
+  ASSERT_EQ(f.pins->opened.size(), 1);
+  EXPECT_EQ(f.pins->opened.front(),
+            QStringLiteral("editor|C:/docs/a b.txt;C:/docs/c.md|C:\\lnk\\Editor.lnk"));
+  // Nothing that is a file: nothing opens.
+  f.model.openFiles(0, {QStringLiteral("https://example.com")});
+  EXPECT_EQ(f.pins->opened.size(), 1);
+}
+
+TEST(TaskbarModel, RecentListsTheJumpListOfTheApp) {
+  Fixture f;
+  f.pins->recent = {{QStringLiteral("a.txt"), QStringLiteral("C:\\a.txt")},
+                    {QStringLiteral("b.txt"), QStringLiteral("C:\\b.txt")}};
+  f.system->add(kFirst, QStringLiteral("Editor"), QStringLiteral("editor"));
+  f.start();
+  const QVariantList items = f.model.recent(0, 1);
+  ASSERT_EQ(items.size(), 1);
+  EXPECT_EQ(items.front().toMap().value(QStringLiteral("path")).toString(),
+            QStringLiteral("C:\\a.txt"));
+  EXPECT_TRUE(f.model.recent(5).isEmpty());
+}
+
 TEST(TaskbarModel, APinnedAppTakesTheSlotOfItsWindowWhenItStarts) {
   Fixture f;
   writePins(pinFileIn(f.dir), {QStringLiteral("app")});
@@ -879,4 +936,72 @@ TEST(TaskbarModel, RowsCarryTheExeClassHandleAndMonitorOfTheirWindow) {
   const QHash<int, QByteArray> names = f.model.roleNames();
   EXPECT_EQ(names.value(TaskbarModel::ExeRole), QByteArray("exe"));
   EXPECT_EQ(names.value(TaskbarModel::MonitorHandleRole), QByteArray("monitorHandle"));
+}
+
+TEST_F(TaskbarWidgetTest, RestingOnAnIconShowsItsWindowsWithoutTakingTheFocus) {
+  system_->add(kFirst, QStringLiteral("One"), QStringLiteral("a"));
+  Harness h;
+  ASSERT_TRUE(start(h, QStringLiteral("hoverPreview: true; previewDelay: 50")));
+  ASSERT_TRUE(waitFor(h, QStringLiteral("taskbarButton-w:101")));
+  // Qt drops a pointer move that does not change the position: somewhere else first.
+  QTest::mouseMove(h.window(), QPoint(h.window()->width() - 5, h.window()->height() - 3));
+  QTest::mouseMove(h.window(), centerIn(h.window(), QStringLiteral("taskbarButton-w:101")));
+  ASSERT_TRUE(
+      QTest::qWaitFor([&] { return visibleWindow(QStringLiteral("taskbarPicker")); }, 2000));
+  QQuickWindow* preview = visibleWindow(QStringLiteral("taskbarPicker"));
+  EXPECT_TRUE(preview->flags().testFlag(Qt::WindowDoesNotAcceptFocus));
+  EXPECT_TRUE(system_->log.isEmpty());  // looking is not activating
+  // The cursor away from the icon (and not in the preview): the preview goes.
+  QTest::mouseMove(h.window(), QPoint(h.window()->width() - 2, 2));
+  EXPECT_TRUE(QTest::qWaitFor(
+      [&] { return visibleWindow(QStringLiteral("taskbarPicker")) == nullptr; }, 2000));
+}
+
+TEST_F(TaskbarWidgetTest, TheMenuListsRecentFilesAndStartsTheAppAgain) {
+  pins_->recent = {{QStringLiteral("notes.txt"), QStringLiteral("C:\\notes.txt")}};
+  system_->add(kFirst, QStringLiteral("One"), QStringLiteral("a"));
+  Harness h;
+  ASSERT_TRUE(start(h));
+  ASSERT_TRUE(waitFor(h, QStringLiteral("taskbarButton-w:101")));
+  const auto openMenu = [&] {
+    QTest::mouseClick(h.window(), Qt::RightButton, Qt::NoModifier,
+                      centerIn(h.window(), QStringLiteral("taskbarButton-w:101")));
+    return QTest::qWaitFor([&] { return visibleWindow(QStringLiteral("taskbarMenu")); }, 2000);
+  };
+  ASSERT_TRUE(openMenu());
+  QQuickWindow* menu = visibleWindow(QStringLiteral("taskbarMenu"));
+  ASSERT_TRUE(QTest::qWaitForWindowExposed(menu));
+  QQuickItem* recent = findItem(menu, QStringLiteral("taskbarMenuRecent"));
+  ASSERT_NE(recent, nullptr);
+  EXPECT_EQ(recent->property("text").toString(), QStringLiteral("notes.txt"));
+  EXPECT_EQ(findItem(menu, QStringLiteral("taskbarMenuOpen"))->property("text").toString(),
+            QStringLiteral("One"));
+  QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier,
+                    centerIn(menu, QStringLiteral("taskbarMenuRecent")));
+  ASSERT_TRUE(QTest::qWaitFor([&] { return !pins_->opened.isEmpty(); }, 2000));
+  EXPECT_EQ(pins_->opened.front(), QStringLiteral("a|C:\\notes.txt|C:\\lnk\\One.lnk"));
+
+  ASSERT_TRUE(QTest::qWaitFor([&] { return !menu->isVisible(); }, 2000));
+  QTest::qWait(300);  // the click that closed it does not reopen it
+  ASSERT_TRUE(openMenu());
+  menu = visibleWindow(QStringLiteral("taskbarMenu"));
+  ASSERT_TRUE(QTest::qWaitForWindowExposed(menu));
+  QTest::mouseClick(menu, Qt::LeftButton, Qt::NoModifier,
+                    centerIn(menu, QStringLiteral("taskbarMenuOpen")));
+  ASSERT_TRUE(QTest::qWaitFor([&] { return !pins_->launches.isEmpty(); }, 2000));
+  EXPECT_EQ(pins_->launches.front(), QStringLiteral("a||C:\\lnk\\One.lnk"));
+}
+
+TEST_F(TaskbarWidgetTest, AMagnifiedIconTakesClicksOverTheRoomItGrowsInto) {
+  system_->add(kFirst, QStringLiteral("One"), QStringLiteral("a"));
+  Harness h;
+  ASSERT_TRUE(start(h, QStringLiteral("iconSize: 20; magnification: 1.5")));
+  ASSERT_TRUE(waitFor(h, QStringLiteral("taskbarButton-w:101")));
+  QQuickItem* button = findItem(h.window(), QStringLiteral("taskbarButton-w:101"));
+  QQuickItem* hit = findItem(h.window(), QStringLiteral("taskbarHitArea"));
+  ASSERT_NE(hit, nullptr);
+  // A dock at the bottom: the icon grows up by iconSize * (1.5 - 1).
+  EXPECT_DOUBLE_EQ(hit->y(), -10.0);
+  EXPECT_DOUBLE_EQ(hit->height(), button->height() + 10.0);
+  EXPECT_DOUBLE_EQ(hit->width(), button->width());
 }

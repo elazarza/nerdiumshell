@@ -80,4 +80,10 @@ class TaskbarIcons final : public QObject {
 IconBitmap loadPinnedIcon(const PinSupport& pins, const QString& uniqueId,
                           const PinMetadata& metadata, int size);
 
+// True when `own` (a window's own icon, 32 px or so) and `file` (the icon of its program file)
+// show the same picture: `file` scaled down to the size of `own` differs from it by little on
+// average. The large one is then the sharper copy; a different picture (a folder in File
+// Explorer, a web app in a browser) is the window's own and is kept.
+bool samePicture(const IconBitmap& own, const IconBitmap& file);
+
 }  // namespace waku::taskbar

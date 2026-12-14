@@ -49,6 +49,9 @@ Panel {
                 tooltip: true
                 indicator: true
                 idleOpacity: 0.55
+                dimInactive: dock.conf.dimInactive !== false
+                hoverPreview: dock.conf.previews !== false
+                dropTargets: dock.conf.dropFiles !== false
                 showOnlyVisible: true
                 // Most of the screen edge; past that the icons scroll.
                 maxLength: Math.max(120, (taskbar.vertical ? layout.height : layout.width) * 0.9 - (taskbar.vertical ? taskbar.y : taskbar.x))

@@ -5,6 +5,7 @@
 #include <QRunnable>
 #include <QTimer>
 #include <algorithm>
+#include <cstdlib>
 
 #include "kernel/qt/gui_post.h"
 
@@ -185,6 +186,30 @@ IconBitmap loadPinnedIcon(const PinSupport& pins, const QString& uniqueId,
     }
   }
   return pins.defaultIcon();
+}
+
+bool samePicture(const IconBitmap& own, const IconBitmap& file) {
+  if (own.isNull() || file.isNull()) return false;
+  const auto image = [](const IconBitmap& bitmap) {
+    return QImage(reinterpret_cast<const uchar*>(bitmap.bgra.constData()), bitmap.width,
+                  bitmap.height, bitmap.width * 4, QImage::Format_ARGB32)
+        .convertToFormat(QImage::Format_ARGB32_Premultiplied);
+  };
+  const QImage a = image(own);
+  const QImage b = image(file).scaled(a.size(), Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+  long long total = 0;
+  for (int y = 0; y < a.height(); ++y) {
+    const auto* rowA = reinterpret_cast<const QRgb*>(a.constScanLine(y));
+    const auto* rowB = reinterpret_cast<const QRgb*>(b.constScanLine(y));
+    for (int x = 0; x < a.width(); ++x) {
+      total +=
+          std::abs(qRed(rowA[x]) - qRed(rowB[x])) + std::abs(qGreen(rowA[x]) - qGreen(rowB[x])) +
+          std::abs(qBlue(rowA[x]) - qBlue(rowB[x])) + std::abs(qAlpha(rowA[x]) - qAlpha(rowB[x]));
+    }
+  }
+  const long long samples = 4LL * a.width() * a.height();
+  // A rescaled copy of the same picture stays within a few levels; another picture is far off.
+  return samples > 0 && total / samples < 20;
 }
 
 }  // namespace waku::taskbar

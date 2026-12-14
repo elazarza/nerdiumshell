@@ -14,6 +14,7 @@
 #include <map>
 
 #include "features/taskbar/app_identity.h"
+#include "features/taskbar/package_logo.h"
 #include "features/taskbar/pin_store.h"
 #include "features/taskbar/pin_support.h"
 #include "features/taskbar/taskbar_icons.h"
@@ -583,4 +584,78 @@ TEST(TaskbarPinIds, ToolFilesComeFromHostArguments) {
             dir.filePath(QStringLiteral("main.cpl")));
   EXPECT_TRUE(toolFileFromArguments(QStringLiteral("missing.msc"), system32).isEmpty());
   EXPECT_TRUE(toolFileFromArguments(QString(), system32).isEmpty());
+}
+
+TEST(PackageLogo, TheManifestNamesTheLogoOfTheRightApplication) {
+  const QByteArray manifest = R"(<?xml version="1.0" encoding="utf-8"?>
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10">
+  <Applications>
+    <Application Id="Other" Executable="other.exe">
+      <uap:VisualElements DisplayName="Other" Square44x44Logo="Assets\Other.png" />
+    </Application>
+    <Application Id="ChatGPT" Executable="app\ChatGPT.exe">
+      <uap:VisualElements DisplayName="ChatGPT" Square150x150Logo="Assets\Tile.png"
+                          Square44x44Logo="Assets\AppList.png" />
+    </Application>
+  </Applications>
+</Package>)";
+  EXPECT_EQ(manifestLogo(manifest, QStringLiteral("ChatGPT")),
+            QStringLiteral("Assets\\AppList.png"));
+  EXPECT_EQ(manifestLogo(manifest, QStringLiteral("other")), QStringLiteral("Assets\\Other.png"));
+  EXPECT_TRUE(manifestLogo(manifest, QStringLiteral("Missing")).isEmpty());
+  EXPECT_TRUE(manifestLogo("not xml", QStringLiteral("ChatGPT")).isEmpty());
+}
+
+TEST(PackageLogo, PicksTheUnplatedVariantForADarkSurfaceAtTheNextSizeUp) {
+  const QStringList files{
+      QStringLiteral("AppList.png"),
+      QStringLiteral("AppList.scale-200.png"),
+      QStringLiteral("AppList.targetsize-48.png"),
+      QStringLiteral("AppList.targetsize-48_altform-lightunplated.png"),
+      QStringLiteral("AppList.targetsize-48_altform-unplated.png"),
+      QStringLiteral("AppList.targetsize-256_altform-unplated.png"),
+      QStringLiteral("AppList.targetsize-96_altform-unplated.png"),
+      QStringLiteral("AppList.targetsize-256_altform-unplated_contrast-black.png"),
+      QStringLiteral("Other.targetsize-128_altform-unplated.png"),
+  };
+  const QString base = QStringLiteral("AppList");
+  const QString png = QStringLiteral("png");
+  EXPECT_EQ(pickLogoAsset(files, base, png, 64, false),
+            QStringLiteral("AppList.targetsize-96_altform-unplated.png"));
+  EXPECT_EQ(pickLogoAsset(files, base, png, 300, false),
+            QStringLiteral("AppList.targetsize-256_altform-unplated.png"));
+  EXPECT_EQ(pickLogoAsset(files, base, png, 32, true),
+            QStringLiteral("AppList.targetsize-48_altform-lightunplated.png"));
+  // No unplated variant: the plated logo, then the scaled one.
+  EXPECT_EQ(pickLogoAsset({QStringLiteral("AppList.targetsize-48.png"),
+                           QStringLiteral("AppList.scale-200.png")},
+                          base, png, 80, false),
+            QStringLiteral("AppList.scale-200.png"));
+  EXPECT_TRUE(pickLogoAsset({QStringLiteral("Other.png")}, base, png, 48, false).isEmpty());
+}
+
+TEST(TaskbarIcons, SamePictureTellsARescaledCopyFromAnotherPicture) {
+  const auto draw = [](int size, QColor fill, bool circle) {
+    QImage image(size, size, QImage::Format_ARGB32);
+    image.fill(Qt::transparent);
+    for (int y = 0; y < size; ++y) {
+      for (int x = 0; x < size; ++x) {
+        const double dx = x + 0.5 - size / 2.0;
+        const double dy = y + 0.5 - size / 2.0;
+        const bool in = circle ? dx * dx + dy * dy < size * size / 9.0 : (x < size / 2);
+        if (in) image.setPixelColor(x, y, fill);
+      }
+    }
+    IconBitmap bitmap;
+    bitmap.width = bitmap.height = size;
+    bitmap.bgra = QByteArray(reinterpret_cast<const char*>(image.constBits()),
+                             static_cast<qsizetype>(image.sizeInBytes()));
+    return bitmap;
+  };
+  const IconBitmap own = draw(32, QColor(30, 120, 220), true);
+  EXPECT_TRUE(samePicture(own, draw(128, QColor(30, 120, 220), true)));
+  EXPECT_FALSE(samePicture(own, draw(128, QColor(30, 120, 220), false)));
+  EXPECT_FALSE(samePicture(own, draw(128, QColor(240, 200, 20), true)));
+  EXPECT_FALSE(samePicture(own, IconBitmap{}));
 }

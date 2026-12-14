@@ -39,7 +39,12 @@ import waku.services as S
 // `magnifyAt` (the cursor along the strip, in the taskbar's coordinates; -1 when away). `buttonBackgrounds: false` drops the hover and
 // active fills, and `indicatorDot` draws a dot under a running app instead of a bar.
 //
-// There is no hover preview, no peek and no drag to reorder. On a panel docked to the left or right
+// `dimInactive` dims every icon but the app in front; `hoverPreview` shows an app's windows while
+// the cursor rests on it; `dropTargets` takes files dragged from File Explorer (a held drag brings
+// the app's window up, a drop opens the files with it). The right-click menu lists the app's
+// recent files (its jump list), starts it again, pins it and closes it.
+//
+// There is no peek and no drag to reorder. On a panel docked to the left or right
 // edge the buttons stack top to bottom and the button in front does not widen.
 Item {
     id: root
@@ -103,6 +108,23 @@ Item {
     property bool indicatorDot: false
     // Set by a dock that follows the cursor itself (see above); unset, the taskbar's own hover.
     property real magnifyAt: -2
+    // One rule for every icon: full strength for the app in front and the one under the cursor,
+    // `inactiveOpacity` for all the others (in the background, minimised, a pin that does not
+    // run). Off: minimised windows use minimizedOpacity and idle pins idleOpacity.
+    property bool dimInactive: false
+    property real inactiveOpacity: 0.5
+    // Hovering a running app shows its windows (live previews, as on the Windows taskbar) after
+    // `previewDelay` ms; a click on an app with several windows leaves them open.
+    property bool hoverPreview: false
+    property int previewDelay: 450
+    // Files dragged from File Explorer: a held drag brings a running app's window up, a drop opens
+    // the files with the app of the icon.
+    property bool dropTargets: true
+    // The popups of the buttons that are open (previews, menus): a dock that hides itself stays
+    // out while one is, the cursor being in the popup rather than on the dock.
+    property int openPopups: 0
+    readonly property bool holding: openPopups > 0
+    readonly property int menuWidth: 248
 
     // Where the cursor is along the strip (root coordinates), -1 when it is away.
     readonly property real hoverAlong: magnifyAt > -2 ? magnifyAt : magnifyHover.hovered ? (vertical ? magnifyHover.point.position.y : magnifyHover.point.position.x) : -1
@@ -192,6 +214,67 @@ Item {
         }
     }
 
+    // One line of a button's menu: a glyph (Theme.iconFont) or a picture, and the text.
+    component MenuRow: Rectangle {
+        id: row
+
+        property string text: ""
+        property string glyph: ""
+        property string picture: ""
+        signal triggered
+
+        width: root.menuWidth
+        height: 30
+        radius: Math.max(4, Math.min(Theme.radius, 8))
+        color: rowHover.hovered ? Theme.fillHover : "transparent"
+
+        Item {
+            id: rowIcon
+            x: 8
+            anchors.verticalCenter: parent.verticalCenter
+            width: 16
+            height: 16
+
+            Image {
+                anchors.fill: parent
+                visible: row.picture !== ""
+                smooth: true
+                mipmap: true
+                cache: false
+                source: row.picture
+            }
+
+            Text {
+                anchors.centerIn: parent
+                visible: row.picture === "" && row.glyph !== ""
+                color: Theme.text
+                opacity: 0.85
+                font.family: Theme.iconFont
+                font.pixelSize: 14
+                text: row.glyph
+            }
+        }
+
+        Text {
+            x: rowIcon.x + rowIcon.width + 10
+            anchors.verticalCenter: parent.verticalCenter
+            width: row.width - x - 10
+            color: Theme.text
+            elide: Text.ElideMiddle
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSize
+            text: row.text
+        }
+
+        HoverHandler {
+            id: rowHover
+        }
+
+        TapHandler {
+            onTapped: row.triggered()
+        }
+    }
+
     Arrow {
         objectName: "taskbarScrollBack"
         forward: false
@@ -254,6 +337,18 @@ Item {
                     onIsActiveChanged: if (isActive)
                         Qt.callLater(root.ensureVisible, button)
 
+                    // The cursor (or a dragged file) on the button or on the room its magnified icon
+                    // grew into.
+                    readonly property bool hovered: hover.hovered || drop.containsDrag
+                    // Drawn at full strength: the app in front, and the one under the cursor.
+                    readonly property bool lit: model.active || hovered
+
+                    readonly property var picker: pickerLoader.item
+                    readonly property bool pickerOpen: picker !== null && picker.visible
+                    readonly property bool menuOpen: menuLoader.item !== null && menuLoader.item.visible
+                    // The cursor on the button or on its preview: the preview stays while it is.
+                    readonly property bool previewHot: hover.hovered || (picker !== null && picker.hovered)
+
                     objectName: "taskbarButton-" + model.key
                     // A magnified icon draws over its neighbours.
                     z: iconImage.scale
@@ -271,7 +366,8 @@ Item {
                         anchors.fill: parent
                         visible: root.buttonBackgrounds
                         radius: Math.min(root.buttonRadius, height / 2)
-                        color: button.model.flashing ? Theme.warnFill : (button.model.active || button.grouped) ? Theme.barFillHover : hover.hovered ? Theme.barFillHover : "transparent"
+                        // One rule everywhere: filled for the app in front and the one under the cursor.
+                        color: button.model.flashing ? Theme.warnFill : button.lit ? Theme.barFillHover : "transparent"
 
                         Behavior on color {
                             ColorAnimation {
@@ -286,12 +382,13 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         width: root.iconSize
                         height: root.iconSize
-                        // The provider delivers 32 px; no sourceSize (it would shrink the icon before the
-                        // device pixel ratio is applied) and mipmaps for the downscale.
+                        // The provider delivers TaskbarService::kIconSize px (128): no sourceSize (it
+                        // would shrink the icon before the device pixel ratio is applied) and mipmaps
+                        // for the downscale, so a magnified icon stays sharp.
                         smooth: true
                         mipmap: true
                         cache: false
-                        opacity: button.model.running ? (button.model.minimized ? root.minimizedOpacity : 1) : root.idleOpacity
+                        opacity: root.dimInactive ? (button.lit ? 1 : root.inactiveOpacity) : button.model.running ? (button.model.minimized ? root.minimizedOpacity : 1) : root.idleOpacity
                         source: button.model.iconUrl
                         transformOrigin: root.magnifyOrigin
                         // 1 + (magnification - 1) on the icon under the cursor, easing off with a
@@ -308,6 +405,33 @@ Item {
                             NumberAnimation {
                                 duration: 90
                                 easing.type: Easing.OutQuad
+                            }
+                        }
+
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: 150
+                            }
+                        }
+
+                        // No picture (it could not be had, or is still loading): a tile with the
+                        // app's first letter, so a button never looks empty.
+                        Rectangle {
+                            objectName: "taskbarIconFallback"
+                            anchors.fill: parent
+                            visible: iconImage.status !== Image.Ready
+                            radius: width / 4
+                            color: Qt.alpha(Theme.accent, 0.25)
+                            border.color: Qt.alpha(Theme.accent, 0.6)
+                            border.width: 1
+
+                            Text {
+                                anchors.centerIn: parent
+                                color: Theme.text
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Math.max(8, Math.round(parent.height * 0.5))
+                                font.weight: Font.DemiBold
+                                text: String(button.model.title || "?").trim().charAt(0).toUpperCase()
                             }
                         }
                     }
@@ -348,36 +472,131 @@ Item {
                         }
                     }
 
-                    Tooltip {
-                        text: root.tooltip ? button.model.tooltip : ""
-                    }
+                    // Where the button takes the mouse and drops: the button, and the room its
+                    // magnified icon grows into (away from magnifyOrigin), so a click on the top of an
+                    // enlarged icon is not lost.
+                    Item {
+                        id: hit
 
-                    HoverHandler {
-                        id: hover
-                    }
+                        readonly property real reach: root.magnification > 1 ? root.iconSize * (root.magnification - 1) : 0
+                        readonly property bool acrossWidth: root.magnifyOrigin === Item.Left || root.magnifyOrigin === Item.Right
 
-                    TapHandler {
-                        acceptedButtons: Qt.LeftButton
-                        onTapped: {
-                            if (root.windowPicker && button.model.running && button.model.windowCount > 1)
-                                button.togglePicker();
-                            else
-                                buttons.activate(button.model.index);
+                        objectName: "taskbarHitArea"
+                        x: root.magnifyOrigin === Item.Right ? -reach : 0
+                        y: root.magnifyOrigin === Item.Bottom ? -reach : 0
+                        width: button.width + (acrossWidth ? reach : 0)
+                        height: button.height + (acrossWidth ? 0 : reach)
+
+                        Tooltip {
+                            // A preview names the windows itself.
+                            text: root.tooltip && !(root.hoverPreview && button.model.running) ? button.model.tooltip : ""
+                        }
+
+                        HoverHandler {
+                            id: hover
+                        }
+
+                        TapHandler {
+                            acceptedButtons: Qt.LeftButton
+                            onTapped: button.leftClick()
+                        }
+
+                        TapHandler {
+                            acceptedButtons: Qt.MiddleButton
+                            onTapped: buttons.middleClick(button.model.index)
+                        }
+
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            onTapped: button.toggleMenu()
+                        }
+
+                        // Files dragged from File Explorer: held over a running app, its window comes
+                        // up to drop into (as on the Windows taskbar); dropped on the icon, they open
+                        // with that app.
+                        DropArea {
+                            id: drop
+                            objectName: "taskbarDropArea"
+                            anchors.fill: parent
+                            enabled: root.dropTargets
+                            onEntered: drag => {
+                                if (!drag.hasUrls) {
+                                    drag.accepted = false;
+                                    return;
+                                }
+                                drag.accept(Qt.CopyAction);
+                                if (button.model.running)
+                                    raiseTimer.restart();
+                            }
+                            onExited: raiseTimer.stop()
+                            onDropped: dropEvent => {
+                                raiseTimer.stop();
+                                if (!dropEvent.hasUrls)
+                                    return;
+                                buttons.openFiles(button.model.index, dropEvent.urls.map(u => u.toString()));
+                                dropEvent.accept(Qt.CopyAction);
+                            }
                         }
                     }
 
-                    TapHandler {
-                        acceptedButtons: Qt.MiddleButton
-                        onTapped: buttons.middleClick(button.model.index)
+                    Timer {
+                        id: raiseTimer
+                        interval: 650
+                        onTriggered: buttons.raise(button.model.index)
                     }
 
-                    TapHandler {
-                        acceptedButtons: Qt.RightButton
-                        onTapped: button.toggleMenu()
+                    function leftClick() {
+                        const several = button.model.running && button.model.windowCount > 1;
+                        if (several && (root.windowPicker || root.hoverPreview)) {
+                            // With hover previews a click leaves an open preview open, as Windows does.
+                            if (!button.pickerOpen)
+                                button.openPicker();
+                            else if (!root.hoverPreview)
+                                button.picker.close();
+                            return;
+                        }
+                        previewWait.stop();
+                        if (button.pickerOpen)
+                            button.picker.close();
+                        buttons.activate(button.model.index);
                     }
 
-                    // The menu is created on the first right click: a popup window with four Pills costs
-                    // memory even while hidden, and most buttons are never right clicked.
+                    // Hover previews: after previewDelay ms on a running app, its windows; they go a
+                    // moment after the cursor has left both the button and the preview.
+                    onPreviewHotChanged: {
+                        if (!root.hoverPreview)
+                            return;
+                        if (previewHot) {
+                            previewLeave.stop();
+                            if (!pickerOpen && button.model.running)
+                                previewWait.restart();
+                        } else {
+                            previewWait.stop();
+                            if (pickerOpen)
+                                previewLeave.restart();
+                        }
+                    }
+
+                    Timer {
+                        id: previewWait
+                        interval: root.previewDelay
+                        onTriggered: {
+                            if (button.previewHot && button.model.running && !button.menuOpen)
+                                button.openPicker();
+                        }
+                    }
+
+                    Timer {
+                        id: previewLeave
+                        interval: 300
+                        onTriggered: {
+                            if (!button.previewHot && button.pickerOpen)
+                                button.picker.close();
+                        }
+                    }
+
+                    // The menu is created on the first right click: a popup window costs memory even
+                    // while hidden, and most buttons are never right clicked.
                     Loader {
                         id: menuLoader
                         active: false
@@ -385,20 +604,23 @@ Item {
                     }
 
                     function toggleMenu() {
+                        previewWait.stop();
+                        if (button.pickerOpen)
+                            button.picker.close();
                         menuLoader.active = true;
                         (menuLoader.item as PopupWindow).toggle();
                     }
 
-                    // The window picker, also made on first use.
+                    // The window picker (the hover preview too), also made on first use.
                     Loader {
                         id: pickerLoader
                         active: false
                         sourceComponent: pickerComponent
                     }
 
-                    function togglePicker() {
+                    function openPicker() {
                         pickerLoader.active = true;
-                        (pickerLoader.item as PopupWindow).toggle();
+                        (pickerLoader.item as PopupWindow).open();
                     }
 
                     Component {
@@ -410,6 +632,7 @@ Item {
                             property var windows: []
                             readonly property int cardWidth: 232
                             readonly property int cardHeight: 164
+                            readonly property bool hovered: pickerHover.hovered
 
                             function reload() {
                                 picker.windows = buttons.windows(button.model.index);
@@ -420,8 +643,17 @@ Item {
                             objectName: "taskbarPicker"
                             anchor.item: button
                             spacing: 8
-                            onVisibleChanged: if (visible)
-                                reload()
+                            // A hover preview must not take the focus from the window you work in.
+                            takesFocus: !root.hoverPreview
+                            onVisibleChanged: {
+                                root.openPopups += visible ? 1 : -1;
+                                if (visible)
+                                    reload();
+                            }
+                            Component.onDestruction: {
+                                if (visible)
+                                    root.openPopups -= 1;
+                            }
 
                             // Titles change and icons finish loading while it is open.
                             Timer {
@@ -448,6 +680,10 @@ Item {
                             Grid {
                                 columns: Math.max(1, Math.min(picker.windows.length, 4))
                                 spacing: 8
+
+                                HoverHandler {
+                                    id: pickerHover
+                                }
 
                                 Repeater {
                                     model: picker.windows
@@ -507,7 +743,7 @@ Item {
                                                     color: Theme.text
                                                     font.family: Theme.iconFont
                                                     font.pixelSize: 9
-                                                    text: ""
+                                                    text: ""
                                                 }
 
                                                 HoverHandler {
@@ -565,53 +801,105 @@ Item {
                         }
                     }
 
+                    // The right-click menu, in the theme, with what the Windows taskbar's has: the
+                    // app's recent files (its jump list), the app itself (a new window), pin or
+                    // unpin, and close.
                     Component {
                         id: menuComponent
 
                         PopupWindow {
                             id: menu
+
+                            property var recentItems: []
+
                             objectName: "taskbarMenu"
                             anchor.item: button
-                            spacing: 4
+                            padding: 6
+                            spacing: 2
+                            onVisibleChanged: {
+                                root.openPopups += visible ? 1 : -1;
+                                if (visible)
+                                    menu.recentItems = buttons.recent(button.model.index, 8);
+                            }
+                            Component.onDestruction: {
+                                if (visible)
+                                    root.openPopups -= 1;
+                            }
 
-                            Pill {
-                                objectName: "taskbarMenuOpen"
-                                visible: !button.model.running
-                                width: 170
-                                text: "Open app"
-                                onClicked: {
-                                    menu.close();
-                                    buttons.launch(button.model.index);
+                            Text {
+                                objectName: "taskbarMenuRecentTitle"
+                                visible: menu.recentItems.length > 0
+                                leftPadding: 8
+                                topPadding: 2
+                                bottomPadding: 2
+                                color: Theme.text
+                                opacity: 0.6
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.smallFontSize
+                                font.weight: Font.DemiBold
+                                text: "Recent"
+                            }
+
+                            Repeater {
+                                model: menu.recentItems
+
+                                delegate: MenuRow {
+                                    required property var modelData
+
+                                    objectName: "taskbarMenuRecent"
+                                    glyph: ""
+                                    text: modelData.title
+                                    onTriggered: {
+                                        menu.close();
+                                        buttons.openFiles(button.model.index, [modelData.path]);
+                                    }
                                 }
                             }
 
-                            Pill {
+                            Rectangle {
+                                visible: menu.recentItems.length > 0
+                                width: root.menuWidth
+                                height: 1
+                                color: Theme.popupBorder
+                            }
+
+                            MenuRow {
+                                objectName: "taskbarMenuOpen"
+                                picture: button.model.iconUrl
+                                text: button.model.title
+                                onTriggered: {
+                                    menu.close();
+                                    buttons.launchNew(button.model.index);
+                                }
+                            }
+
+                            MenuRow {
                                 objectName: "taskbarMenuPin"
-                                width: 170
+                                glyph: button.model.pinned ? "" : ""
                                 text: button.model.pinned ? "Unpin from taskbar" : "Pin to taskbar"
-                                onClicked: {
+                                onTriggered: {
                                     menu.close();
                                     buttons.togglePin(button.model.index);
                                 }
                             }
 
-                            Pill {
+                            MenuRow {
                                 objectName: "taskbarMenuClose"
-                                visible: button.model.running
-                                width: 170
+                                visible: button.model.running && button.model.windowCount <= 1
+                                glyph: ""
                                 text: "Close window"
-                                onClicked: {
+                                onTriggered: {
                                     menu.close();
                                     buttons.closeWindow(button.model.index);
                                 }
                             }
 
-                            Pill {
+                            MenuRow {
                                 objectName: "taskbarMenuCloseAll"
                                 visible: button.model.running && button.model.windowCount > 1
-                                width: 170
+                                glyph: ""
                                 text: "Close all windows"
-                                onClicked: {
+                                onTriggered: {
                                     menu.close();
                                     buttons.closeAll(button.model.index);
                                 }

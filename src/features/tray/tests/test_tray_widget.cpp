@@ -5,6 +5,7 @@
 
 #include <QGuiApplication>
 #include <QScreen>
+#include <algorithm>
 #include <memory>
 #include <set>
 #include <vector>
@@ -205,7 +206,9 @@ TEST_F(TrayWidgetTest, TheChevronOpensAPopupGridWithIconsPerRowColumns) {
   add({makeIcon("a"), makeIcon("b"), makeIcon("c")});
 
   EXPECT_TRUE(chevron->isVisible());
-  EXPECT_EQ(chevron->property("text").toString(), QString(QChar(0x25BE)));
+  // A full-size chevron toward the popup (down from this top bar), up while it is open.
+  EXPECT_EQ(chevron->property("text").toString(), QString());
+  EXPECT_EQ(chevron->property("icon").toString(), QString(QChar(0xE70D)));
   EXPECT_EQ(findItem(h.window(), QStringLiteral("trayIcon-0")), nullptr);  // not in the bar
 
   QQuickWindow* popup = findWindow(QStringLiteral("trayOverflow"));
@@ -215,7 +218,7 @@ TEST_F(TrayWidgetTest, TheChevronOpensAPopupGridWithIconsPerRowColumns) {
                     centerIn(h.window(), QStringLiteral("trayChevron")));
   ASSERT_TRUE(QTest::qWaitFor([&] { return popup->isVisible(); }, 2000));
   ASSERT_TRUE(QTest::qWaitForWindowExposed(popup));
-  EXPECT_EQ(chevron->property("text").toString(), QString(QChar(0x25B4)));
+  EXPECT_EQ(chevron->property("icon").toString(), QString(QChar(0xE70E)));
 
   QQuickItem* grid = findItem(popup, QStringLiteral("trayOverflowGrid"));
   ASSERT_NE(grid, nullptr);
@@ -228,13 +231,33 @@ TEST_F(TrayWidgetTest, TheChevronOpensAPopupGridWithIconsPerRowColumns) {
   EXPECT_GT(i2.y(), i0.y());
   EXPECT_EQ(i2.x(), i0.x());
 
-  // A click on an icon reaches the program and closes the popup.
+  // A click on an icon reaches the program at once; the popup stays for the double-click time
+  // (a second click would make a double click), then closes.
   QTest::mouseClick(popup, Qt::LeftButton, Qt::NoModifier,
                     centerIn(popup, QStringLiteral("trayIcon-1")));
-  EXPECT_TRUE(QTest::qWaitFor([&] { return !popup->isVisible(); }, 2000));
   EXPECT_EQ(log_->events,
             (std::vector<std::int64_t>{static_cast<std::int64_t>(plat::kWmLButtonDown),
                                        static_cast<std::int64_t>(plat::kWmLButtonUp)}));
+  EXPECT_TRUE(popup->isVisible());
+  EXPECT_TRUE(QTest::qWaitFor([&] { return !popup->isVisible(); }, 3000));
+}
+
+TEST_F(TrayWidgetTest, ADoubleClickInTheHiddenIconsPopupReachesTheProgram) {
+  Harness h;
+  ASSERT_TRUE(start(h, QStringLiteral("unpinnedInPopup: true")));
+  add({makeIcon("a")});
+  QQuickWindow* popup = findWindow(QStringLiteral("trayOverflow"));
+  ASSERT_NE(popup, nullptr);
+  QTest::mouseClick(h.window(), Qt::LeftButton, Qt::NoModifier,
+                    centerIn(h.window(), QStringLiteral("trayChevron")));
+  ASSERT_TRUE(QTest::qWaitFor([&] { return popup->isVisible(); }, 2000));
+  ASSERT_TRUE(QTest::qWaitForWindowExposed(popup));
+  const QPoint icon = centerIn(popup, QStringLiteral("trayIcon-0"));
+  QTest::mouseDClick(popup, Qt::LeftButton, Qt::NoModifier, icon);
+  EXPECT_NE(std::find(log_->events.begin(), log_->events.end(),
+                      static_cast<std::int64_t>(plat::kWmLButtonDblClk)),
+            log_->events.end());
+  EXPECT_TRUE(QTest::qWaitFor([&] { return !popup->isVisible(); }, 3000));
 }
 
 TEST_F(TrayWidgetTest, LeftClickSendsPressAndRelease) {

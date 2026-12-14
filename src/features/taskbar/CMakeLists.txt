@@ -5,6 +5,8 @@ waku_feature(
   NAME taskbar
   SOURCES
     app_identity.h
+    package_logo.h
+    package_logo.cpp
     pin_store.h
     pin_store.cpp
     pin_support.h
@@ -18,6 +20,7 @@ waku_feature(
     window_tracker.cpp
   WIN32_SOURCES
     win32/app_identity_win.cpp
+    win32/package_logo_win.cpp
     win32/pin_support_win.cpp
     win32/progress_receiver_win.cpp
     win32/window_control_win.cpp
