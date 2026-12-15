@@ -112,6 +112,9 @@ Item {
     // `inactiveOpacity` for all the others (in the background, minimised, a pin that does not
     // run). Off: minimised windows use minimizedOpacity and idle pins idleOpacity.
     property bool dimInactive: false
+    // Without dimInactive: false draws every icon at full strength; true (the default, as before)
+    // dims minimised windows (minimizedOpacity) and pins that do not run (idleOpacity).
+    property bool dimIdle: true
     property real inactiveOpacity: 0.5
     // Hovering a running app shows its windows (live previews, as on the Windows taskbar) after
     // `previewDelay` ms; a click on an app with several windows leaves them open.
@@ -403,7 +406,7 @@ Item {
                         smooth: true
                         mipmap: true
                         cache: false
-                        opacity: root.dimInactive ? (button.lit ? 1 : root.inactiveOpacity) : button.model.running ? (button.model.minimized ? root.minimizedOpacity : 1) : root.idleOpacity
+                        opacity: root.dimInactive ? (button.lit ? 1 : root.inactiveOpacity) : root.dimIdle ? (button.model.running ? (button.model.minimized ? root.minimizedOpacity : 1) : root.idleOpacity) : 1
                         source: button.model.iconUrl
                         transformOrigin: root.magnifyOrigin
                         // 1 + (magnification - 1) on the icon under the cursor, easing off with a

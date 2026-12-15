@@ -63,6 +63,8 @@ Panel {
                 indicator: true
                 idleOpacity: 0.55
                 dimInactive: bar.dockConf.dimInactive === true
+                // All icons lit unless dimming is on (a dot and a line mark open and front apps).
+                dimIdle: false
                 hoverPreview: bar.dockConf.previews !== false
                 dropTargets: bar.dockConf.dropFiles !== false
                 showOnlyVisible: true

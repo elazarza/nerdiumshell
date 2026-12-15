@@ -256,6 +256,8 @@ Variants {
                         idleOpacity: 1.0
                         buttonBackgrounds: false
                         dimInactive: dock.conf.dimInactive === true
+                        // All icons lit unless dimming is on (a dot and a line mark open and front apps).
+                        dimIdle: false
                         hoverPreview: dock.conf.previews !== false
                         dropTargets: dock.conf.dropFiles !== false
                         buttonBorder: 0

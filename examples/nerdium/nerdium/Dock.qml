@@ -50,6 +50,8 @@ Panel {
                 indicator: true
                 idleOpacity: 0.55
                 dimInactive: dock.conf.dimInactive === true
+                // All icons lit unless dimming is on (a dot and a line mark open and front apps).
+                dimIdle: false
                 hoverPreview: dock.conf.previews !== false
                 dropTargets: dock.conf.dropFiles !== false
                 showOnlyVisible: true
