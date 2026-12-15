@@ -49,7 +49,8 @@ Panel {
             Workspaces {
                 id: workspaces
                 visible: bar.ind.workspaces && S.Workspaces.connected && workspaces.monitor !== null
-                hideEmpty: true
+                // Every Windows desktop: they are made on purpose, an empty one too.
+                hideEmpty: false
             },
             // qmllint enable required
             Taskbar {
