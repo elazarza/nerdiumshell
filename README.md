@@ -47,7 +47,7 @@ archer-clawbot, Matrix by BVisagie, Outpost by simoz, Rosé Pine Moon by Memnoc 
 and ng-hai, CC0); all credits in [themes/CREDITS.md](themes/CREDITS.md).</sub>
 
 - [Install](#install) · [For AI agents](#for-ai-agents) · [First steps](#first-steps) ·
-  [Themes](#themes) · [The Nerdium menu](#the-nerdium-menu) · [Your bar](#your-bar) · [Commands](#commands) ·
+  [Themes](#themes) · [The Nerdium menu](#the-nerdium-menu) · [Live wallpapers](#live-wallpapers) · [Your bar](#your-bar) · [Commands](#commands) ·
   [Update and uninstall](#update-and-uninstall) · [Troubleshooting](#troubleshooting) ·
   [Community](#community) · [Development](#development) · [Credits and licences](#credits-and-licences)
 
@@ -227,9 +227,38 @@ opens the Nerdium menu, Omarchy style, in your theme's colours:
 | Trigger, Setup, Install, Remove, Update, Learn, System | screenshot and toggles, start at sign-in and config files, themes and fonts, updates, docs, lock / sleep / restart / shut down |
 
 On the bar, the **keyboard language** (`EN`) switches layouts with a click, and **app icons** group
-by app: click one with several windows to pick from live previews. Dimmed icons are pinned apps
-that are not running, or minimised windows. Many windows scroll, with arrows, instead of running
-under the clock.
+by app: click one with several windows to pick from live previews. Many windows scroll, with
+arrows, instead of running under the clock.
+
+The **dock** works like the macOS one: drag an icon to move it and the others slide aside live; add
+**dividers** to group icons (right-click an app, *Add divider after*) and drag one up or down (or the
+line after Start) to resize the dock to any size. Hovering an app shows live previews of its windows,
+a right click shows its full Windows jump list (pinned and recent files, its own sections and tasks),
+and files dropped on an icon open with that app. A dot marks an open app, a short line the one in
+front.
+
+## Live wallpapers
+
+Nerdium brings in the features of [WallRotate](https://github.com/elazarza/wallrotate):
+
+- **Animated backgrounds**: GIFs and videos (`mp4` `m4v` `mov` `wmv` `avi` `mkv` `webm`) played
+  behind the desktop icons, decoded by Windows on the graphics card and never cached in memory.
+  *Off*, *Mixed* (each screen animates with a chance, about one in three) or *Only animated*; GIFs
+  and videos can each be switched off, and with a folder of your own only files under an `animated`
+  folder animate.
+- **They stop when nobody can see them**: a window covering the screen, a fullscreen app or
+  presentation mode, the lock screen, the display off and, if you choose, battery power. A covered
+  animation costs nothing.
+- **Rotation**: a different wallpaper on every screen from a shuffled playlist that never repeats a
+  picture across screens; every few minutes to every day, and **Win+Ctrl+R** for the next one now.
+  Previous wallpapers, change just one screen, pin screens out of the rotation, and see what each
+  screen shows. Pictures come from your theme or from a folder of your own (subfolders included).
+- **Menu**: *Appearance > Background Rotation* has all of it; from the command line,
+  `nerdium background next | previous | screen <n> | show | folder <path>|pick|theme`.
+
+Live wallpapers run in a process of their own (`waku.exe` with `nerdium\desktop` as its config),
+started only while they are on. Running WallRotate at the same time would fight over the wallpaper:
+quit it (`wallrotate --quit`) when Nerdium takes over.
 
 The choices are saved in `%USERPROFILE%\.config\nerdium\nerdium.json`, which you can also edit by
 hand. Everything about the menu, its settings, the rotator, icon packs and the monitor:
@@ -264,7 +293,8 @@ what cannot: [docs/shells.md](docs/shells.md). Ready-made ports:
 | `nerdium start` / `stop` / `restart` | start or stop the shell (stopping brings the taskbar back) |
 | `nerdium reload` | reload `shell.qml` and `theme.qml` |
 | `nerdium menu` / `themes` / `backgrounds` / `monitor` | open the Nerdium menu, the theme or background picker, the monitor |
-| `nerdium theme rotate [-PerMonitor]` | rotate the background now (the menu sets up automatic rotation) |
+| `nerdium background next` / `previous` / `screen <n>` / `show` | the background rotation now (the menu sets it up) |
+| `nerdium background folder <path>` / `pick` / `theme` | rotate pictures from a folder of your own, or the theme's |
 | `nerdium theme wallpaper add` / `folder` | add your own backgrounds to the active theme |
 | `nerdium theme font "<family>"` / `default` | the bar's font |
 | `nerdium status` | running state and the last config error |

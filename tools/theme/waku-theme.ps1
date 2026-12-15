@@ -55,7 +55,26 @@ param(
     # rotate: a different wallpaper on each screen.
     [switch]$PerMonitor,
     # rotate: in name order instead of a shuffled playlist.
-    [switch]$NoShuffle
+    [switch]$NoShuffle,
+    # rotate: a folder of your own (recursive) instead of the theme's backgrounds.
+    [string]$Folder = '',
+    # rotate: animated backgrounds (GIFs, videos): off, mixed (each screen with -Chance) or always.
+    [ValidateSet('off', 'mixed', 'always')]
+    [string]$AnimatedMode = 'off',
+    [double]$Chance = 0.34,
+    [switch]$NoGifs,
+    [switch]$NoVideos,
+    # rotate -Folder: only animated files under folders of these names (comma separated; empty:
+    # from anywhere).
+    [string]$AnimatedFolders = 'animated',
+    # rotate: only these screens (1-based, left to right, comma separated; empty: all) ...
+    [string]$Screens = '',
+    # ... or just this one.
+    [int]$Screen = 0,
+    # rotate: back to the wallpapers before the last rotation.
+    [switch]$Previous,
+    # rotate: say what each screen has now, change nothing.
+    [switch]$Show
 )
 
 $ErrorActionPreference = 'Stop'
@@ -776,42 +795,167 @@ function Get-Shuffled([string[]]$Pool, [int]$Seed) {
     return , $order
 }
 
-function Invoke-Rotate {
-    $current = Get-CurrentTheme
-    if (-not $current) { throw 'No theme is active.' }
-    $pool = @(Get-Wallpapers (Get-ThemeDir $current))
-    if ($pool.Count -eq 0) { Write-Host "'$current' has no backgrounds."; return }
-
-    $state = if (Test-Path $RotateFile) { Get-Content -Raw -Encoding UTF8 $RotateFile | ConvertFrom-Json } else { $null }
-    $nowUnix = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
-    if ($IfDue -and $state -and $state.theme -eq $current -and ($nowUnix - [long]$state.lastRotate) -lt ($Minutes * 60)) { return }
-
-    # A new theme or a changed pool starts a new playlist.
-    $fresh = -not $state -or $state.theme -ne $current -or [int]$state.poolLen -ne $pool.Count -or [bool]$state.shuffle -ne (-not $NoShuffle)
-    $seed = if ($fresh) { Get-Random -Maximum ([int]::MaxValue) } else { [int]$state.seed }
-    $cursor = if ($fresh) { 0 } else { [int]$state.cursor }
-
-    $screens = @('')
-    if ($PerMonitor) {
-        try { Initialize-DesktopWallpaper; $screens = @([NerdiumDesktopWallpaper]::Monitors()) } catch { $screens = @('') }
-        if ($screens.Count -eq 0) { $screens = @('') }
-    }
-    $order = if ($NoShuffle) { $pool } else { Get-Shuffled $pool $seed }
-    $chosen = @()
-    foreach ($screen in $screens) {
-        if ($cursor -ge $order.Count) {
-            # End of the playlist: shuffle again, so the next cycle has a new order.
-            $seed = Get-Random -Maximum ([int]::MaxValue); $cursor = 0
-            $order = if ($NoShuffle) { $pool } else { Get-Shuffled $pool $seed }
+function Get-RotatePools {
+    # The library: a folder of your own (scanned recursively; dot-folders skipped, as WallRotate
+    # does), else the active theme's backgrounds and the ones you added to it.
+    $files = @()
+    if ($Folder) {
+        if (-not (Test-Path -LiteralPath $Folder)) { throw "The wallpaper folder '$Folder' does not exist." }
+        $root = (Resolve-Path -LiteralPath $Folder).Path.TrimEnd('\')
+        $files = @(Get-ChildItem -LiteralPath $root -Recurse -File -ErrorAction SilentlyContinue |
+                   Where-Object { $_.FullName.Substring($root.Length) -notmatch '\\\.[^\\]+\\' })
+        $source = "folder:$root"
+    } else {
+        $current = Get-CurrentTheme
+        if (-not $current) { throw 'No theme is active.' }
+        $dir = Get-ThemeDir $current
+        foreach ($bg in @((Join-Path $dir 'backgrounds'), (Get-ExtrasDir $current))) {
+            if (Test-Path $bg) { $files += @(Get-ChildItem $bg -File) }
         }
-        $file = $order[$cursor]; $cursor++
-        if ($screen) { [NerdiumDesktopWallpaper]::Set($screen, $file) } else { Set-Wallpaper $file }
-        $chosen += $file
+        $root = ''
+        $source = "theme:$current"
     }
-    Write-Utf8 $StateFile $chosen[0]
-    $newState = [ordered]@{ theme = $current; seed = $seed; cursor = $cursor; poolLen = $pool.Count; shuffle = (-not $NoShuffle); lastRotate = $nowUnix; screens = $chosen }
-    Write-Utf8 $RotateFile (($newState | ConvertTo-Json -Depth 4) + "`n")
-    Write-Host ("Rotated: " + (($chosen | ForEach-Object { Split-Path -Leaf $_ }) -join ', '))
+    $still = @($files | Where-Object { $_.Extension -match '^\.(png|jpe?g|bmp|webp)$' } | Sort-Object FullName | ForEach-Object { $_.FullName })
+    # Animated: GIFs and videos (what Media Foundation opens), and with -AnimatedFolders only those
+    # under a folder of one of those names (WallRotate's animated_dirs; empty: from anywhere).
+    $names = @($AnimatedFolders -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $anim = @($files | Where-Object {
+            ($_.Extension -match '^\.gif$' -and -not $NoGifs) -or
+            ($_.Extension -match '^\.(mp4|m4v|mov|wmv|avi|mkv|webm)$' -and -not $NoVideos)
+        } | Where-Object {
+            if (-not $root -or $names.Count -eq 0) { return $true }
+            $parts = @($_.DirectoryName.Substring($root.Length) -split '\\' | Where-Object { $_ })
+            foreach ($p in $parts) { if ($names -contains $p) { return $true } }
+            return $false
+        } | Sort-Object FullName | ForEach-Object { $_.FullName })
+    return [pscustomobject]@{ source = $source; still = $still; anim = $anim }
+}
+
+# The next file of a playlist kept as a seed and a cursor: a new shuffle when it runs out.
+function Get-NextFromPlaylist([string[]]$Pool, [hashtable]$Play) {
+    if ($Play.cursor -ge $Pool.Count) {
+        $Play.seed = Get-Random -Maximum ([int]::MaxValue); $Play.cursor = 0
+    }
+    $order = if ($NoShuffle) { $Pool } else { Get-Shuffled $Pool $Play.seed }
+    $file = $order[$Play.cursor]
+    $Play.cursor++
+    return $file
+}
+
+function Get-RotateScreens {
+    try { Initialize-DesktopWallpaper; $ids = @([NerdiumDesktopWallpaper]::Monitors()) } catch { $ids = @() }
+    if ($ids.Count -eq 0) { $ids = @('') }
+    return , $ids
+}
+
+function Set-ScreenWallpaper([string]$Id, [string]$File) {
+    if ($Id) { [NerdiumDesktopWallpaper]::Set($Id, $File) } else { Set-Wallpaper $File }
+}
+
+# A field of the rotation state, or `Default` when an older state file has none.
+function Get-StateValue($State, [string]$Name, $Default) {
+    if ($State -and $State.PSObject.Properties.Name -contains $Name) { return $State.$Name }
+    return $Default
+}
+
+function Invoke-Rotate {
+    $pools = Get-RotatePools
+    $state = if (Test-Path $RotateFile) { Get-Content -Raw -Encoding UTF8 $RotateFile | ConvertFrom-Json } else { $null }
+    $stateSource = if ($state -and $state.PSObject.Properties.Name -contains 'source') { $state.source } elseif ($state) { "theme:$($state.theme)" } else { '' }
+    $nowUnix = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    if ($IfDue -and $state -and $stateSource -eq $pools.source -and ($nowUnix - [long](Get-StateValue $state 'lastRotate' 0)) -lt ($Minutes * 60)) { return }
+
+    $screens = Get-RotateScreens
+    $previous = @()
+    if ($state -and $state.PSObject.Properties.Name -contains 'live') { $previous = @($state.live) }
+    $history = @()
+    if ($state -and $state.PSObject.Properties.Name -contains 'history') { $history = @($state.history) }
+
+    # Show: what each screen has now.
+    if ($Show) {
+        for ($i = 0; $i -lt $screens.Count; $i++) {
+            $e = if ($i -lt $previous.Count) { $previous[$i] } else { $null }
+            $what = if ($e -and $e.animated) { "$(Split-Path -Leaf $e.animated) (animated)" } elseif ($e -and $e.still) { Split-Path -Leaf $e.still } else { '(not set by Nerdium)' }
+            Write-Host ("Screen {0}: {1}" -f ($i + 1), $what)
+        }
+        return
+    }
+
+    if ($Previous) {
+        if ($history.Count -eq 0) { Write-Host 'No earlier wallpapers to go back to.'; return }
+        $back = @($history[-1].live)
+        $history = @($history | Select-Object -First ($history.Count - 1))
+        for ($i = 0; $i -lt $screens.Count -and $i -lt $back.Count; $i++) {
+            if ($back[$i].still) { Set-ScreenWallpaper $screens[$i] $back[$i].still }
+        }
+        $live = $back
+    } else {
+        if ($pools.still.Count -eq 0 -and ($AnimatedMode -eq 'off' -or $pools.anim.Count -eq 0)) {
+            Write-Host 'There are no backgrounds to rotate.'; return
+        }
+        # A new library or a changed pool starts new playlists.
+        $fresh = -not $state -or $stateSource -ne $pools.source -or [int](Get-StateValue $state 'poolLen' -1) -ne $pools.still.Count -or [bool](Get-StateValue $state 'shuffle' $true) -ne (-not $NoShuffle)
+        $stillPlay = @{ seed = $(if ($fresh) { Get-Random -Maximum ([int]::MaxValue) } else { [int](Get-StateValue $state 'seed' 0) }); cursor = $(if ($fresh) { 0 } else { [int](Get-StateValue $state 'cursor' 0) }) }
+        $animFresh = $fresh -or [int](Get-StateValue $state 'apoolLen' -1) -ne $pools.anim.Count
+        $animPlay = @{ seed = $(if ($animFresh) { Get-Random -Maximum ([int]::MaxValue) } else { [int](Get-StateValue $state 'aseed' 0) }); cursor = $(if ($animFresh) { 0 } else { [int](Get-StateValue $state 'acursor' 0) }) }
+
+        # Which screens change: one (-Screen), the chosen ones (-Screens), else all.
+        $only = @()
+        if ($Screen -gt 0) { $only = @($Screen) }
+        elseif ($Screens) { $only = @($Screens -split ',' | ForEach-Object { [int]$_.Trim() } | Where-Object { $_ -gt 0 }) }
+
+        $live = @()
+        $shared = $null  # one pick for every screen when not -PerMonitor
+        for ($i = 0; $i -lt $screens.Count; $i++) {
+            $old = if ($i -lt $previous.Count) { $previous[$i] } else { $null }
+            $keep = $only.Count -gt 0 -and -not ($only -contains ($i + 1))
+            if ($keep) {
+                $live += [pscustomobject]@{ still = $(if ($old) { $old.still } else { '' }); animated = $(if ($old) { $old.animated } else { '' }) }
+                continue
+            }
+            if (-not $PerMonitor -and $shared) { $pick = $shared }
+            else {
+                # Animated or still: 'always' animates every screen, 'mixed' each screen with -Chance.
+                $animate = $pools.anim.Count -gt 0 -and ($AnimatedMode -eq 'always' -or ($AnimatedMode -eq 'mixed' -and (Get-Random -Minimum 0.0 -Maximum 1.0) -lt $Chance))
+                if ($pools.still.Count -eq 0) { $animate = $pools.anim.Count -gt 0 }
+                if ($animate) {
+                    $pick = [pscustomobject]@{ still = $(if ($old) { $old.still } else { '' }); animated = (Get-NextFromPlaylist $pools.anim $animPlay) }
+                } else {
+                    $pick = [pscustomobject]@{ still = (Get-NextFromPlaylist $pools.still $stillPlay); animated = '' }
+                }
+                if (-not $PerMonitor) { $shared = $pick }
+            }
+            if ($pick.still -and -not $pick.animated) { Set-ScreenWallpaper $screens[$i] $pick.still }
+            $live += $pick
+        }
+        if ($previous.Count -gt 0) {
+            $history = @($history) + @([pscustomobject]@{ live = $previous })
+            if ($history.Count -gt 10) { $history = @($history | Select-Object -Last 10) }
+        }
+    }
+
+    $first = @($live | Where-Object { $_.still } | Select-Object -First 1)
+    if ($first.Count) { Write-Utf8 $StateFile $first[0].still }
+    $newState = [ordered]@{
+        source = $pools.source
+        theme = $(if ($pools.source -like 'theme:*') { $pools.source.Substring(6) } else { '' })
+        seed = $(if ($Previous) { [int](Get-StateValue $state 'seed' 0) } else { $stillPlay.seed })
+        cursor = $(if ($Previous) { [int](Get-StateValue $state 'cursor' 0) } else { $stillPlay.cursor })
+        poolLen = $pools.still.Count
+        aseed = $(if ($Previous) { [int](Get-StateValue $state 'aseed' 0) } else { $animPlay.seed })
+        acursor = $(if ($Previous) { [int](Get-StateValue $state 'acursor' 0) } else { $animPlay.cursor })
+        apoolLen = $pools.anim.Count
+        shuffle = (-not $NoShuffle)
+        lastRotate = $(if (($Previous -or $Screen -gt 0) -and $state) { [long](Get-StateValue $state 'lastRotate' $nowUnix) } else { $nowUnix })
+        screens = @($live | ForEach-Object { $_.still })
+        live = @($live)
+        history = @($history)
+    }
+    Write-Utf8 $RotateFile (($newState | ConvertTo-Json -Depth 6) + "`n")
+    $names = for ($i = 0; $i -lt $live.Count; $i++) {
+        if ($live[$i].animated) { (Split-Path -Leaf $live[$i].animated) + ' (animated)' } elseif ($live[$i].still) { Split-Path -Leaf $live[$i].still } else { '-' }
+    }
+    Write-Host ("Rotated: " + ($names -join ', '))
 }
 
 # ---------------------------------------------------------------- font

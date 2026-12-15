@@ -18,6 +18,13 @@ Window {
     required property var icons
     required property var tool
     required property string configHome
+    // Runs the background rotation with the settings and `extra` arguments (-Previous, -Screen N).
+    property var rotateWith: null
+
+    function rotate(extra) {
+        if (root.rotateWith)
+            root.rotateWith(extra);
+    }
 
     signal themesRequested
     signal backgroundsRequested
@@ -247,12 +254,81 @@ Window {
                     { "label": "Every " + minutesLabel(rot.minutes), "glyph": g("timer"), "page": "rotationEvery" },
                     toggleItem("Different on Each Screen", g("screens"), "rotation.perMonitor"),
                     toggleItem("Shuffle", g("shuffle"), "rotation.shuffle"),
-                    { "label": "Rotate Now", "glyph": g("reload"), "run": () => {
-                            root.tool.theme(["rotate"].concat(rot.perMonitor ? ["-PerMonitor"] : []).concat(rot.shuffle ? [] : ["-NoShuffle"]));
+                    { "label": "Next Backgrounds", "glyph": g("reload"), "run": () => {
+                            root.rotate([]);
                             return true;
                         } },
+                    { "label": "Previous Backgrounds", "glyph": g("rotate"), "run": () => {
+                            root.rotate(["-Previous"]);
+                            return true;
+                        } },
+                    { "label": "Change One Screen", "glyph": g("screens"), "page": "rotationOne" },
+                    { "label": "What Is on Screen", "glyph": g("background"), "run": () => { root.tool.console_(["theme", "rotate", "-Show", "-PerMonitor"]); } },
+                    { "label": "Animated Backgrounds", "glyph": g("background"), "page": "rotationAnimated", "checked": (rot.animated || {}).mode !== "off" && (rot.animated || {}).mode !== undefined },
+                    { "label": "Rotate Which Screens", "glyph": g("screens"), "page": "rotationScreens" },
+                    { "label": rot.folder ? "Folder: " + rot.folder.split(/[\\/]/).pop() : "Folder: Theme Backgrounds", "glyph": g("folder"), "page": "rotationFolder" },
                     { "label": "Add Backgrounds…", "glyph": g("add"), "run": () => { root.tool.theme(["wallpaper", "add"]); } },
                     { "label": "Open Backgrounds Folder", "glyph": g("folder"), "run": () => { root.tool.theme(["wallpaper", "folder"]); } }
+                ]
+            },
+            "rotationAnimated": {
+                "title": "Animated Backgrounds",
+                "items": [
+                    choice("Off: Still Images Only", g("background"), "rotation.animated.mode", "off"),
+                    choice("Mixed: Some Screens Animate", g("background"), "rotation.animated.mode", "mixed"),
+                    choice("Only Animated: Every Screen", g("background"), "rotation.animated.mode", "always"),
+                    toggleItem("Use GIFs", g("background"), "rotation.animated.gifs"),
+                    toggleItem("Use Videos", g("background"), "rotation.animated.videos"),
+                    { "label": "Only From the \"animated\" Folder", "glyph": g("folder"), "checked": ((rot.animated || {}).folders || []).length > 0, "run": () => {
+                            root.setting("rotation.animated.folders", ((rot.animated || {}).folders || []).length > 0 ? [] : ["animated"]);
+                            return true;
+                        } },
+                    toggleItem("Pause When a Window Covers the Screen", g("hide"), "rotation.pauseWhenCovered"),
+                    toggleItem("Pause on Battery", g("hide"), "rotation.pauseOnBattery")
+                ]
+            },
+            "rotationScreens": {
+                "title": "Rotate Which Screens",
+                "items": [{ "label": "All Screens", "glyph": g("screens"), "checked": (rot.screens || []).length === 0, "run": () => {
+                            root.setting("rotation.screens", []);
+                            return true;
+                        } }].concat(Application.screens.map((sc, i) => ({
+                            "label": "Screen " + (i + 1) + " (" + sc.width + "×" + sc.height + ")",
+                            "glyph": g("screens"),
+                            "checked": (rot.screens || []).length === 0 || (rot.screens || []).indexOf(i + 1) >= 0,
+                            "run": () => {
+                                let list = (rot.screens || []).length === 0 ? Application.screens.map((_, j) => j + 1) : rot.screens.slice();
+                                const at = list.indexOf(i + 1);
+                                if (at >= 0)
+                                    list.splice(at, 1);
+                                else
+                                    list.push(i + 1);
+                                list.sort((a, b) => a - b);
+                                root.setting("rotation.screens", list.length === Application.screens.length ? [] : list);
+                                return true;
+                            }
+                        })))
+            },
+            "rotationOne": {
+                "title": "Change One Screen",
+                "items": Application.screens.map((sc, i) => ({
+                        "label": "Screen " + (i + 1) + " (" + sc.width + "×" + sc.height + ")",
+                        "glyph": g("screens"),
+                        "run": () => {
+                            root.rotate(["-Screen", String(i + 1)]);
+                            return true;
+                        }
+                    }))
+            },
+            "rotationFolder": {
+                "title": "Backgrounds From",
+                "items": [
+                    { "label": "The Theme's Backgrounds", "glyph": g("theme"), "checked": !rot.folder, "run": () => {
+                            root.setting("rotation.folder", "");
+                            return true;
+                        } },
+                    { "label": "Choose a Folder…", "glyph": g("folder"), "checked": !!rot.folder, "run": () => { root.tool.nerdium(["background", "folder", "pick"]); } },
+                    { "label": "Open the Folder", "glyph": g("folder"), "disabled": !rot.folder, "run": () => { S.Shell.open(rot.folder); } }
                 ]
             },
             "rotationEvery": {

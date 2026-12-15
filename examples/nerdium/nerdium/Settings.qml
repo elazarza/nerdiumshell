@@ -64,7 +64,26 @@ QtObject {
                 "enabled": false,
                 "minutes": 30,
                 "perMonitor": true,
-                "shuffle": true
+                "shuffle": true,
+                // A folder of your own (scanned recursively), "" for the theme's backgrounds.
+                "folder": "",
+                // Animated backgrounds (GIFs, videos) in the desktop layer, as WallRotate draws
+                // them: "off", "mixed" (each screen animates with `chance`) or "always".
+                "animated": {
+                    "mode": "off",
+                    "chance": 0.34,
+                    "gifs": true,
+                    "videos": true,
+                    // With a folder: only files under folders of these names ([]: from anywhere).
+                    "folders": ["animated"]
+                },
+                // Screens that take part (1-based, left to right; []: all).
+                "screens": [],
+                // The next rotation now, on every rotating screen.
+                "hotkey": "win+ctrl+r",
+                "pauseWhenCovered": true,
+                "pauseOnBattery": false,
+                "videoFps": 60
             },
             "menu": {
                 "hotkey": "win+alt+space"

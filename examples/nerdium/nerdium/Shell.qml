@@ -91,6 +91,7 @@ ShellRoot {
         icons: shell.icons
         tool: shell.tool
         configHome: shell.configHome
+        rotateWith: extra => shell.tool.theme(shell.rotateArgs(false, extra))
         onThemesRequested: pickerWindow.open("themes")
         onBackgroundsRequested: pickerWindow.open("backgrounds")
         onMonitorRequested: monitorWindow.open()
@@ -111,8 +112,51 @@ ShellRoot {
 
     readonly property var rotation: shell.settings.data.rotation
 
-    function rotateArgs(ifDue) {
-        return ["rotate", "-Minutes", String(shell.rotation.minutes)].concat(ifDue ? ["-IfDue"] : []).concat(shell.rotation.perMonitor ? ["-PerMonitor"] : []).concat(shell.rotation.shuffle ? [] : ["-NoShuffle"]);
+    // The rotate command with the settings; `extra` adds -Previous, -Screen N or -Show.
+    function rotateArgs(ifDue, extra) {
+        const r = shell.rotation;
+        const a = r.animated || {};
+        let args = ["rotate", "-Minutes", String(r.minutes)].concat(ifDue ? ["-IfDue"] : []).concat(r.perMonitor ? ["-PerMonitor"] : []).concat(r.shuffle ? [] : ["-NoShuffle"]);
+        if (r.folder)
+            args = args.concat(["-Folder", r.folder]);
+        args = args.concat(["-AnimatedMode", a.mode || "off", "-Chance", String(a.chance !== undefined ? a.chance : 0.34), "-AnimatedFolders", (a.folders || []).join(",")]);
+        if (a.gifs === false)
+            args.push("-NoGifs");
+        if (a.videos === false)
+            args.push("-NoVideos");
+        if ((r.screens || []).length > 0)
+            args = args.concat(["-Screens", r.screens.join(",")]);
+        return args.concat(extra || []);
+    }
+
+    // The next rotation now (WallRotate's Win+Ctrl+R), on the rotating screens.
+    GlobalShortcut {
+        name: "nerdium-rotate"
+        keys: shell.rotation.hotkey || ""
+        onPressed: shell.tool.theme(shell.rotateArgs(false))
+    }
+
+    // Live wallpapers run in a process of their own (nerdium\desktop\shell.qml): a window in the
+    // desktop layer shares its thread's input with File Explorer's, which here froze the dock.
+    // Started while they are on, quit when they go off; a second start of a running one does
+    // nothing (one waku per config home).
+    readonly property string desktopHome: shell.configHome + "\\nerdium\\desktop"
+    readonly property bool desktopLayerWanted: ((shell.rotation.animated || {}).mode || "off") !== "off"
+
+    function syncDesktopLayer() {
+        if (shell.desktopLayerWanted)
+            S.Shell.start(shell.home + "\\waku.exe", ["--config-home", shell.desktopHome, "--keep-taskbar", "--no-app-bar", "--no-tray", "--no-keys", "--no-tiling", "--supervise"]);
+        else
+            S.Shell.start(shell.home + "\\wakuc.exe", ["--config-home", shell.desktopHome, "quit"]);
+    }
+    onDesktopLayerWantedChanged: desktopTimer.restart()
+
+    // After the settings have loaded (they start as the defaults), and once a change settles.
+    Timer {
+        id: desktopTimer
+        interval: 1500
+        running: true
+        onTriggered: shell.syncDesktopLayer()
     }
 
     Timer {
@@ -161,6 +205,16 @@ ShellRoot {
         }
         function monitor(): void {
             monitorWindow.toggle();
+        }
+        // nerdium background next | previous | screen N (the rotation, with the settings).
+        function backgroundNext(): void {
+            shell.tool.theme(shell.rotateArgs(false));
+        }
+        function backgroundPrevious(): void {
+            shell.tool.theme(shell.rotateArgs(false, ["-Previous"]));
+        }
+        function backgroundScreen(screen: int): void {
+            shell.tool.theme(shell.rotateArgs(false, ["-Screen", String(screen)]));
         }
     }
 }

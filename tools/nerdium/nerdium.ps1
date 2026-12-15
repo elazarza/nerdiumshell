@@ -16,6 +16,8 @@
     nerdium menu | themes | backgrounds | monitor   # open them on the running shell
     nerdium theme catalog | install <name> | set <name> | list | wallpaper next
     nerdium theme search <term> | new <name>   # community themes; start your own
+    nerdium background next | previous | screen <n> | show   # the background rotation
+    nerdium background folder <path> | pick | theme         # where the backgrounds come from
     nerdium autostart on | off
     nerdium taskbar show | hide
     nerdium config            # open the config folder
@@ -47,7 +49,11 @@ $StateDir = Join-Path $env:LOCALAPPDATA 'Nerdium'
 $UpdateLog = Join-Path $StateDir 'update.log'
 $UpdateTried = Join-Path $StateDir 'update-tried.txt'
 
-function Test-Running { return [bool](Get-Process waku -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $Waku }) }
+# The bar (not the live wallpapers' own process, which runs with nerdium\desktop as its config home).
+function Test-Running {
+    return [bool](Get-CimInstance Win32_Process -Filter "Name='waku.exe'" -ErrorAction SilentlyContinue |
+                  Where-Object { $_.ExecutablePath -eq $Waku -and $_.CommandLine -notmatch 'nerdium\\desktop' })
+}
 
 function Start-Nerdium {
     if (Test-Running) { Write-Host 'Nerdium is already running.'; return }
@@ -63,6 +69,10 @@ function Start-Nerdium {
 
 function Stop-Nerdium {
     if (-not (Test-Running)) { Write-Host 'Nerdium is not running.'; return }
+    # The live wallpapers' process (nerdium\desktop) goes too.
+    $saved = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    & $Wakuc --config-home (Join-Path $ConfigHome 'nerdium\desktop') quit 2>&1 | Out-Null
+    $ErrorActionPreference = $saved
     & $Wakuc quit | Out-Null
     for ($i = 0; $i -lt 20 -and (Test-Running); $i++) { Start-Sleep -Milliseconds 250 }
     Write-Host 'Nerdium stopped; the Windows taskbar is back.'
@@ -184,6 +194,56 @@ function Invoke-Update([string[]]$Options) {
     }
 }
 
+# Sets one value in nerdium.json (a dotted path such as rotation.folder); the shell watches the file.
+function Set-NerdiumSetting([string]$KeyPath, $Value) {
+    $file = Join-Path $ConfigHome 'nerdium.json'
+    $data = if (Test-Path $file) { Get-Content -Raw -Encoding UTF8 $file | ConvertFrom-Json } else { [pscustomobject]@{} }
+    $node = $data
+    $keys = $KeyPath -split '\.'
+    for ($i = 0; $i -lt $keys.Count - 1; $i++) {
+        $k = $keys[$i]
+        if (-not ($node.PSObject.Properties.Name -contains $k) -or $null -eq $node.$k) {
+            $node | Add-Member -NotePropertyName $k -NotePropertyValue ([pscustomobject]@{}) -Force
+        }
+        $node = $node.$k
+    }
+    $node | Add-Member -NotePropertyName $keys[-1] -NotePropertyValue $Value -Force
+    [IO.File]::WriteAllText($file, ($data | ConvertTo-Json -Depth 10), (New-Object Text.UTF8Encoding($false)))
+}
+
+# The background rotation from the command line: through the running shell (so the settings in
+# nerdium.json apply), or the folder setting itself.
+function Invoke-Background([string[]]$BgArgs) {
+    $verb = if ($BgArgs) { $BgArgs[0] } else { 'next' }
+    switch ($verb) {
+        { $_ -in 'next', 'previous', 'screen' } {
+            if (-not (Test-Running)) { throw 'Nerdium is not running (nerdium start).' }
+            if ($verb -eq 'screen') {
+                if ($BgArgs.Count -lt 2) { throw 'Which screen? nerdium background screen 2 (1 is the leftmost).' }
+                & $Wakuc call nerdium backgroundScreen $BgArgs[1]
+            } elseif ($verb -eq 'previous') { & $Wakuc call nerdium backgroundPrevious }
+            else { & $Wakuc call nerdium backgroundNext }
+        }
+        'show' { & $ThemeTool rotate -Show -PerMonitor }
+        'folder' {
+            $what = if ($BgArgs.Count -ge 2) { $BgArgs[1] } else { 'pick' }
+            if ($what -eq 'theme') { Set-NerdiumSetting 'rotation.folder' ''; Write-Host 'Backgrounds come from the theme.'; return }
+            if ($what -eq 'pick') {
+                Add-Type -AssemblyName System.Windows.Forms
+                $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+                $dialog.Description = 'The folder of backgrounds (subfolders included; GIFs and videos go in an "animated" folder)'
+                if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { return }
+                $what = $dialog.SelectedPath
+            }
+            if (-not (Test-Path -LiteralPath $what -PathType Container)) { throw "No folder '$what'." }
+            $full = (Resolve-Path -LiteralPath $what).Path
+            Set-NerdiumSetting 'rotation.folder' $full
+            Write-Host "Backgrounds come from $full"
+        }
+        default { throw "Unknown: nerdium background $verb (next, previous, screen <n>, show, folder)" }
+    }
+}
+
 function Reset-Config {
     $example = Join-Path $Home_ 'examples\nerdium'
     New-Item -ItemType Directory -Force $ConfigHome | Out-Null
@@ -203,6 +263,7 @@ switch ($Command) {
     }
     'status' { if (Test-Running) { & $Wakuc status } else { Write-Host 'Nerdium is not running.' } }
     'theme' { & $ThemeTool @Rest }
+    'background' { Invoke-Background $Rest }
     'autostart' { Set-Autostart $(if ($Rest) { $Rest[0] } else { '' }) }
     'taskbar' { & $Wakuc taskbar @Rest }
     'config' { New-Item -ItemType Directory -Force $ConfigHome | Out-Null; Invoke-Item $ConfigHome }
