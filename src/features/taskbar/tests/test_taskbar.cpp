@@ -270,6 +270,34 @@ TEST(TaskbarModel, GroupByAppPutsEveryExplorerFolderOnOneButton) {
   f.model.setGroupBy(QStringLiteral("app"));
   EXPECT_EQ(f.keys(), (QStringList{QStringLiteral("g:explorer"), QStringLiteral("g:editor")}));
   EXPECT_EQ(f.at(0, TaskbarModel::CountRole).toInt(), 2);
+  // File Explorer's own icon, not that of the folder in front (a pinned-style pseudo icon).
+  const QString url = f.at(0, TaskbarModel::IconUrlRole).toString();
+  EXPECT_FALSE(url.contains(QString::number(kFirst)) || url.contains(QString::number(kSecond)));
+  EXPECT_TRUE(f.pins->iconLoads.join(QLatin1Char('|')).contains(QStringLiteral("explorer.exe")));
+}
+
+TEST(TaskbarModel, DividersSitBetweenPinsAndCanBeAddedAndRemoved) {
+  Fixture f;
+  writePins(pinFileIn(f.dir),
+            {QStringLiteral("a"), QStringLiteral("divider:1"), QStringLiteral("b")});
+  f.start();
+  EXPECT_EQ(f.keys(), (QStringList{QStringLiteral("p:a"), QStringLiteral("d:divider:1"),
+                                   QStringLiteral("p:b")}));
+  EXPECT_TRUE(f.at(1, TaskbarModel::DividerRole).toBool());
+  EXPECT_FALSE(f.at(0, TaskbarModel::DividerRole).toBool());
+  f.model.activate(1);  // a divider launches nothing
+  f.model.middleClick(1);
+  EXPECT_TRUE(f.pins->launchedIds.isEmpty());
+
+  f.model.addDivider(2);  // after "b"
+  ASSERT_EQ(f.rows(), 4);
+  EXPECT_TRUE(f.at(3, TaskbarModel::DividerRole).toBool());
+  f.model.removeDivider(1);
+  EXPECT_EQ(f.rows(), 3);
+  EXPECT_EQ(f.key(0), QStringLiteral("p:a"));
+  EXPECT_EQ(f.key(1), QStringLiteral("p:b"));
+  f.model.removeDivider(0);  // not a divider: nothing happens
+  EXPECT_EQ(f.rows(), 3);
 }
 
 TEST(TaskbarModel, GroupByProcessJoinsTheWindowsOfOneProgram) {

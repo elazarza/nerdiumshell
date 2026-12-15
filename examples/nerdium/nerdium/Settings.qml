@@ -41,8 +41,9 @@ QtObject {
                 "groupBy": "app",
                 "windowPicker": true,
                 "showStart": true,
-                // Only the app in front (and the one under the cursor) at full strength.
-                "dimInactive": true,
+                // Dim every icon but the app in front (off: all icons lit; a dot marks an open app,
+                // a short line the one in front).
+                "dimInactive": false,
                 // An app's windows as live previews while the cursor rests on its icon.
                 "previews": true,
                 // Files dragged onto an icon: the app's window comes up, a drop opens them with it.

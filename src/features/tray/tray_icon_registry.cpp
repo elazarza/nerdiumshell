@@ -19,15 +19,45 @@ bool TrayIconRegistry::isFiltered(const TrayIconData& data) const {
 
 TrayIconRegistry::Result TrayIconRegistry::modified(const TrayIconData& incoming) {
   if (isFiltered(incoming)) return {};
+  Result result;
   if (Entry* known = findEntry(incoming.guid, incoming.hWnd, incoming.uID)) {
     updateIconData(known->data, incoming);
-    return {Change::Updated, known->id};
+    result = {Change::Updated, known->id, {}};
+  } else {
+    Entry entry;
+    entry.id = nextId_++;
+    updateIconData(entry.data, incoming);
+    entries_.push_back(std::move(entry));
+    result = {Change::Added, entries_.back().id, {}};
   }
-  Entry entry;
-  entry.id = nextId_++;
-  updateIconData(entry.data, incoming);
-  entries_.push_back(std::move(entry));
-  return {Change::Added, entries_.back().id};
+  result.superseded = removeOlderCopies(result.id);
+  return result;
+}
+
+std::vector<TrayIconRegistry::Id> TrayIconRegistry::removeOlderCopies(Id id) {
+  std::vector<Id> removed;
+  const auto self = std::find_if(entries_.begin(), entries_.end(),
+                                 [id](const Entry& entry) { return entry.id == id; });
+  if (self == entries_.end()) return removed;
+  const TrayIconData& data = self->data;
+  if (data.guid || data.uCallbackMessage == 0 || data.iconRgba.isEmpty()) return removed;
+  for (const Entry& entry : entries_) {
+    const TrayIconData& other = entry.data;
+    if (entry.id < id && !other.guid && other.hWnd == data.hWnd && other.uID != data.uID &&
+        other.uCallbackMessage == data.uCallbackMessage && other.szTip == data.szTip &&
+        other.iconRgba == data.iconRgba) {
+      removed.push_back(entry.id);
+    }
+  }
+  if (!removed.empty()) {
+    entries_.erase(std::remove_if(entries_.begin(), entries_.end(),
+                                  [&removed](const Entry& entry) {
+                                    return std::find(removed.begin(), removed.end(), entry.id) !=
+                                           removed.end();
+                                  }),
+                   entries_.end());
+  }
+  return removed;
 }
 
 std::optional<TrayIconRegistry::Id> TrayIconRegistry::deleted(const TrayIconData& incoming) {

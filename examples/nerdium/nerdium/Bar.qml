@@ -62,7 +62,7 @@ Panel {
                 tooltip: true
                 indicator: true
                 idleOpacity: 0.55
-                dimInactive: bar.dockConf.dimInactive !== false
+                dimInactive: bar.dockConf.dimInactive === true
                 hoverPreview: bar.dockConf.previews !== false
                 dropTargets: bar.dockConf.dropFiles !== false
                 showOnlyVisible: true

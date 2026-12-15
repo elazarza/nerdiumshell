@@ -357,7 +357,7 @@ Window {
                     { "label": "Group Windows", "glyph": g("group"), "page": "dockGroup", "checked": dock.grouping },
                     toggleItem("Window Picker", g("picker"), "dock.windowPicker"),
                     { "label": "Window Previews on Hover", "glyph": g("picker"), "checked": dock.previews !== false, "run": () => { root.setting("dock.previews", dock.previews === false); return true; } },
-                    { "label": "Dim Apps Not in Front", "glyph": g("hide"), "checked": dock.dimInactive !== false, "run": () => { root.setting("dock.dimInactive", dock.dimInactive === false); return true; } },
+                    { "label": "Dim Apps Not in Front", "glyph": g("hide"), "checked": dock.dimInactive === true, "run": () => { root.setting("dock.dimInactive", dock.dimInactive !== true); return true; } },
                     { "label": "Open Files Dropped on Icons", "glyph": g("folder"), "checked": dock.dropFiles !== false, "run": () => { root.setting("dock.dropFiles", dock.dropFiles === false); return true; } },
                     toggleItem("Start Button", g("start") !== "" ? g("start") : g("apps"), "dock.showStart")
                 ]

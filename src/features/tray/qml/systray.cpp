@@ -143,6 +143,11 @@ void Systray::onIconModified(const TrayIconData& data) {
   try {
     const auto result = registry_.modified(data);
     if (result.change == waku::tray::TrayIconRegistry::Change::Ignored) return;
+    for (const int old : result.superseded) {
+      model_.remove(old);
+      swallowRelease_.remove(old);
+      loggedIconProblems_.remove(old);
+    }
     if (const TrayIconData* stored = registry_.data(result.id)) {
       model_.apply(result.id, *stored);
       diagnoseIcon(result.id, data, *stored);

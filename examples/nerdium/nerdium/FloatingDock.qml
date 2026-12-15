@@ -255,7 +255,7 @@ Variants {
                         indicatorDot: true
                         idleOpacity: 1.0
                         buttonBackgrounds: false
-                        dimInactive: dock.conf.dimInactive !== false
+                        dimInactive: dock.conf.dimInactive === true
                         hoverPreview: dock.conf.previews !== false
                         dropTargets: dock.conf.dropFiles !== false
                         buttonBorder: 0

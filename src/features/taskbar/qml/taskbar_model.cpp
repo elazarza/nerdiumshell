@@ -59,6 +59,7 @@ QHash<int, QByteArray> TaskbarModel::roleNames() const {
       {IconUrlRole, "iconUrl"},
       {CountRole, "windowCount"},
       {PinnedRole, "pinned"},
+      {DividerRole, "divider"},
       {RunningRole, "running"},
       {ActiveRole, "active"},
       {MinimizedRole, "minimized"},
@@ -88,6 +89,8 @@ QVariant TaskbarModel::data(const QModelIndex& index, int role) const {
       return row.iconUrl;
     case CountRole:
       return row.count;
+    case DividerRole:
+      return row.divider;
     case PinnedRole:
       return row.pinned;
     case RunningRole:
@@ -320,6 +323,13 @@ std::vector<TaskbarModel::Row> TaskbarModel::compute() {
     row.minimized = allMinimized && !row.active;
     row.count = static_cast<int>(row.members.size());
     row.iconKey = rep ? rep->hwnd : row.members.front();
+    // File Explorer windows on one button show File Explorer's icon, as on the Windows taskbar,
+    // not that of the folder in front (Downloads, Pictures).
+    if (row.group == QLatin1String("explorer")) {
+      const QString windows = qEnvironmentVariable("SystemRoot", QStringLiteral("C:\\Windows"));
+      row.iconKey =
+          service_->pseudoFor(QStringLiteral("path:") + windows + QStringLiteral("\\explorer.exe"));
+    }
     row.title = rep ? rep->info.title : QString();
     row.exe = rep && rep->info.processName ? *rep->info.processName : QString();
     row.className = rep ? rep->info.className : QString();
@@ -339,6 +349,15 @@ std::vector<TaskbarModel::Row> TaskbarModel::compute() {
   // Pinned apps first, in the file's order; the first running button of an app takes its place.
   std::vector<bool> used(running.size(), false);
   for (const QString& id : pins.order()) {
+    if (id.startsWith(QLatin1String("divider:"))) {
+      Row row;
+      row.key = QStringLiteral("d:") + id;
+      row.uniqueId = id;
+      row.divider = true;
+      row.pinned = true;
+      result.push_back(std::move(row));
+      continue;
+    }
     bool placed = false;
     for (size_t i = 0; i < running.size(); ++i) {
       if (used[i]) continue;
@@ -371,6 +390,7 @@ std::vector<TaskbarModel::Row> TaskbarModel::compute() {
   }
 
   for (Row& row : result) {
+    if (row.divider) continue;
     service_->iconImage(row.iconKey);  // starts the load; the revision follows it
     row.iconUrl = QStringLiteral("image://windowicon/%1/%2")
                       .arg(row.iconKey)
@@ -447,7 +467,7 @@ const TaskbarModel::Row* TaskbarModel::rowAt(int row) const {
 
 void TaskbarModel::activate(int row) {
   const Row* r = rowAt(row);
-  if (!r || !service_) return;
+  if (!r || !service_ || r->divider) return;
   if (!r->running) {
     service_->launchPinned(r->uniqueId);
   } else if (r->members.size() > 1) {
@@ -459,7 +479,7 @@ void TaskbarModel::activate(int row) {
 
 void TaskbarModel::middleClick(int row) {
   const Row* r = rowAt(row);
-  if (!r || !service_) return;
+  if (!r || !service_ || r->divider) return;
   if (r->running)
     service_->closeWindow(r->members.front());
   else
@@ -610,6 +630,18 @@ void TaskbarModel::runJumpItem(int row, int key) {
   if (!r || !service_ || key < 0 || key >= static_cast<int>(jumpItems_.size())) return;
   service_->runJumpItem(r->uniqueId, r->members.empty() ? 0 : r->members.front(),
                         jumpItems_[static_cast<size_t>(key)]);
+}
+
+void TaskbarModel::addDivider(int row) {
+  const Row* r = rowAt(row);
+  if (!r || !service_) return;
+  if (!r->pinned && r->running) service_->pinWindow(r->members.front());
+  service_->addDivider(r->uniqueId);
+}
+
+void TaskbarModel::removeDivider(int row) {
+  const Row* r = rowAt(row);
+  if (r && service_ && r->divider) service_->unpinApp(r->uniqueId);
 }
 
 void TaskbarModel::launch(int row) {

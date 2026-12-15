@@ -7,6 +7,7 @@
 #include <QPointer>
 #include <QQmlEngine>
 #include <QTimer>
+#include <QUuid>
 #include <QWindow>
 #include <algorithm>
 #include <exception>
@@ -494,6 +495,18 @@ void TaskbarService::pinWindow(WindowHandle hwnd) {
     pinStore_->load();
     // After the existing pinned apps, before the unpinned running ones.
     pinStore_->pin(*w->uniqueId, json, static_cast<int>(pinStore_->order().size()));
+  });
+}
+
+void TaskbarService::addDivider(const QString& afterUniqueId) {
+  guarded("divider", [&] {
+    pinStore_->load();
+    const QStringList& order = pinStore_->order();
+    const int at = order.indexOf(afterUniqueId);
+    const int position = at < 0 ? static_cast<int>(order.size()) : at + 1;
+    const QString id =
+        QStringLiteral("divider:") + QUuid::createUuid().toString(QUuid::WithoutBraces).left(8);
+    pinStore_->pin(id, QJsonObject{{QStringLiteral("title"), QString()}}, position);
   });
 }
 

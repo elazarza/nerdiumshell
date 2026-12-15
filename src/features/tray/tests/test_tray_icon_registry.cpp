@@ -64,6 +64,31 @@ TEST(TrayIconRegistry, NewIconsGetIncreasingIdsInArrivalOrder) {
   EXPECT_EQ(registry.data(b.id)->hWnd, 2u);
 }
 
+TEST(TrayIconRegistry, AnIconAddedAgainUnderANewIdReplacesItsOldCopies) {
+  TrayIconRegistry registry;
+  const auto shield = [](std::uint32_t uid, const QString& tip, char pixel) {
+    TrayIconData data = icon(7, uid, QStringLiteral("FortiTray"), std::nullopt, kDefaultFlags, tip);
+    data.iconRgba = QByteArray(16, pixel);
+    return data;
+  };
+  const auto first = registry.modified(shield(1, QStringLiteral("FortiClient VPN"), 'a'));
+  const auto second = registry.modified(shield(2, QStringLiteral("FortiClient VPN"), 'a'));
+  EXPECT_TRUE(first.superseded.empty());
+  EXPECT_EQ(second.superseded, (std::vector<int>{first.id}));
+  const auto third = registry.modified(shield(3, QStringLiteral("FortiClient VPN"), 'a'));
+  EXPECT_EQ(third.superseded, (std::vector<int>{second.id}));
+  EXPECT_EQ(registry.ids(), (std::vector<int>{third.id}));
+  // Another picture or tooltip of the same window is another icon.
+  const auto other = registry.modified(shield(4, QStringLiteral("Connected"), 'b'));
+  EXPECT_TRUE(other.superseded.empty());
+  EXPECT_EQ(registry.size(), 2u);
+  // A guid icon is its own identity: never replaced this way.
+  TrayIconData guid = shield(5, QStringLiteral("FortiClient VPN"), 'a');
+  guid.guid = kGuidA;
+  guid.uFlags |= platform::kNifGuid;
+  EXPECT_TRUE(registry.modified(guid).superseded.empty());
+}
+
 TEST(TrayIconRegistry, ANotificationForTheSameWindowAndIdUpdatesTheIcon) {
   TrayIconRegistry registry;
   const auto added = registry.modified(

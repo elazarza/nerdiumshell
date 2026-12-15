@@ -67,6 +67,7 @@ class TaskbarModel : public QAbstractListModel {
     MonitorHandleRole,  // the HMONITOR it is on, 0 when unknown (matches Workspaces monitors)
     ProgressStateRole,  // "none", "indeterminate", "normal", "error", "paused"
     ProgressRole,       // 0..1
+    DividerRole,        // a divider between pinned apps (a "divider:<id>" pin), not an app
   };
 
   explicit TaskbarModel(QObject* parent = nullptr);
@@ -109,6 +110,10 @@ class TaskbarModel : public QAbstractListModel {
   Q_INVOKABLE void togglePin(int row);
   // Starts the pinned app of the button.
   Q_INVOKABLE void launch(int row);
+  // Dividers group the pinned apps, as on the macOS dock: one goes in after the button (a button
+  // that is not pinned is pinned first, so the divider has a place), and a divider is removed.
+  Q_INVOKABLE void addDivider(int row);
+  Q_INVOKABLE void removeDivider(int row);
   // Brings the window of the button up (the active one of a group, else its first) without ever
   // minimising it: a file dragged and held over the button.
   Q_INVOKABLE void raise(int row);
@@ -168,6 +173,7 @@ class TaskbarModel : public QAbstractListModel {
     bool active = false;
     bool minimized = false;
     bool flashing = false;
+    bool divider = false;
     QString exe;
     QString className;
     WindowHandle hwnd = 0;

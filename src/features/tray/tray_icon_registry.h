@@ -33,6 +33,8 @@ class TrayIconRegistry {
   struct Result {
     Change change = Change::Ignored;
     Id id = -1;  // valid unless Ignored
+    // Older copies of this icon that it replaces (removed from the registry): see modified().
+    std::vector<Id> superseded;
   };
 
   // Icons with these guids (Windows' own battery, volume and network icons) and icons of these
@@ -43,6 +45,12 @@ class TrayIconRegistry {
   // A NIM_ADD or NIM_MODIFY notification. Filtered icons are ignored; an icon already known has
   // the fields named by the notification's NIF_* flags copied in (updateIconData); a new one gets
   // an id and starts from the same copy of an empty record.
+  //
+  // A program that adds its icon again under a new icon id, without deleting the old one, leaves
+  // copies behind (FortiClient's FortiTray does on every taskbar restart: Windows' own overflow
+  // ends up with a hundred of its shields, and only the newest answers a click). An icon with no
+  // guid that matches an older one of the same window in callback message, tooltip and picture
+  // replaces it: the older ones are removed and listed in `superseded`.
   Result modified(const TrayIconData& incoming);
 
   // A NIM_DELETE notification: the id of the icon removed, none when it was not known. The filter
@@ -67,6 +75,7 @@ class TrayIconRegistry {
   };
 
   Entry* findEntry(const std::optional<QUuid>& guid, std::uint64_t hwnd, std::uint32_t uid);
+  std::vector<Id> removeOlderCopies(Id id);
   const Entry* findEntry(const std::optional<QUuid>& guid, std::uint64_t hwnd,
                          std::uint32_t uid) const;
 

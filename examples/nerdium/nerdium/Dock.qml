@@ -49,7 +49,7 @@ Panel {
                 tooltip: true
                 indicator: true
                 idleOpacity: 0.55
-                dimInactive: dock.conf.dimInactive !== false
+                dimInactive: dock.conf.dimInactive === true
                 hoverPreview: dock.conf.previews !== false
                 dropTargets: dock.conf.dropFiles !== false
                 showOnlyVisible: true

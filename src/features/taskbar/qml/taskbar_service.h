@@ -178,6 +178,9 @@ class TaskbarService : public QObject {
   // Pins the app of this window after the existing pinned apps.
   void pinWindow(WindowHandle hwnd);
   void unpinApp(const QString& uniqueId);
+  // A divider ("divider:<uuid>") in the pinned order right after `afterUniqueId` (at the end when
+  // that is not pinned).
+  void addDivider(const QString& afterUniqueId);
 
   WindowTracker* tracker() const { return tracker_; }
 

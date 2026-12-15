@@ -127,6 +127,8 @@ Item {
     property int dragsOver: 0
     readonly property bool holding: openPopups > 0 || dragsOver > 0
     readonly property int menuWidth: 248
+    // The room a divider between pinned apps takes along the strip.
+    property int dividerWidth: 11
 
     // Where the cursor is along the strip (root coordinates), -1 when it is away.
     readonly property real hoverAlong: magnifyAt > -2 ? magnifyAt : magnifyHover.hovered ? (vertical ? magnifyHover.point.position.y : magnifyHover.point.position.x) : -1
@@ -354,8 +356,18 @@ Item {
                     objectName: "taskbarButton-" + model.key
                     // A magnified icon draws over its neighbours.
                     z: iconImage.scale
-                    width: root.buttonBorder * 2 + sidePadding + root.iconSize + (grouped ? badge.width + 1 : 0) + endPadding
+                    width: model.divider ? root.dividerWidth : root.buttonBorder * 2 + sidePadding + root.iconSize + (grouped ? badge.width + 1 : 0) + endPadding
                     height: root.buttonHeight
+
+                    // A divider: a thin line across the strip.
+                    Rectangle {
+                        objectName: "taskbarDivider"
+                        visible: button.model.divider
+                        anchors.centerIn: parent
+                        width: root.vertical ? root.iconSize * 0.7 : 1
+                        height: root.vertical ? 1 : root.iconSize * 0.7
+                        color: Qt.alpha(Theme.text, 0.35)
+                    }
 
                     Behavior on width {
                         NumberAnimation {
@@ -366,7 +378,7 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent
-                        visible: root.buttonBackgrounds
+                        visible: root.buttonBackgrounds && !button.model.divider
                         radius: Math.min(root.buttonRadius, height / 2)
                         // One rule everywhere: filled for the app in front and the one under the cursor.
                         color: button.model.flashing ? Theme.warnFill : button.lit ? Theme.barFillHover : "transparent"
@@ -380,6 +392,7 @@ Item {
 
                     Image {
                         id: iconImage
+                        visible: !button.model.divider
                         x: root.buttonBorder + button.sidePadding
                         anchors.verticalCenter: parent.verticalCenter
                         width: root.iconSize
@@ -438,16 +451,25 @@ Item {
                         }
                     }
 
-                    // A running app has a small bar under its icon, longer for the window in front.
+                    // A running app has a small mark under its icon: a dot, stretched into a short
+                    // rounded line (in the accent colour) for the app in front.
                     Rectangle {
+                        objectName: "taskbarIndicator"
                         visible: root.indicator && button.model.running
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 1
-                        width: root.indicatorDot ? 4 : button.model.active ? 12 : 5
+                        width: root.indicatorDot ? (button.model.active ? 14 : 4) : button.model.active ? 12 : 5
                         height: root.indicatorDot ? 4 : 2
                         radius: height / 2
                         color: root.indicatorDot && !button.model.active ? Theme.text : Theme.accent
+
+                        Behavior on width {
+                            NumberAnimation {
+                                duration: 160
+                                easing.type: Easing.OutCubic
+                            }
+                        }
                     }
 
                     // The window count: Python's `.app-count`, a small accent badge at the top right of
@@ -520,7 +542,7 @@ Item {
                             id: drop
                             objectName: "taskbarDropArea"
                             anchors.fill: parent
-                            enabled: root.dropTargets
+                            enabled: root.dropTargets && !button.model.divider
                             onContainsDragChanged: root.dragsOver += containsDrag ? 1 : -1
                             Component.onDestruction: {
                                 if (containsDrag)
@@ -563,6 +585,8 @@ Item {
                     }
 
                     function leftClick() {
+                        if (button.model.divider)
+                            return;
                         const several = button.model.running && button.model.windowCount > 1;
                         if (several && (root.windowPicker || root.hoverPreview)) {
                             // A second click on the icon closes the previews again.
@@ -914,6 +938,10 @@ Item {
 
                             // What is known now; a fresh read (in the background) fills it in.
                             function fill() {
+                                if (button.model.divider) {
+                                    menu.sections = [];
+                                    return;
+                                }
                                 menu.sections = buttons.jumpList(button.model.index, 8);
                                 menu.appName = buttons.appName(button.model.index);
                             }
@@ -1009,7 +1037,19 @@ Item {
                             }
 
                             MenuRow {
+                                objectName: "taskbarMenuRemoveDivider"
+                                visible: button.model.divider
+                                glyph: "\uE738"
+                                text: "Remove divider"
+                                onTriggered: {
+                                    menu.close();
+                                    buttons.removeDivider(button.model.index);
+                                }
+                            }
+
+                            MenuRow {
                                 objectName: "taskbarMenuOpen"
+                                visible: !button.model.divider
                                 picture: button.model.iconUrl
                                 text: menu.appName !== "" ? menu.appName : button.model.title
                                 onTriggered: {
@@ -1019,7 +1059,19 @@ Item {
                             }
 
                             MenuRow {
+                                objectName: "taskbarMenuDivider"
+                                visible: !button.model.divider
+                                glyph: "\uE76F"
+                                text: "Add divider after"
+                                onTriggered: {
+                                    menu.close();
+                                    buttons.addDivider(button.model.index);
+                                }
+                            }
+
+                            MenuRow {
                                 objectName: "taskbarMenuPin"
+                                visible: !button.model.divider
                                 glyph: button.model.pinned ? "" : ""
                                 text: button.model.pinned ? "Unpin from taskbar" : "Pin to taskbar"
                                 onTriggered: {
