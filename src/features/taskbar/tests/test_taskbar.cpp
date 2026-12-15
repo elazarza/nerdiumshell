@@ -276,6 +276,31 @@ TEST(TaskbarModel, GroupByAppPutsEveryExplorerFolderOnOneButton) {
   EXPECT_TRUE(f.pins->iconLoads.join(QLatin1Char('|')).contains(QStringLiteral("explorer.exe")));
 }
 
+TEST(TaskbarModel, DraggingAButtonMovesItAmongThePins) {
+  Fixture f;
+  writePins(pinFileIn(f.dir), {QStringLiteral("a"), QStringLiteral("divider:1"),
+                               QStringLiteral("b"), QStringLiteral("c")});
+  f.system->add(kFirst, QStringLiteral("Editor"), QStringLiteral("editor"));
+  f.start();
+  ASSERT_EQ(f.rows(), 5);
+  f.model.moveTo(3, 0);  // c to the front
+  EXPECT_EQ(f.keys(), (QStringList{QStringLiteral("p:c"), QStringLiteral("p:a"),
+                                   QStringLiteral("d:divider:1"), QStringLiteral("p:b"),
+                                   QStringLiteral("w:101")}));
+  f.model.moveTo(1, 4);  // a after b: the end of the pins (row 4 is not pinned)
+  EXPECT_EQ(f.keys(),
+            (QStringList{QStringLiteral("p:c"), QStringLiteral("d:divider:1"),
+                         QStringLiteral("p:b"), QStringLiteral("p:a"), QStringLiteral("w:101")}));
+  f.model.moveTo(1, 3);  // the divider between b and a
+  EXPECT_EQ(f.key(2), QStringLiteral("d:divider:1"));
+  // A running app dragged among the pins is pinned there.
+  f.model.moveTo(4, 0);
+  EXPECT_EQ(f.key(0), QStringLiteral("w:101"));
+  EXPECT_TRUE(f.at(0, TaskbarModel::PinnedRole).toBool());
+  f.model.moveTo(2, 3);  // onto its own place: nothing
+  EXPECT_EQ(f.rows(), 5);
+}
+
 TEST(TaskbarModel, DividersSitBetweenPinsAndCanBeAddedAndRemoved) {
   Fixture f;
   writePins(pinFileIn(f.dir),
@@ -1091,6 +1116,28 @@ TEST_F(TaskbarWidgetTest, TheMenuShowsTheJumpListAndStartsTheAppAgain) {
                     centerIn(menu, QStringLiteral("taskbarMenuOpen")));
   ASSERT_TRUE(QTest::qWaitFor([&] { return !pins_->launches.isEmpty(); }, 2000));
   EXPECT_EQ(pins_->launches.front(), QStringLiteral("a||C:\\lnk\\One.lnk"));
+}
+
+TEST_F(TaskbarWidgetTest, DraggingAnIconAlongTheStripMovesIt) {
+  writePins(pinFileIn(dir_), {QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c")});
+  Harness h;
+  ASSERT_TRUE(start(h));
+  ASSERT_TRUE(waitFor(h, QStringLiteral("taskbarButton-p:c")));
+  const QPoint from = centerIn(h.window(), QStringLiteral("taskbarButton-p:c"));
+  const QPoint to = positionIn(h.window(), QStringLiteral("taskbarButton-p:a")).toPoint() + QPoint(2, from.y() - 1);
+  QTest::mousePress(h.window(), Qt::LeftButton, Qt::NoModifier, from);
+  for (int i = 1; i <= 10; ++i) {
+    QTest::mouseMove(h.window(), from + (QPoint(to.x(), from.y()) - from) * i / 10);
+    QTest::qWait(10);
+  }
+  QTest::mouseRelease(h.window(), Qt::LeftButton, Qt::NoModifier, QPoint(to.x(), from.y()));
+  ASSERT_TRUE(QTest::qWaitFor(
+      [&] {
+        return readPins(pinFileIn(dir_)).value(QStringLiteral("pinned_order")).toArray() ==
+               QJsonArray{QStringLiteral("c"), QStringLiteral("a"), QStringLiteral("b")};
+      },
+      2000));
+  EXPECT_TRUE(pins_->launchedIds.isEmpty());  // a drag is not a click
 }
 
 TEST_F(TaskbarWidgetTest, AMagnifiedIconTakesClicksOverTheRoomItGrowsInto) {

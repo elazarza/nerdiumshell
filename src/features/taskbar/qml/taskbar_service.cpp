@@ -510,6 +510,18 @@ void TaskbarService::addDivider(const QString& afterUniqueId) {
   });
 }
 
+void TaskbarService::movePin(const QString& uniqueId, const QString& beforeUniqueId) {
+  guarded("move pin", [&] {
+    pinStore_->load();
+    QStringList order = pinStore_->order();
+    if (!order.contains(uniqueId) || uniqueId == beforeUniqueId) return;
+    order.removeAll(uniqueId);
+    const int at = beforeUniqueId.isEmpty() ? -1 : order.indexOf(beforeUniqueId);
+    order.insert(at < 0 ? order.size() : at, uniqueId);
+    pinStore_->updateOrder(order);
+  });
+}
+
 void TaskbarService::unpinApp(const QString& uniqueId) {
   guarded("unpin", [&] {
     pinStore_->load();

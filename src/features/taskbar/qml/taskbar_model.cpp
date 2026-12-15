@@ -639,6 +639,27 @@ void TaskbarModel::addDivider(int row) {
   service_->addDivider(r->uniqueId);
 }
 
+void TaskbarModel::moveTo(int from, int to) {
+  const Row* r = rowAt(from);
+  if (!r || !service_ || from == to || from + 1 == to) return;
+  const QString id = r->uniqueId;
+  if (id.isEmpty()) return;
+  QString before;
+  for (int i = std::max(0, to); i < rowCount(); ++i) {
+    const Row* target = rowAt(i);
+    if (!target || !target->pinned) break;
+    if (target->uniqueId != id) {
+      before = target->uniqueId;
+      break;
+    }
+  }
+  if (!r->pinned) {
+    if (!r->running || r->members.empty()) return;
+    service_->pinWindow(r->members.front());
+  }
+  service_->movePin(id, before);
+}
+
 void TaskbarModel::removeDivider(int row) {
   const Row* r = rowAt(row);
   if (r && service_ && r->divider) service_->unpinApp(r->uniqueId);

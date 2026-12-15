@@ -113,6 +113,10 @@ class TaskbarModel : public QAbstractListModel {
   // Dividers group the pinned apps, as on the macOS dock: one goes in after the button (a button
   // that is not pinned is pinned first, so the divider has a place), and a divider is removed.
   Q_INVOKABLE void addDivider(int row);
+  // Drag to rearrange: the button of `from` goes right before the button now at `to` (rowCount()
+  // for after the last pinned one). A running app that is not pinned is pinned there; the pinned
+  // apps and dividers come first, so a place among the unpinned ones means the end of the pins.
+  Q_INVOKABLE void moveTo(int from, int to);
   Q_INVOKABLE void removeDivider(int row);
   // Brings the window of the button up (the active one of a group, else its first) without ever
   // minimising it: a file dragged and held over the button.

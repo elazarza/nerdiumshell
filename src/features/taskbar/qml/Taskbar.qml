@@ -132,6 +132,33 @@ Item {
     readonly property int menuWidth: 248
     // The room a divider between pinned apps takes along the strip.
     property int dividerWidth: 11
+    // Drag a button (an app or a divider) along the strip to move it among the pinned apps; a
+    // running app dragged among them is pinned there. A marker shows where it will go.
+    property bool reorderable: true
+    // A dock that can change its own size: dragging a divider across the strip (up and down on a
+    // dock at the bottom) emits resizeDragged with how far the cursor went since the press, in
+    // pixels and global coordinates, and `finished` true on release. The divider shows a resize
+    // cursor then; without it a divider is only moved, like the icons.
+    property bool resizeFromDividers: false
+    signal resizeDragged(real across, bool finished)
+
+    // The drag in progress: the row dragged (-1: none) and the row it would go before.
+    property int dragFrom: -1
+    property int dragTo: -1
+
+    // The row a point along the strip (in the strip's coordinates) falls before: the first button
+    // whose middle is past it, else the end.
+    function slotAt(along) {
+        for (let i = 0; i < buttonRepeater.count; ++i) {
+            const item = buttonRepeater.itemAt(i);
+            if (!item)
+                continue;
+            const middle = vertical ? item.y + item.height / 2 : item.x + item.width / 2;
+            if (along < middle)
+                return i;
+        }
+        return buttonRepeater.count;
+    }
 
     // Where the cursor is along the strip (root coordinates), -1 when it is away.
     readonly property real hoverAlong: magnifyAt > -2 ? magnifyAt : magnifyHover.hovered ? (vertical ? magnifyHover.point.position.y : magnifyHover.point.position.x) : -1
@@ -306,6 +333,22 @@ Item {
         contentWidth: strip.implicitWidth
         contentHeight: strip.implicitHeight
 
+        // Where a dragged button will go: a short accent line between two buttons.
+        Rectangle {
+            objectName: "taskbarDropMarker"
+            readonly property Item before: root.dragTo >= 0 && root.dragTo < buttonRepeater.count ? buttonRepeater.itemAt(root.dragTo) : null
+            readonly property Item last: buttonRepeater.count > 0 ? buttonRepeater.itemAt(buttonRepeater.count - 1) : null
+            readonly property real along: before ? (root.vertical ? before.y : before.x) - root.buttonMargin : last ? (root.vertical ? last.y + last.height : last.x + last.width) + root.buttonMargin : 0
+            visible: root.dragFrom >= 0 && root.dragTo >= 0 && root.dragTo !== root.dragFrom && root.dragTo !== root.dragFrom + 1
+            z: 50
+            x: root.vertical ? (strip.width - width) / 2 : along - width / 2
+            y: root.vertical ? along - height / 2 : (strip.height - height) / 2
+            width: root.vertical ? root.iconSize : 3
+            height: root.vertical ? 3 : root.iconSize
+            radius: 1.5
+            color: Theme.accent
+        }
+
         Strip {
             id: strip
 
@@ -330,6 +373,7 @@ Item {
             }
 
             Repeater {
+                id: buttonRepeater
                 model: buttons
 
                 delegate: Item {
@@ -357,8 +401,14 @@ Item {
                     readonly property bool previewHot: hover.hovered || drop.containsDrag || (picker !== null && (picker.hovered || picker.dragCards > 0))
 
                     objectName: "taskbarButton-" + model.key
-                    // A magnified icon draws over its neighbours.
-                    z: iconImage.scale
+                    // A magnified icon draws over its neighbours; a dragged one over everything.
+                    z: reorder.active ? 100 : iconImage.scale
+                    // The dragged button follows the cursor along the strip.
+                    transform: Translate {
+                        x: reorder.active && !root.vertical ? reorder.translation.x : 0
+                        y: reorder.active && root.vertical ? reorder.translation.y : 0
+                    }
+                    opacity: reorder.active ? 0.85 : 1
                     width: model.divider ? root.dividerWidth : root.buttonBorder * 2 + sidePadding + root.iconSize + (grouped ? badge.width + 1 : 0) + endPadding
                     height: root.buttonHeight
 
@@ -521,11 +571,75 @@ Item {
 
                         HoverHandler {
                             id: hover
+                            // A divider resizes the dock when dragged across the strip.
+                            cursorShape: button.model.divider && root.resizeFromDividers ? (root.vertical ? Qt.SizeHorCursor : Qt.SizeVerCursor) : Qt.ArrowCursor
                         }
 
                         TapHandler {
                             acceptedButtons: Qt.LeftButton
                             onTapped: button.leftClick()
+                        }
+
+                        // Drag to rearrange: along the strip, past a few pixels (a click stays a
+                        // click). Not on a divider of a dock that resizes from it.
+                        DragHandler {
+                            id: reorder
+                            objectName: "taskbarReorder"
+                            target: null
+                            enabled: root.reorderable && !(button.model.divider && root.resizeFromDividers)
+                            acceptedButtons: Qt.LeftButton
+                            xAxis.enabled: !root.vertical
+                            yAxis.enabled: root.vertical
+                            dragThreshold: 8
+                            onActiveChanged: {
+                                if (active) {
+                                    previewWait.stop();
+                                    if (button.pickerOpen)
+                                        button.picker.close();
+                                    root.dragFrom = button.model.index;
+                                    root.dragTo = -1;
+                                } else {
+                                    const from = root.dragFrom;
+                                    const to = root.dragTo;
+                                    root.dragFrom = -1;
+                                    root.dragTo = -1;
+                                    if (from >= 0 && to >= 0)
+                                        buttons.moveTo(from, to);
+                                }
+                            }
+                            onCentroidChanged: {
+                                if (!active)
+                                    return;
+                                const p = hit.mapToItem(strip, centroid.position.x, centroid.position.y);
+                                root.dragTo = root.slotAt(root.vertical ? p.y : p.x);
+                            }
+                        }
+
+                        // A divider dragged across the strip resizes the dock (resizeFromDividers);
+                        // measured on the screen, as the dock grows under the cursor while dragging.
+                        DragHandler {
+                            id: resizer
+                            objectName: "taskbarDividerResize"
+                            target: null
+                            enabled: button.model.divider && root.resizeFromDividers
+                            acceptedButtons: Qt.LeftButton
+                            dragThreshold: 2
+                            property real start: 0
+                            onActiveChanged: {
+                                const c = buttons.cursorPos();
+                                const now = root.vertical ? c.x : c.y;
+                                if (active) {
+                                    start = now;
+                                } else {
+                                    root.resizeDragged(now - start, true);
+                                }
+                            }
+                            onCentroidChanged: {
+                                if (!active)
+                                    return;
+                                const c = buttons.cursorPos();
+                                root.resizeDragged((root.vertical ? c.x : c.y) - start, false);
+                            }
                         }
 
                         TapHandler {

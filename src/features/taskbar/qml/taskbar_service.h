@@ -181,6 +181,9 @@ class TaskbarService : public QObject {
   // A divider ("divider:<uuid>") in the pinned order right after `afterUniqueId` (at the end when
   // that is not pinned).
   void addDivider(const QString& afterUniqueId);
+  // Moves a pinned app or divider in the pinned order: right before `beforeUniqueId`, or to the end
+  // when that is empty or not pinned.
+  void movePin(const QString& uniqueId, const QString& beforeUniqueId);
 
   WindowTracker* tracker() const { return tracker_; }
 

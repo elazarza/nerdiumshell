@@ -25,7 +25,27 @@ Variants {
 
     readonly property var conf: settings.data.dock
     readonly property var floating: conf.floating || ({})
-    readonly property int iconSize: floating.iconSize || 40
+    // While a divider is dragged: the size it is being dragged to (0: none); written to
+    // dock.floating.iconSize when it is let go.
+    property int liveIconSize: 0
+    property int dragBaseSize: 0
+    readonly property int iconSize: liveIconSize > 0 ? liveIconSize : (floating.iconSize || 40)
+
+    // A divider dragged across the dock (up and down at the bottom) sizes it freely, as on macOS:
+    // away from the screen edge grows it.
+    function resizeFromDivider(across, finished) {
+        if (dock.dragBaseSize === 0)
+            dock.dragBaseSize = dock.iconSize;
+        const outward = dock.edgeName === "bottom" || dock.edgeName === "right" ? -across : across;
+        const size = Math.round(Math.max(16, Math.min(128, dock.dragBaseSize + outward * 0.6)));
+        if (finished) {
+            dock.settings.set("dock.floating.iconSize", size);
+            dock.dragBaseSize = 0;
+            dock.liveIconSize = 0;
+        } else {
+            dock.liveIconSize = size;
+        }
+    }
     readonly property real magnification: floating.magnify === false ? 1.0 : 1.5
     // dock.floating.autoHide: false (never), "maximized" or true (only while a maximised or
     // fullscreen window is in front on that screen; the desktop or an ordinary window in front
@@ -255,6 +275,8 @@ Variants {
                         indicatorDot: true
                         idleOpacity: 1.0
                         buttonBackgrounds: false
+                        resizeFromDividers: true
+                        onResizeDragged: (across, finished) => dock.resizeFromDivider(across, finished)
                         dimInactive: dock.conf.dimInactive === true
                         // All icons lit unless dimming is on (a dot and a line mark open and front apps).
                         dimIdle: false
