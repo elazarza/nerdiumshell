@@ -142,9 +142,76 @@ Item {
     property bool resizeFromDividers: false
     signal resizeDragged(real across, bool finished)
 
-    // The drag in progress: the row dragged (-1: none) and the row it would go before.
+    // The drag in progress: the row dragged (-1: none), the row it would go before and its length
+    // along the strip (the room the others make).
     property int dragFrom: -1
     property int dragTo: -1
+    property real dragLength: 0
+    // Just dropped: the buttons keep their slid places, without animating, until the rows come back
+    // in the new order, so nothing jumps.
+    property bool settling: false
+
+    // The cursor, in global logical coordinates (for a dock that measures drags on the screen).
+    function cursorPos() {
+        return buttons.cursorPos();
+    }
+
+    function startMove(row, length) {
+        root.dragFrom = row;
+        root.dragLength = length;
+        root.dragTo = -1;
+    }
+
+    function finishMove() {
+        const from = root.dragFrom;
+        const to = root.dragTo;
+        if (from < 0 || to < 0 || to === from || to === from + 1) {
+            root.dragFrom = -1;
+            root.dragTo = -1;
+            return;
+        }
+        root.settling = true;
+        buttons.moveTo(from, to);
+        settleTimer.restart();
+    }
+
+    // The rows come back reordered (the pin file is written and read back); then the slid places
+    // and the order agree, and both reset at once. A move that changed nothing ends here too.
+    Timer {
+        id: settleTimer
+        interval: 400
+        onTriggered: root.endSettle()
+    }
+    function endSettle() {
+        settleTimer.stop();
+        root.dragFrom = -1;
+        root.dragTo = -1;
+        Qt.callLater(() => {
+            root.settling = false;
+        });
+    }
+    Connections {
+        target: buttons
+        enabled: root.settling
+        function onRowsMoved() {
+            root.endSettle();
+        }
+        function onDataChanged() {
+            root.endSettle();
+        }
+        function onModelReset() {
+            root.endSettle();
+        }
+        function onLayoutChanged() {
+            root.endSettle();
+        }
+        function onRowsInserted() {
+            root.endSettle();
+        }
+        function onRowsRemoved() {
+            root.endSettle();
+        }
+    }
 
     // The row a point along the strip (in the strip's coordinates) falls before: the first button
     // whose middle is past it, else the end.
@@ -333,22 +400,6 @@ Item {
         contentWidth: strip.implicitWidth
         contentHeight: strip.implicitHeight
 
-        // Where a dragged button will go: a short accent line between two buttons.
-        Rectangle {
-            objectName: "taskbarDropMarker"
-            readonly property Item before: root.dragTo >= 0 && root.dragTo < buttonRepeater.count ? buttonRepeater.itemAt(root.dragTo) : null
-            readonly property Item last: buttonRepeater.count > 0 ? buttonRepeater.itemAt(buttonRepeater.count - 1) : null
-            readonly property real along: before ? (root.vertical ? before.y : before.x) - root.buttonMargin : last ? (root.vertical ? last.y + last.height : last.x + last.width) + root.buttonMargin : 0
-            visible: root.dragFrom >= 0 && root.dragTo >= 0 && root.dragTo !== root.dragFrom && root.dragTo !== root.dragFrom + 1
-            z: 50
-            x: root.vertical ? (strip.width - width) / 2 : along - width / 2
-            y: root.vertical ? along - height / 2 : (strip.height - height) / 2
-            width: root.vertical ? root.iconSize : 3
-            height: root.vertical ? 3 : root.iconSize
-            radius: 1.5
-            color: Theme.accent
-        }
-
         Strip {
             id: strip
 
@@ -401,14 +452,45 @@ Item {
                     readonly property bool previewHot: hover.hovered || drop.containsDrag || (picker !== null && (picker.hovered || picker.dragCards > 0))
 
                     objectName: "taskbarButton-" + model.key
-                    // A magnified icon draws over its neighbours; a dragged one over everything.
-                    z: reorder.active ? 100 : iconImage.scale
-                    // The dragged button follows the cursor along the strip.
-                    transform: Translate {
-                        x: reorder.active && !root.vertical ? reorder.translation.x : 0
-                        y: reorder.active && root.vertical ? reorder.translation.y : 0
+                    // Being moved by a drag (not a divider being resized).
+                    readonly property bool moving: root.dragFrom === model.index && reorder.active && reorder.mode === "move"
+                    // How far this button slides aside for the one being moved: the room it frees
+                    // between where it was and where it would go.
+                    readonly property real shift: {
+                        const from = root.dragFrom;
+                        const to = root.dragTo;
+                        if (from < 0 || to < 0 || model.index === from)
+                            return 0;
+                        const room = root.dragLength + 2 * root.buttonMargin;
+                        if (from < to && model.index > from && model.index < to)
+                            return -room;
+                        if (to < from && model.index >= to && model.index < from)
+                            return room;
+                        return 0;
                     }
-                    opacity: reorder.active ? 0.85 : 1
+                    property real shown: shift
+                    Behavior on shown {
+                        enabled: !root.settling
+                        NumberAnimation {
+                            duration: 180
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+
+                    // A magnified icon draws over its neighbours; a moved one over everything.
+                    z: moving ? 100 : iconImage.scale
+                    transform: [
+                        Translate {
+                            x: root.vertical ? 0 : button.shown
+                            y: root.vertical ? button.shown : 0
+                        },
+                        // The moved button follows the cursor along the strip.
+                        Translate {
+                            x: button.moving && !root.vertical ? reorder.translation.x : 0
+                            y: button.moving && root.vertical ? reorder.translation.y : 0
+                        }
+                    ]
+                    opacity: moving ? 0.9 : 1
                     width: model.divider ? root.dividerWidth : root.buttonBorder * 2 + sidePadding + root.iconSize + (grouped ? badge.width + 1 : 0) + endPadding
                     height: root.buttonHeight
 
@@ -580,65 +662,65 @@ Item {
                             onTapped: button.leftClick()
                         }
 
-                        // Drag to rearrange: along the strip, past a few pixels (a click stays a
-                        // click). Not on a divider of a dock that resizes from it.
+                        // Drag to rearrange, as on the macOS dock: the button follows the cursor
+                        // and the others slide aside live to make room; it lands where it is let
+                        // go. A divider of a dock that resizes from dividers (resizeFromDividers)
+                        // also resizes: a drag across the strip (up and down at the bottom) sizes
+                        // the dock, one along it moves the divider. A click stays a click.
                         DragHandler {
                             id: reorder
                             objectName: "taskbarReorder"
                             target: null
-                            enabled: root.reorderable && !(button.model.divider && root.resizeFromDividers)
+                            enabled: root.reorderable || (button.model.divider && root.resizeFromDividers)
                             acceptedButtons: Qt.LeftButton
-                            xAxis.enabled: !root.vertical
-                            yAxis.enabled: root.vertical
-                            dragThreshold: 8
+                            xAxis.enabled: !root.vertical || (button.model.divider && root.resizeFromDividers)
+                            yAxis.enabled: root.vertical || (button.model.divider && root.resizeFromDividers)
+                            dragThreshold: button.model.divider ? 3 : 8
+                            // "": not decided yet; "move" or "resize".
+                            property string mode: ""
+                            property real origin: 0
+
                             onActiveChanged: {
                                 if (active) {
+                                    mode = "";
                                     previewWait.stop();
                                     if (button.pickerOpen)
                                         button.picker.close();
-                                    root.dragFrom = button.model.index;
-                                    root.dragTo = -1;
-                                } else {
-                                    const from = root.dragFrom;
-                                    const to = root.dragTo;
-                                    root.dragFrom = -1;
-                                    root.dragTo = -1;
-                                    if (from >= 0 && to >= 0)
-                                        buttons.moveTo(from, to);
+                                    const c = buttons.cursorPos();
+                                    origin = root.vertical ? c.x : c.y;
+                                    return;
                                 }
+                                if (mode === "resize") {
+                                    const c = buttons.cursorPos();
+                                    root.resizeDragged((root.vertical ? c.x : c.y) - origin, true);
+                                } else if (mode === "move") {
+                                    root.finishMove();
+                                }
+                                mode = "";
                             }
-                            onCentroidChanged: {
+                            onTranslationChanged: {
                                 if (!active)
                                     return;
-                                const p = hit.mapToItem(strip, centroid.position.x, centroid.position.y);
-                                root.dragTo = root.slotAt(root.vertical ? p.y : p.x);
-                            }
-                        }
-
-                        // A divider dragged across the strip resizes the dock (resizeFromDividers);
-                        // measured on the screen, as the dock grows under the cursor while dragging.
-                        DragHandler {
-                            id: resizer
-                            objectName: "taskbarDividerResize"
-                            target: null
-                            enabled: button.model.divider && root.resizeFromDividers
-                            acceptedButtons: Qt.LeftButton
-                            dragThreshold: 2
-                            property real start: 0
-                            onActiveChanged: {
-                                const c = buttons.cursorPos();
-                                const now = root.vertical ? c.x : c.y;
-                                if (active) {
-                                    start = now;
-                                } else {
-                                    root.resizeDragged(now - start, true);
+                                const along = root.vertical ? translation.y : translation.x;
+                                const across = root.vertical ? translation.x : translation.y;
+                                if (mode === "") {
+                                    const divider = button.model.divider && root.resizeFromDividers;
+                                    if (divider && Math.abs(across) > Math.abs(along))
+                                        mode = "resize";
+                                    else if (root.reorderable)
+                                        mode = "move";
+                                    else
+                                        return;
+                                    if (mode === "move")
+                                        root.startMove(button.model.index, root.vertical ? button.height : button.width);
                                 }
-                            }
-                            onCentroidChanged: {
-                                if (!active)
-                                    return;
-                                const c = buttons.cursorPos();
-                                root.resizeDragged((root.vertical ? c.x : c.y) - start, false);
+                                if (mode === "resize") {
+                                    const c = buttons.cursorPos();
+                                    root.resizeDragged((root.vertical ? c.x : c.y) - origin, false);
+                                } else {
+                                    const p = hit.mapToItem(strip, centroid.position.x, centroid.position.y);
+                                    root.dragTo = root.slotAt(root.vertical ? p.y : p.x);
+                                }
                             }
                         }
 

@@ -254,11 +254,43 @@ Variants {
                         }
                     }
 
-                    Rectangle {
+                    // The line after Start: a resize handle, like the dividers (drag it up or down).
+                    Item {
                         visible: start.visible
-                        width: dock.vertical ? dock.iconSize * 0.7 : 1
-                        height: dock.vertical ? 1 : dock.iconSize * 0.7
-                        color: Theme.popupBorder
+                        width: dock.vertical ? dock.iconSize * 0.7 : 9
+                        height: dock.vertical ? 9 : dock.iconSize * 0.7
+
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: dock.vertical ? parent.width : 1
+                            height: dock.vertical ? 1 : parent.height
+                            color: Theme.popupBorder
+                        }
+
+                        HoverHandler {
+                            cursorShape: dock.vertical ? Qt.SizeHorCursor : Qt.SizeVerCursor
+                        }
+
+                        DragHandler {
+                            id: startResize
+                            target: null
+                            dragThreshold: 2
+                            property real origin: 0
+                            onActiveChanged: {
+                                const c = taskbar.cursorPos();
+                                const now = dock.vertical ? c.x : c.y;
+                                if (active)
+                                    origin = now;
+                                else
+                                    dock.resizeFromDivider(now - origin, true);
+                            }
+                            onTranslationChanged: {
+                                if (!active)
+                                    return;
+                                const c = taskbar.cursorPos();
+                                dock.resizeFromDivider((dock.vertical ? c.x : c.y) - origin, false);
+                            }
+                        }
                     }
 
                     Taskbar {
