@@ -143,7 +143,8 @@ TaskbarState WindowsTaskbarHider::state() const {
 }
 
 void WindowsTaskbarHider::reassert() {
-  // Called when Explorer started again (its new taskbar windows are visible) and once a second
+  // Called when Explorer started again (its new taskbar windows are visible), when Explorer shows
+  // a hidden taskbar window (Win32TaskbarSystem's show hook), and once a second
   // while hiding (Explorer shows an auto-hide taskbar again when the work area changes).
   // Auto-hide lives in the registry and survives, but is set again if Explorer dropped it.
   if (!hiding_) return;

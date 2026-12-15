@@ -25,6 +25,45 @@
 namespace waku::taskbar {
 namespace {
 
+// The Start menu, Search and the other Windows flyouts (immersive CoreWindows of these hosts). While
+// one is in front, SetForegroundWindow from a desktop program is refused, even with the
+// AttachThreadInput workaround, and a click on the dock (which never takes focus) leaves it there.
+bool isShellFlyout(HWND hwnd) {
+  wchar_t cls[64] = {};
+  if (!hwnd || GetClassNameW(hwnd, cls, 64) == 0 || wcscmp(cls, L"Windows.UI.Core.CoreWindow") != 0)
+    return false;
+  DWORD pid = 0;
+  GetWindowThreadProcessId(hwnd, &pid);
+  HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+  if (!process) return false;
+  wchar_t path[MAX_PATH] = {};
+  DWORD size = MAX_PATH;
+  const bool ok = QueryFullProcessImageNameW(process, 0, path, &size) != FALSE;
+  CloseHandle(process);
+  if (!ok) return false;
+  const wchar_t* name = wcsrchr(path, L'\\');
+  name = name ? name + 1 : path;
+  for (const wchar_t* host : {L"StartMenuExperienceHost.exe", L"SearchHost.exe",
+                              L"SearchApp.exe", L"ShellExperienceHost.exe"}) {
+    if (_wcsicmp(name, host) == 0) return true;
+  }
+  return false;
+}
+
+// Closes a flyout in front with Escape, as a click on the Windows taskbar closes the Start menu,
+// and waits (at most 0.3 s) until it has given up the foreground.
+void dismissShellFlyout() {
+  HWND flyout = GetForegroundWindow();
+  if (!isShellFlyout(flyout)) return;
+  INPUT keys[2] = {};
+  keys[0].type = INPUT_KEYBOARD;
+  keys[0].ki.wVk = VK_ESCAPE;
+  keys[1] = keys[0];
+  keys[1].ki.dwFlags = KEYEVENTF_KEYUP;
+  SendInput(2, keys, sizeof(INPUT));
+  for (int i = 0; i < 30 && GetForegroundWindow() == flyout; ++i) Sleep(10);
+}
+
 HWND toHwnd(WindowHandle hwnd) { return reinterpret_cast<HWND>(hwnd); }
 WindowHandle fromHwnd(HWND hwnd) { return reinterpret_cast<WindowHandle>(hwnd); }
 
@@ -326,6 +365,7 @@ class Win32WindowSystem final : public WindowSystem {
   void showWindow(WindowHandle hwnd) override { ShowWindowAsync(toHwnd(hwnd), SW_SHOW); }
 
   void setForeground(WindowHandle hwnd) override {
+    dismissShellFlyout();
     SetWindowPos(toHwnd(hwnd), HWND_TOP, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
     // Refused while another program holds the foreground (File Explorer during a drag over the
