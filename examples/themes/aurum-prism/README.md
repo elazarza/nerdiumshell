@@ -33,7 +33,7 @@ nerdium theme install <path to this folder>
 
 | File | |
 | --- | --- |
-| `1-aurum-skyline.webp` | a megacity of gold-glass towers splitting moonlight into prismatic shards |
+| `1-aurum-skyline.webp` | a megacity of gold-glass towers splitting light into prismatic shards under a violet night sky |
 | `2-prism-rain.webp` | a rain-soaked street under floating gold crystals |
 | `3-gilded-void.webp` | three panes of gold and violet glass over a magenta grid |
 | `4-gilded-void-live.mp4` | the same, alive: light sweeps through the glass, dust drifts, the grid pulses (a 16 s seamless loop, 1920x1080) |
