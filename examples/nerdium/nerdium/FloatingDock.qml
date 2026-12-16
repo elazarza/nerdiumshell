@@ -20,6 +20,8 @@ Variants {
     required property var settings
     required property var icons
     required property bool rebuilding
+    // The theme's material: with one, the pill is a slab of it (PrismGlass).
+    required property Material material
 
     signal menuRequested
 
@@ -169,9 +171,26 @@ Variants {
                 x: dock.vertical ? (dock.edgeName === "left" ? dock.gap - slide : win.width - dock.gap - width + slide) : (win.width - width) / 2
                 y: dock.vertical ? (win.height - height) / 2 : (dock.edgeName === "top" ? dock.gap - slide : win.height - dock.gap - height + slide)
                 radius: Math.min(18, dock.pillThickness / 2)
-                color: Qt.alpha(Theme.surface, 0.86)
+                color: dock.material.active ? "transparent" : Qt.alpha(Theme.surface, 0.86)
                 border.color: Theme.popupBorder
-                border.width: dock.outline ? 1 : 0
+                border.width: dock.outline && !dock.material.active ? 1 : 0
+
+                PrismGlass {
+                    id: prism
+                    anchors.fill: parent
+                    visible: dock.material.active
+                    material: dock.material
+                    radius: pill.radius
+                }
+
+                // The light runs across the glass when the cursor comes onto the dock.
+                Connections {
+                    target: win
+                    function onHoveringChanged() {
+                        if (win.hovering)
+                            prism.play();
+                    }
+                }
 
                 Grid {
                     id: content

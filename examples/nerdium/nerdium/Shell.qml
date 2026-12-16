@@ -37,6 +37,11 @@ ShellRoot {
         home: shell.home
     }
 
+    // What the active theme makes the bar and the dock of (nerdium\material.json in the theme).
+    property Material material: Material {
+        configHome: shell.configHome
+    }
+
     // The NerdiumShell logo font: the mark is U+E001.
     FontLoader {
         id: brand
@@ -67,6 +72,7 @@ ShellRoot {
         icons: shell.icons
         rebuilding: shell.rebuilding
         brandFont: brand.name
+        material: shell.material
         onMenuRequested: shell.openMenu()
     }
 
@@ -80,6 +86,7 @@ ShellRoot {
     FloatingDock {
         settings: shell.settings
         icons: shell.icons
+        material: shell.material
         rebuilding: shell.rebuilding
         onMenuRequested: shell.openMenu()
     }

@@ -72,6 +72,20 @@ inside it. The full policy: [themes/README.md](../../themes/README.md).
 
 ## Going further
 
+### Glass for the bar and the dock
+
+A theme can make the bar and the floating dock of cut glass instead of a flat colour:
+`nerdium/material.json` in the theme folder (Omarchy ignores it). The glass has panes cut on a
+slant like the NerdiumShell mark, a sheen, a prismatic rim and a band of light that sweeps across
+now and then. [Aurum Prism](../../examples/themes/aurum-prism) uses it; its README lists the keys.
+
+```json
+{ "style": "prism", "body": ["#a8700f", "#5a3507", "#24140a"], "bodyAlpha": 0.72,
+  "facets": ["#fff4d1", "#ffd36e", "#f0a92c"], "shimmerEvery": 9 }
+```
+
+### A full ThemeSpec
+
 A theme can ship `waku/theme.qml`: a complete Nerdium `ThemeSpec` (fonts, radii, islands, fills)
 that Nerdium uses as is instead of generating one from `colors.toml`. The properties are listed in
 `src/host/qml/theme.h` and [docs/nerdium/themes.md](../nerdium/themes.md). Bar layouts are not part

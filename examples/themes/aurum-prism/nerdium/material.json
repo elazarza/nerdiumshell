@@ -1,0 +1,30 @@
+{
+    "style": "prism",
+    "body": [
+        "#a8700f",
+        "#5a3507",
+        "#24140a"
+    ],
+    "bodyAlpha": 0.72,
+    "sheen": [
+        "#fff3c8",
+        "#ffcf6a"
+    ],
+    "facets": [
+        "#fff4d1",
+        "#ffd36e",
+        "#f0a92c"
+    ],
+    "edge": [
+        "#fff1c4",
+        "#ffcf6a",
+        "#ff5fb4",
+        "#9168f3",
+        "#3fe0ff",
+        "#ffcf6a",
+        "#fff1c4"
+    ],
+    "rim": "#ffcf6a",
+    "shimmer": true,
+    "shimmerEvery": 9
+}

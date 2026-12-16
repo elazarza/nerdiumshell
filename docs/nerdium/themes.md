@@ -29,6 +29,7 @@ Installed themes live in `%USERPROFILE%\.config\nerdium\themes\<name>`; the acti
 | `shell.popups.toml`, `shell.menu.toml` | popup background and border, selection colour |
 | `backgrounds\` | the wallpaper (first by name) |
 | `waku\theme.qml` | used as is, if the theme ships one |
+| `nerdium\material.json` | the bar and the floating dock drawn as cut glass ([Aurum Prism](../../examples/themes/aurum-prism)) |
 
 Not carried over: Hyprland's blur, rounding and animations on application windows, and terminal
 configs. Nerdium styles its own bars and popups.

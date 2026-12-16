@@ -1,0 +1,6 @@
+# The bar. In Nerdium the bar and the dock are drawn as gold glass (nerdium/material.json); this
+# is the tint behind it, and the bar's colour everywhere else (Omarchy).
+background = "#1a0f08"
+background-alpha = 0.62
+text = "#fff1d6"
+size-horizontal = 30
