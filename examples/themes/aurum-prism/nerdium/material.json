@@ -25,6 +25,6 @@
         "#fff1c4"
     ],
     "rim": "#ffcf6a",
-    "shimmer": true,
+    "shimmer": "hover",
     "shimmerEvery": 9
 }

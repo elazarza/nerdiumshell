@@ -3,15 +3,16 @@ import QtQuick
 
 // A slab of cut glass for the bar and the dock, from the theme's Material: a tinted body, a sheen
 // along the top, panes cut on a slant like the NerdiumShell mark (each one catching the light a
-// little differently, some with a bright facet), a prismatic rim, and now and then a band of light
-// that sweeps across and breaks into colour at its edges. Drawn once on a Canvas and again only
-// while the light moves, so a still bar costs nothing.
+// little differently, some with a bright facet) and a gold rim. play() sends a band of light across
+// it (the bar and the dock call it when the cursor comes onto them): it glints at each cut and
+// breaks into the rim's colours where it meets the edge, as light through cut glass. Drawn once on
+// a Canvas and again only while the light moves, so a still bar costs nothing.
 Canvas {
     id: glass
 
     required property Material material
     property real radius: 12
-    // Sweeps on its own every material.shimmerEvery seconds (and on play()).
+    // With material shimmer "always", it also sweeps on its own every material.shimmerEvery seconds.
     property bool shimmerEnabled: true
     // How bright the sweep gets: a bar full of text wants it softer than the dock.
     property real shimmerStrength: 1.0
@@ -50,7 +51,7 @@ Canvas {
     Timer {
         interval: glass.material.shimmerEvery * 1000
         repeat: true
-        running: glass.visible && glass.shimmerEnabled && glass.material.active && glass.material.shimmer
+        running: glass.visible && glass.shimmerEnabled && glass.material.active && glass.material.shimmerMode === "always"
         onTriggered: glass.play()
     }
 
@@ -182,36 +183,11 @@ Canvas {
         ctx.fillStyle = sheen;
         ctx.fillRect(0, 0, w, h * 0.58);
 
-        // Light breaking: a couple of thin rays through the glass, split into the rim's colours.
-        if (m.rays) {
-            ctx.globalCompositeOperation = "lighter";
-            const at = w > 4 * step ? [0.19, 0.71] : [0.62];
-            for (let n = 0; n < at.length; ++n) {
-                const rx = w * at[n];
-                const rw = Math.max(h * 0.55, 18);
-                ctx.beginPath();
-                ctx.moveTo(rx - rw / 2 + slant * 1.4, 0);
-                ctx.lineTo(rx + rw / 2 + slant * 1.4, 0);
-                ctx.lineTo(rx + rw / 2, h);
-                ctx.lineTo(rx - rw / 2, h);
-                ctx.closePath();
-                const ray = ctx.createLinearGradient(rx - rw / 2, 0, rx + rw / 2 + slant * 1.4, 0);
-                ray.addColorStop(0.0, "rgba(0,0,0,0)");
-                ray.addColorStop(0.2, glass.rgba(m.edge[2 % m.edge.length], 0.22));
-                ray.addColorStop(0.42, glass.rgba(m.sheen[0], 0.3));
-                ray.addColorStop(0.6, glass.rgba(m.edge[3 % m.edge.length], 0.16));
-                ray.addColorStop(0.78, glass.rgba(m.edge[4 % m.edge.length], 0.22));
-                ray.addColorStop(1.0, "rgba(0,0,0,0)");
-                ctx.fillStyle = ray;
-                ctx.fill();
-            }
-            ctx.globalCompositeOperation = "source-over";
-        }
-
         // The sweep: a slanted band of light with colour split off at its edges.
+        const band = Math.max(h * 1.8, 70);
+        const cx = -band - slant + Math.max(0, glass.phase) * (w + 2 * band + 2 * slant);
+        const fade = Math.sin(Math.PI * Math.max(0, glass.phase)) * glass.shimmerStrength;
         if (glass.phase >= 0) {
-            const band = Math.max(h * 1.8, 70);
-            const cx = -band - slant + glass.phase * (w + 2 * band + 2 * slant);
             ctx.globalCompositeOperation = "lighter";
             ctx.beginPath();
             ctx.moveTo(cx - band / 2 + slant, 0);
@@ -220,7 +196,6 @@ Canvas {
             ctx.lineTo(cx - band / 2, h);
             ctx.closePath();
             const light = ctx.createLinearGradient(cx - band / 2, 0, cx + band / 2 + slant, 0);
-            const fade = Math.sin(Math.PI * glass.phase) * glass.shimmerStrength;
             light.addColorStop(0.0, "rgba(0,0,0,0)");
             light.addColorStop(0.22, glass.rgba("#3fe0ff", 0.16 * fade));
             light.addColorStop(0.4, glass.rgba(m.sheen[0], 0.55 * fade));
@@ -258,13 +233,38 @@ Canvas {
         }
         ctx.restore();
 
-        // The rim: prismatic all round, with a hard highlight along the top.
-        const rim = ctx.createLinearGradient(0, 0, w, h);
-        glass.stops(rim, m.edge, 1.0);
+        // The rim: gold, lit from above.
+        const rim = ctx.createLinearGradient(0, 0, 0, h);
+        rim.addColorStop(0, glass.rgba(m.sheen[0], 0.95));
+        rim.addColorStop(0.45, glass.rgba(m.rim, 0.8));
+        rim.addColorStop(1, glass.rgba(m.facets[m.facets.length - 1], 0.7));
         ctx.lineWidth = 1.4;
         ctx.strokeStyle = rim;
         glass.rounded(ctx, 0.6, 0.6, w - 1.2, h - 1.2, Math.max(0, r - 0.6));
         ctx.stroke();
+
+        // Where the sweep meets the edge, the light breaks into the rim's colours.
+        if (glass.phase >= 0 && fade > 0.01) {
+            const reach = band * 1.4;
+            const lo = cx + slant / 2 - reach, hi = cx + slant / 2 + reach;
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(lo, -2, hi - lo, h + 4);
+            ctx.clip();
+            const prism = ctx.createLinearGradient(lo, 0, hi, 0);
+            const n = m.edge.length;
+            prism.addColorStop(0, "rgba(0,0,0,0)");
+            for (let i = 0; i < n; ++i) {
+                const at = 0.12 + 0.76 * (n === 1 ? 0.5 : i / (n - 1));
+                prism.addColorStop(at, glass.rgba(m.edge[i], Math.min(1, 1.4 * fade) * (1 - Math.abs(at - 0.5) * 1.2)));
+            }
+            prism.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.lineWidth = 2.2;
+            ctx.strokeStyle = prism;
+            glass.rounded(ctx, 1.1, 1.1, w - 2.2, h - 2.2, Math.max(0, r - 1.1));
+            ctx.stroke();
+            ctx.restore();
+        }
 
         const top = ctx.createLinearGradient(r, 0, w - r, 0);
         top.addColorStop(0, glass.rgba(m.sheen[0], 0));

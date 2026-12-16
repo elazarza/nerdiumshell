@@ -3,9 +3,9 @@
 ![Aurum Prism](preview.jpg)
 
 Gold glass over a violet night. The bar and the dock are slabs of cut gold glass: panes cut on a
-slant like the NerdiumShell mark, a sheen along the top, a prismatic rim, and now and then a band
-of light that sweeps across and breaks into colour at its edges (on the dock, also when the cursor
-comes onto it). Magenta and cyan neon around it.
+slant like the NerdiumShell mark, a sheen along the top and a gold rim. When the cursor comes onto
+the bar or the dock, a band of light sweeps across, glints at each cut and breaks into colour where
+it meets the edge. Magenta and cyan neon around it.
 
 An [Omarchy](https://omarchy.org/) theme made for Nerdium. Omarchy reads the palette and the
 wallpapers; the glass is Nerdium's, from `nerdium/material.json`.
@@ -24,9 +24,10 @@ nerdium theme install <path to this folder>
 | `body`, `bodyAlpha` | the glass, top to bottom, and how see-through it is |
 | `sheen` | the light along the top edge |
 | `facets` | the cut shards the light breaks into, brightest first |
-| `edge` | the prismatic rim, colours around it |
-| `rays` | thin prismatic rays through the glass (default on) |
-| `shimmer`, `shimmerEvery` | the sweeping light, and seconds between sweeps |
+| `rim` | the gold edge |
+| `edge` | the colours the light breaks into where it meets the edge |
+| `shimmer` | the sweep of light: `"hover"` (default: when the cursor comes onto the bar or the dock), `"always"` or `"off"` |
+| `shimmerEvery` | with `"always"`: seconds between sweeps |
 
 ## Wallpapers
 

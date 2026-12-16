@@ -69,7 +69,12 @@ Window {
         filter.text = "";
         refresh();
         wasActive = false;
+        // Shown again even when it counts as open: Windows can hide or minimise it behind our back
+        // (Show desktop, a reload of Explorer), and then a plain `visible = true` does nothing.
+        if (visible)
+            visible = false;
         visible = true;
+        raise();
         requestActivate();
         S.Wallpapers.focusWindow(root);
         filter.forceActiveFocus();
@@ -80,7 +85,8 @@ Window {
     }
 
     function toggle(page) {
-        if (visible)
+        // Only a menu that is really up (shown and in front) closes; a hidden one opens again.
+        if (visible && active && visibility !== Window.Minimized)
             close();
         else
             open(page);

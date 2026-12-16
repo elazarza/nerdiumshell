@@ -14,9 +14,9 @@ import Quickshell.Io
 //         "facets":  ["#fff6d8", "#ffd77a", "#f5b942"], // the cut shards the light breaks into
 //         "edge":    ["#fff1c4", "#ffcf6a", "#ff7ac0", "#9168f3", "#3fe0ff", "#ffcf6a"],
 //         "rim": "#ffcf6a",
-//         "rays": true,                                // thin prismatic rays through the glass
-//         "shimmer": true,                             // a band of light sweeps across now and then
-//         "shimmerEvery": 9                            // seconds between sweeps
+//         "shimmer": "hover",                          // the sweep of light: "hover" (when the cursor comes
+//                                                      // onto the bar or the dock), "always" or "off"
+//         "shimmerEvery": 9                            // with "always": seconds between sweeps
 //     }
 //
 // "style": "prism" is the only material so far; anything else (or no file) keeps the flat
@@ -36,8 +36,9 @@ QtObject {
     readonly property var facets: list(spec.facets, ["#fff6d8", "#ffd77a", "#f5b942"])
     readonly property var edge: list(spec.edge, ["#fff1c4", "#ffcf6a", "#ff7ac0", "#9168f3", "#3fe0ff", "#ffcf6a"])
     readonly property color rim: spec.rim || "#ffcf6a"
-    readonly property bool rays: spec.rays !== false
-    readonly property bool shimmer: spec.shimmer !== false
+    // true and "always" sweep on their own too; false and "off" never.
+    readonly property string shimmerMode: spec.shimmer === false || spec.shimmer === "off" ? "off" : spec.shimmer === true || spec.shimmer === "always" ? "always" : "hover"
+    readonly property bool shimmer: shimmerMode !== "off"
     readonly property real shimmerEvery: Math.max(3, num(spec.shimmerEvery, 9))
 
     function list(v, fallback) {

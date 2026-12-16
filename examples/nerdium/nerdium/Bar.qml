@@ -39,7 +39,14 @@ Panel {
     background: bar.glass || conf.style === "clear" ? "transparent" : conf.style === "opaque" ? Qt.alpha(Theme.surface, 1) : Theme.surface
 
     content: Item {
+        // The light runs across the glass when the cursor comes onto the bar.
+        HoverHandler {
+            onHoveredChanged: if (hovered)
+                barGlass.play()
+        }
+
         PrismGlass {
+            id: barGlass
             anchors.fill: parent
             visible: bar.glass
             material: bar.material
