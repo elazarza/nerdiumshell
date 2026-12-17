@@ -112,7 +112,34 @@ Variants {
         Timer {
             id: linger
             interval: Math.max(1, dock.hideDelay)
-            onTriggered: win.revealed = win.hovering
+            onTriggered: win.revealed = win.hovering || win.cursorIn(inputArea, 6)
+        }
+
+        // Whether the cursor is on `item` (pad pixels around it count), read from the system rather
+        // than from hover events.
+        function cursorIn(item: Item, pad: real): bool {
+            const c = taskbar.cursorPos();
+            const p = item.mapToGlobal(0, 0);
+            return c.x >= p.x - pad && c.x <= p.x + item.width + pad && c.y >= p.y - pad && c.y <= p.y + item.height + pad;
+        }
+
+        // While the dock hides behind a maximised window, hover alone cannot be trusted to bring it
+        // back: the cursor pushed against the screen edge stops moving, and the Windows taskbar
+        // (auto-hide, kept hidden by waku) pops up under it for a moment there, which ends the hover
+        // without a new one. So the cursor itself is checked a few times a second: on the edge strip
+        // it brings the dock out, and the dock goes only once the cursor has really left.
+        Timer {
+            interval: 120
+            repeat: true
+            running: dock.autoHide && win.covered && !win.hovering && win.visible
+            onTriggered: {
+                if (win.cursorIn(inputArea, 2)) {
+                    linger.stop();
+                    win.revealed = true;
+                } else if (win.revealed && !linger.running) {
+                    linger.restart();
+                }
+            }
         }
 
         // What takes the mouse: the pill (and the room its icons grow into while the cursor is on
