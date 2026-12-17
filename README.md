@@ -74,7 +74,8 @@ The installer:
 1. copies Nerdium to `%LOCALAPPDATA%\Programs\Nerdium` and puts it on your PATH;
 2. creates your config in `%USERPROFILE%\.config\nerdium` (the default bottom bar);
 3. installs JetBrainsMono Nerd Font (the bar's font and icons) for your account;
-4. installs and activates the **Hermarchy** theme, including its wallpaper;
+4. installs and activates the **Abstract Black** theme, including its wallpapers (downloaded from
+   its author's repository);
 5. adds Nerdium to the Start menu, starts it at sign-in, and starts it now.
 
 Options: `-Theme <name>` picks another first theme, `-NoAutostart`, `-NoFonts`, `-NoStart`,
@@ -173,7 +174,7 @@ Open a **new** terminal (so the PATH change applies), then:
 nerdium doctor            # checks the install, the font, the config and the running bar
 nerdium theme catalog     # every theme you can install
 nerdium theme install matrix
-nerdium theme set hermarchy
+nerdium theme set abstract-black
 nerdium theme wallpaper next
 ```
 

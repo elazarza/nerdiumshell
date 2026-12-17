@@ -50,7 +50,7 @@ Options: `-Theme <name>`, `-NoAutostart`, `-NoFonts`, `-NoStart`, `-Package <zip
 | engine installed | `waku.exe` missing | reinstall |
 | theme library | `themes\sources.json` missing | reinstall |
 | config home has shell.qml | no bar config | `nerdium reset-config` |
-| a theme is active | no `themes\.current` | `nerdium theme install hermarchy` |
+| a theme is active | no `themes\.current` | `nerdium theme install abstract-black` |
 | JetBrainsMono Nerd Font | icons render as boxes | `nerdium theme fonts`, then `nerdium restart` |
 | WAKU_CONFIG_HOME | engine reads another config | reinstall |
 | running: ... error=none | the QML failed to load | read the error in `nerdium status`, fix `shell.qml` |

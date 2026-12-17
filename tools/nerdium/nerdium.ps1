@@ -112,7 +112,7 @@ function Invoke-Doctor {
     Check 'engine installed (waku.exe)' (Test-Path $Waku) 'reinstall Nerdium'
     Check 'theme library (themes\sources.json)' (Test-Path (Join-Path $Home_ 'themes\sources.json')) 'reinstall Nerdium'
     Check "config home ($ConfigHome) has shell.qml" (Test-Path (Join-Path $ConfigHome 'shell.qml')) 'nerdium reset-config'
-    Check 'a theme is active' (Test-Path (Join-Path $ConfigHome 'themes\.current')) 'nerdium theme install hermarchy'
+    Check 'a theme is active' (Test-Path (Join-Path $ConfigHome 'themes\.current')) 'nerdium theme install abstract-black'
     Add-Type -AssemblyName System.Drawing
     $fonts = (New-Object System.Drawing.Text.InstalledFontCollection).Families.Name
     Check 'JetBrainsMono Nerd Font (icons)' ($fonts -contains 'JetBrainsMono NFP') 'nerdium theme fonts'

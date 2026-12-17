@@ -28,7 +28,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Theme matrix -NoAutostar
 
 | Option | Default | Effect |
 | --- | --- | --- |
-| `-Theme <name>` | `hermarchy` | first theme, from `nerdium theme catalog` (only when no theme is active yet) |
+| `-Theme <name>` | `abstract-black` | first theme, from `nerdium theme catalog` (only when no theme is active yet) |
 | `-NoAutostart` | off | do not start Nerdium at sign-in |
 | `-NoFonts` | off | do not install JetBrainsMono Nerd Font (some icons will show as boxes) |
 | `-NoStart` | off | do not start Nerdium when the install finishes |

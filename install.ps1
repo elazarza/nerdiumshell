@@ -12,7 +12,7 @@
        sets NERDIUM_HOME and WAKU_CONFIG_HOME (%USERPROFILE%\.config\nerdium) for your account.
     3. Writes the default bottom bar to the config home if it has none (an existing waku config
        in %USERPROFILE%\.config\waku is copied over instead).
-    4. Installs JetBrainsMono Nerd Font (-NoFonts skips it) and the -Theme (default: hermarchy).
+    4. Installs JetBrainsMono Nerd Font (-NoFonts skips it) and the -Theme (default: abstract-black).
     5. Adds Nerdium to the Start menu, starts it at sign-in (-NoAutostart skips it) and starts it
        now (-NoStart skips it).
 
@@ -28,7 +28,7 @@
 param(
     [string]$Version = 'latest',
     [string]$Package,
-    [string]$Theme = 'hermarchy',
+    [string]$Theme = 'abstract-black',
     [switch]$NoAutostart,
     [switch]$NoFonts,
     [switch]$NoStart,
