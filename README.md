@@ -25,6 +25,14 @@ to any [Omarchy](https://omarchy.org/) theme, and it runs shells written for
 | **Outpost** | **Rosé Pine Moon** |
 | ![Outpost](docs/screenshots/outpost.jpg) | ![Rosé Pine Moon](docs/screenshots/rose-pine-moon.jpg) |
 
+**Aurum Prism**, made for Nerdium (`nerdium theme install aurum-prism`): gold glass over a violet
+night. The bar and the dock are cut glass that light sweeps across under the cursor, with a live
+wallpaper. [Its page](themes/nerdium/aurum-prism/README.md).
+
+![Aurum Prism](docs/screenshots/aurum-prism.jpg)
+
+![The light running across the Aurum Prism dock](docs/screenshots/aurum-prism-dock.gif)
+
 | The Nerdium menu | Theme picker |
 | --- | --- |
 | ![The Nerdium menu](docs/screenshots/menu.png) | ![Theme picker](docs/screenshots/theme-picker.jpg) |
@@ -196,13 +204,8 @@ sets the theme's wallpaper and reloads the bar. Your bar layout is never touched
 | **config + fetch** | the theme's configuration (licensed), not its wallpapers | wallpapers are downloaded from the author's repository |
 | **from author** | nothing (the theme has no licence) | the whole theme is downloaded from the author's repository |
 
-Made for Nerdium: **Aurum Prism** (`nerdium theme install aurum-prism`), gold glass over a violet
-night: the bar and the dock are cut glass that light sweeps across under the cursor, with a live
-wallpaper. [Its page](themes/nerdium/aurum-prism/README.md).
-
-![Aurum Prism](docs/screenshots/aurum-prism.jpg)
-
-![The light running across the Aurum Prism dock](docs/screenshots/aurum-prism-dock.gif)
+Made for Nerdium: **Aurum Prism** (`nerdium theme install aurum-prism`), pictured at the top.
+[Its page](themes/nerdium/aurum-prism/README.md).
 
 Bundled: Hermarchy, Matrix, Outpost, Abyssal Cartographer, Obsidian Circuit, Rosé Pine Moon.
 Config + fetch: Osaka Jade, Liftoff, RetroPC, Solitude, Forest Night, Black Turq, Space Monkey,

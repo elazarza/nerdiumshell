@@ -60,7 +60,10 @@ function Expand-Package([string]$ZipPath) {
     New-Item -ItemType Directory -Force $into | Out-Null
     & $tar -xf $ZipPath -C $into
     if ($LASTEXITCODE -ne 0) { throw "Could not unpack $ZipPath" }
-    $exe = Get-ChildItem -LiteralPath $into -Recurse -Include nerdium.exe, waku.exe | Select-Object -First 1
+    # -Filter, one name at a time: Windows PowerShell ignores -Include next to -LiteralPath and
+    # would return the first folder.
+    $exe = @(Get-ChildItem -LiteralPath $into -Recurse -Filter nerdium.exe) +
+           @(Get-ChildItem -LiteralPath $into -Recurse -Filter waku.exe) | Select-Object -First 1
     if (-not $exe) { throw "$ZipPath is not a Nerdium package (no nerdium.exe)." }
     return $exe.DirectoryName
 }
