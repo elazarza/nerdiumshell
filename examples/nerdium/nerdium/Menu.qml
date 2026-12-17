@@ -622,7 +622,8 @@ Window {
                 "items": [
                     { "label": "Nerdium", "glyph": g("update"), "run": () => { root.tool.console_(["update"]); } },
                     { "label": "Themes", "glyph": g("theme"), "run": () => { root.tool.theme(["update"]); } },
-                    toggleItem("Update When Nerdium Starts", g("update"), "update.onStart")
+                    toggleItem("Update When Nerdium Starts", g("update"), "update.onStart"),
+                    toggleItem("Update After Sleep", g("update"), "update.onWake")
                 ]
             },
             "learn": {

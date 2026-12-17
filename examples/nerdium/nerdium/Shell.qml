@@ -190,6 +190,29 @@ ShellRoot {
         onTriggered: shell.tool.nerdium(["update", "auto"])
     }
 
+    // After the PC wakes from sleep or hibernation, the same, a while after (the network comes
+    // back late). Timers do not run while the PC sleeps, so a tick that comes much later than the
+    // last one means it slept.
+    Timer {
+        property real last: Date.now()
+
+        interval: 30000
+        repeat: true
+        running: shell.settings.data.update.onWake !== false
+        onRunningChanged: last = Date.now()
+        onTriggered: {
+            const now = Date.now();
+            if (now - last > 5 * 60000)
+                wakeUpdate.restart();
+            last = now;
+        }
+    }
+    Timer {
+        id: wakeUpdate
+        interval: 45000
+        onTriggered: shell.tool.nerdium(["update", "auto"])
+    }
+
     // ---------------------------------------------------------------- keyboard and wakuc
 
     GlobalShortcut {
