@@ -27,7 +27,7 @@ the menu open so you can change several.
 | **Setup** | start at sign-in, open the config folder, edit the bar, the settings or the theme tweaks, run the doctor |
 | **Install** | a theme from the library, a background, the Nerd Font, community themes |
 | **Remove** | a theme, one of your added backgrounds |
-| **Update** | Nerdium, your downloaded themes; Update When Nerdium Starts (on by default: a newer release is installed when Nerdium starts) |
+| **Update** | Nerdium, your downloaded themes; Update When Nerdium Starts and Update After Sleep (both on by default: a newer release is installed when Nerdium starts and when the PC wakes from sleep) |
 | **Learn** | the manual, the theme guide, the community |
 | **System** | lock, sleep, sign out, restart, shut down, restart or quit Nerdium |
 

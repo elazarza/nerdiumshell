@@ -324,9 +324,10 @@ nerdium update
 nerdium uninstall
 ```
 
-Nerdium also updates itself: each time it starts (at sign-in, say) it checks for a newer release
-and, if there is one, installs it and comes back on it. Turn that off in the menu (Update > Update
-When Nerdium Starts) or with `"update": { "onStart": false }` in `nerdium.json`; what it did is in
+Nerdium also updates itself: each time it starts (at sign-in, say), and when the PC wakes from
+sleep, it checks for a newer release and, if there is one, installs it and comes back on it. Turn
+those off in the menu (Update > Update When Nerdium Starts, Update After Sleep) or with
+`"update": { "onStart": false, "onWake": false }` in `nerdium.json`; what it did is in
 `%LOCALAPPDATA%\Nerdium\update.log` (and on the last line of `nerdium doctor`).
 
 Updating keeps your config, themes and autostart choice. Uninstalling stops Nerdium (the taskbar
