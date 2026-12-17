@@ -64,7 +64,9 @@ Scope {
 
             required property int index
             readonly property var entry: win.index < root.live.length ? root.live[win.index] : null
-            readonly property string file: entry && entry.animated && (root.rotation.animated || {}).mode !== "off" ? entry.animated : ""
+            // An animated background picked by hand (`pinned`) plays even while the rotation's
+            // animated mode is off.
+            readonly property string file: entry && entry.animated && ((root.rotation.animated || {}).mode !== "off" || entry.pinned === true) ? entry.animated : ""
             readonly property string kind: file !== "" ? S.LiveWall.mediaKind(file) : ""
 
             screenName: root.orderedScreens[win.index].name

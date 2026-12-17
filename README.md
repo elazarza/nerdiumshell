@@ -186,13 +186,22 @@ Nerdium reads Omarchy themes: Omarchy 4 themes (`colors.toml`, `shell.*.toml`, `
 Omarchy 3 themes (`alacritty.toml`). Switching a theme rewrites `theme.qml` (colours, font, sizes),
 sets the theme's wallpaper and reloads the bar. Your bar layout is never touched.
 
-`nerdium theme catalog` lists the built-in library in three tiers:
+`nerdium theme catalog` lists the built-in library:
 
 | Tier | What ships with Nerdium | What happens on install |
 | --- | --- | --- |
+| **nerdium** | themes made for Nerdium in this repository, wallpapers included | copied, works offline |
 | **bundled** | the whole theme, wallpapers included: their licences allow it | copied, works offline |
 | **config + fetch** | the theme's configuration (licensed), not its wallpapers | wallpapers are downloaded from the author's repository |
 | **from author** | nothing (the theme has no licence) | the whole theme is downloaded from the author's repository |
+
+Made for Nerdium: **Aurum Prism** (`nerdium theme install aurum-prism`), gold glass over a violet
+night: the bar and the dock are cut glass that light sweeps across under the cursor, with a live
+wallpaper. [Its page](themes/nerdium/aurum-prism/README.md).
+
+![Aurum Prism](docs/screenshots/aurum-prism.jpg)
+
+![The light running across the Aurum Prism dock](docs/screenshots/aurum-prism-dock.gif)
 
 Bundled: Hermarchy, Matrix, Outpost, Abyssal Cartographer, Obsidian Circuit, Rosé Pine Moon.
 Config + fetch: Osaka Jade, Liftoff, RetroPC, Solitude, Forest Night, Black Turq, Space Monkey,
@@ -249,6 +258,10 @@ Nerdium brings in the features of [WallRotate](https://github.com/elazarza/wallr
 - **They stop when nobody can see them**: a window covering the screen, a fullscreen app or
   presentation mode, the lock screen, the display off and, if you choose, battery power. A covered
   animation costs nothing.
+- **Pick one yourself**: a theme's animated backgrounds (in its `backgrounds\animated\` folder,
+  each with a still of the same name as its thumbnail) are in the **Background** picker, marked
+  *animated*; picking one plays it on every screen even with the rotation's animated mode off,
+  until you pick a still (or, from the command line, `waku-theme wallpaper set <video>`).
 - **Rotation**: a different wallpaper on every screen from a shuffled playlist that never repeats a
   picture across screens; every few minutes to every day, and **Win+Ctrl+R** for the next one now.
   Previous wallpapers, change just one screen, pin screens out of the rotation, and see what each

@@ -1,6 +1,7 @@
 # The Nerdium theme library
 
-Every theme here comes from the Omarchy community. [`sources.json`](sources.json) lists them all
+Every theme here comes from the Omarchy community, except the ones made for Nerdium itself in
+[`nerdium/`](nerdium). [`sources.json`](sources.json) lists them all
 with the commit they are pinned to, their licences and the evidence for those licences;
 [`../tools/theme/sync-themes.ps1`](../tools/theme/sync-themes.ps1) builds the folders from it and
 [`../tools/theme/check-themes.ps1`](../tools/theme/check-themes.ps1) enforces the rules below in CI.
@@ -15,6 +16,7 @@ own evidence.
 
 | Tier | Folder | Requirement | Install |
 | --- | --- | --- | --- |
+| `nerdium` | `nerdium/<name>/` | made for Nerdium in this repository: configuration and wallpapers under an allowed licence (the folder's `LICENSE`), no commit to pin | copied from the library |
 | `bundled` | `bundled/<name>/` | configuration **and every wallpaper** under an allowed licence, with written evidence (a NOTICE, CREDITS or README statement that the art is the author's own or under a named licence) | copied from the library |
 | `config-only` | `config-only/<name>/` | configuration under an allowed licence; wallpapers not proven redistributable, so **no images in the folder** | wallpapers downloaded from the author's repository at the pinned commit |
 | `catalog` | none | no licence (all rights reserved), or terms we cannot meet | the whole theme downloaded from the author's repository at the pinned commit |

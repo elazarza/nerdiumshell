@@ -2,6 +2,18 @@
   "$comment": "Every theme Nerdium knows. tools/theme/sync-themes.ps1 builds themes/bundled and themes/config-only from this file; tools/theme/check-themes.ps1 enforces the policy in themes/README.md. Licences are SPDX ids. A theme is only 'bundled' when both its configuration and every wallpaper it ships are under a licence in the allowlist.",
   "themes": [
     {
+      "name": "aurum-prism",
+      "title": "Aurum Prism",
+      "tier": "nerdium",
+      "repo": "elazarza/nerdiumshell",
+      "commit": null,
+      "stars": 0,
+      "configLicense": "MIT",
+      "backgroundsLicense": "MIT",
+      "evidence": "Made for Nerdium in this repository (themes/nerdium/aurum-prism): LICENSE MIT; its wallpapers were generated for it with ChatGPT image generation and the live one rendered from them by tools/theme/aurum-prism-live.py.",
+      "attribution": "Aurum Prism by the Nerdium authors, MIT."
+    },
+    {
       "name": "hermarchy",
       "title": "Hermarchy",
       "tier": "bundled",

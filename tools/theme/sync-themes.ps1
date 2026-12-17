@@ -58,6 +58,11 @@ $credits = New-Object System.Text.StringBuilder
 
 foreach ($t in $sources) {
     if ($t.tier -eq 'catalog') { continue }
+    if ($t.tier -eq 'nerdium') {
+        # Made in this repository: nothing to download, only the credit.
+        [void]$credits.AppendLine("- **$($t.title)** (made for Nerdium): $($t.attribution) Source: themes/nerdium/$($t.name)")
+        continue
+    }
     $dest = Join-Path (Join-Path $themesDir $t.tier) $t.name
     $line = "- **$($t.title)** ($($t.tier)): $($t.attribution) Source: https://github.com/$($t.repo)/tree/$($t.commit)"
     [void]$credits.AppendLine($line)

@@ -6,7 +6,7 @@
     Layout of the package (and of the install, %LOCALAPPDATA%\Programs\Nerdium):
       waku.exe, wakuc.exe, wakukeys.exe, Qt runtime, modules\   the engine (dist\waku)
       bin\        nerdium.ps1/.cmd, waku-theme.ps1/.cmd
-      themes\     sources.json, bundled\, config-only\, CREDITS.md, README.md
+      themes\     sources.json, nerdium\, bundled\, config-only\, CREDITS.md, README.md
       examples\nerdium\   the default bar
       templates\theme\    the starting point of `nerdium theme new`
       install.ps1, uninstall.ps1, VERSION, README.md, LICENSE, CREDITS.md, THIRD_PARTY_NOTICES.md
@@ -40,7 +40,7 @@ foreach ($name in 'nerdium', 'waku-theme') {
 }
 
 $themes = New-Item -ItemType Directory -Force (Join-Path $Out 'themes')
-foreach ($item in 'sources.json', 'CREDITS.md', 'README.md', 'bundled', 'config-only') {
+foreach ($item in 'sources.json', 'CREDITS.md', 'README.md', 'nerdium', 'bundled', 'config-only') {
     $p = Join-Path $root "themes\$item"
     if (Test-Path $p) { Copy-Item -Recurse $p $themes }
 }

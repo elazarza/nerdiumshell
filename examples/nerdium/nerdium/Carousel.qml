@@ -69,8 +69,9 @@ Window {
                 const files = w ? w.files : [];
                 const out = files.map(f => ({
                     "key": f.path,
-                    "title": f.extra ? f.name + "  · yours" : f.name,
-                    "image": f.path,
+                    "title": (f.extra ? f.name + "  · yours" : f.name) + (f.animated === true ? "  · animated" : ""),
+                    // An animated background shows its poster (a still beside it), if it has one.
+                    "image": f.animated === true ? (f.poster || "") : f.path,
                     "mockBar": false,
                     "current": w !== null && f.path === w.current
                 }));

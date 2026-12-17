@@ -7,6 +7,8 @@
       attribution recorded, an author licence file in the folder, theme.json matching sources.json.
     - config-only: configuration licence on the allowlist, licence file present, NO image files.
     - catalog: no files in this repository.
+    - nerdium: made in this repository (themes/nerdium/<name>), no commit; the same licence,
+      attribution and palette rules as bundled, and a theme.json is not needed.
     - every folder under themes/bundled and themes/config-only is listed in sources.json, and every
       theme folder has a palette (colors.toml or alacritty.toml).
 #>
@@ -32,16 +34,28 @@ foreach ($t in $sources) {
     if ($names.ContainsKey($n)) { Fail "${n}: listed twice in sources.json" }
     $names[$n] = $true
     if ($n -notmatch '^[a-z0-9][a-z0-9-]*$') { Fail "${n}: name must be lower-case letters, digits and dashes" }
-    if ($t.commit -notmatch '^[0-9a-f]{40}$') { Fail "${n}: commit must be a full 40-character SHA" }
+    if ($t.tier -ne 'nerdium' -and $t.commit -notmatch '^[0-9a-f]{40}$') { Fail "${n}: commit must be a full 40-character SHA" }
     if (-not $t.repo -or $t.repo -notmatch '^[\w.-]+/[\w.-]+$') { Fail "${n}: repo must be owner/name" }
     if (-not $t.evidence) { Fail "${n}: evidence (why this tier) is required" }
 
     $bundledDir = Join-Path (Join-Path $themesDir 'bundled') $n
     $configDir = Join-Path (Join-Path $themesDir 'config-only') $n
+    $ownDir = Join-Path (Join-Path $themesDir 'nerdium') $n
 
     switch ($t.tier) {
         'catalog' {
-            if ((Test-Path $bundledDir) -or (Test-Path $configDir)) { Fail "${n}: catalog themes must have no files in the repository" }
+            if ((Test-Path $bundledDir) -or (Test-Path $configDir) -or (Test-Path $ownDir)) { Fail "${n}: catalog themes must have no files in the repository" }
+        }
+        'nerdium' {
+            if ((Test-Path $bundledDir) -or (Test-Path $configDir)) { Fail "${n}: has a folder in the wrong tier" }
+            if (-not (Test-Path $ownDir)) { Fail "${n}: folder themes/nerdium/$n missing"; break }
+            if ($configAllow -notcontains $t.configLicense) { Fail "${n}: configuration licence '$($t.configLicense)' is not on the allowlist" }
+            if ($backgroundAllow -notcontains $t.backgroundsLicense) { Fail "${n}: wallpaper licence '$($t.backgroundsLicense)' is not on the allowlist" }
+            if (-not $t.attribution) { Fail "${n}: attribution is required" }
+            if (@(Get-ChildItem -LiteralPath $ownDir -File | Where-Object { $_.Name -match '^(license|licence|copying)' }).Count -eq 0) { Fail "${n}: no licence file (LICENSE) in the folder" }
+            if (-not ((Test-Path (Join-Path $ownDir 'colors.toml')) -or (Test-Path (Join-Path $ownDir 'alacritty.toml')))) { Fail "${n}: no palette (colors.toml or alacritty.toml)" }
+            $stray = @(Get-ChildItem -LiteralPath $ownDir -Recurse -File | Where-Object { $_.Extension.ToLowerInvariant() -match $imageExt -and $_.FullName -notmatch '\\backgrounds\\' -and $_.Name -notmatch '^preview\.' })
+            foreach ($s in $stray) { Fail "${n}: image outside backgrounds/ (other than the preview): $($s.Name)" }
         }
         { $_ -in 'bundled', 'config-only' } {
             $dir = if ($t.tier -eq 'bundled') { $bundledDir } else { $configDir }
@@ -77,7 +91,7 @@ foreach ($t in $sources) {
     }
 }
 
-foreach ($tier in 'bundled', 'config-only') {
+foreach ($tier in 'bundled', 'config-only', 'nerdium') {
     $d = Join-Path $themesDir $tier
     if (-not (Test-Path $d)) { continue }
     foreach ($folder in Get-ChildItem -LiteralPath $d -Directory) {

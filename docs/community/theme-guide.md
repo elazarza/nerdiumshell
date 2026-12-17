@@ -77,7 +77,7 @@ inside it. The full policy: [themes/README.md](../../themes/README.md).
 A theme can make the bar and the floating dock of cut glass instead of a flat colour:
 `nerdium/material.json` in the theme folder (Omarchy ignores it). The glass has panes cut on a
 slant like the NerdiumShell mark, a sheen and a gold rim; when the cursor comes onto the bar or the
-dock, a band of light sweeps across and breaks into colour at the edge. [Aurum Prism](../../examples/themes/aurum-prism) uses it; its README lists the keys.
+dock, a band of light sweeps across and breaks into colour at the edge. [Aurum Prism](../../themes/nerdium/aurum-prism) uses it; its README lists the keys.
 
 ```json
 { "style": "prism", "body": ["#a8700f", "#5a3507", "#24140a"], "bodyAlpha": 0.72,

@@ -1,7 +1,8 @@
 """Aurum Prism live wallpaper: light moving through the gilded-void still, as a seamless loop.
 
 Every effect is periodic in T, so the last frame flows into the first.
-usage: python animate.py <still.png> <out.mp4> [seconds] [fps]
+usage: python tools/theme/aurum-prism-live.py <still.png> <out.mp4> [seconds] [fps]
+It made themes/nerdium/aurum-prism/backgrounds/animated/gilded-void-live.mp4 from 3-gilded-void.
 """
 import subprocess
 import sys

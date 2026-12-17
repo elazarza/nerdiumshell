@@ -378,6 +378,68 @@ function Set-Wallpaper([string]$Path) {
     Set-ItemProperty 'HKCU:\Control Panel\Desktop' -Name TileWallpaper -Value 0
     if (-not [WakuThemeWallpaper]::SystemParametersInfo(20, 0, $Path, 3)) { throw "Windows refused the wallpaper $Path" }
     Write-Utf8 $StateFile $Path
+    Clear-PinnedAnimated
+}
+
+# ---------------------------------------------------------------- animated backgrounds
+#
+# A theme's animated backgrounds (GIFs, videos) live in backgrounds\animated\, the folder the
+# rotation's animated mode looks in, with a still of the same name beside each one as its poster
+# (the picker's thumbnail). Picking one pins it: the shell plays it on every screen even while the
+# rotation's animated mode is off, until a still is picked or a rotation runs.
+
+$AnimatedExt = '^\.(gif|mp4|m4v|mov|wmv|avi|mkv|webm)$'
+
+function Get-AnimatedWallpapers([string]$Dir) {
+    $out = @()
+    foreach ($bg in @((Join-Path (Join-Path $Dir 'backgrounds') 'animated'), (Join-Path (Get-ExtrasDir (Split-Path -Leaf $Dir)) 'animated'))) {
+        if (-not (Test-Path $bg)) { continue }
+        foreach ($f in @(Get-ChildItem $bg -File | Where-Object { $_.Extension -match $AnimatedExt } | Sort-Object Name)) {
+            $poster = @('.jpg', '.jpeg', '.png', '.webp') | ForEach-Object { Join-Path $f.DirectoryName ($f.BaseName + $_) } |
+                      Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+            $out += [pscustomobject]@{ path = $f.FullName; poster = $(if ($poster) { $poster } else { '' }) }
+        }
+    }
+    return $out
+}
+
+# The animated background pinned on every screen, or '' (the rotation state's `live` entries).
+function Get-PinnedAnimated {
+    if (-not (Test-Path $RotateFile)) { return '' }
+    try { $state = Get-Content -Raw -Encoding UTF8 $RotateFile | ConvertFrom-Json } catch { return '' }
+    foreach ($e in @(Get-StateValue $state 'live' @())) {
+        if ($e -and (Get-StateValue $e 'pinned' $false) -and (Get-StateValue $e 'animated' '')) { return [string]$e.animated }
+    }
+    return ''
+}
+
+function Set-AnimatedWallpaper([string]$Path) {
+    $state = if (Test-Path $RotateFile) { try { Get-Content -Raw -Encoding UTF8 $RotateFile | ConvertFrom-Json } catch { $null } } else { $null }
+    if (-not $state) { $state = [pscustomobject]@{} }
+    $old = @(Get-StateValue $state 'live' @())
+    $still = if (Test-Path $StateFile) { ([IO.File]::ReadAllText($StateFile)).Trim() } else { '' }
+    $screens = Get-RotateScreens
+    $live = @(for ($i = 0; $i -lt $screens.Count; ++$i) {
+            $s = if ($i -lt $old.Count -and $old[$i] -and (Get-StateValue $old[$i] 'still' '')) { $old[$i].still } else { $still }
+            [pscustomobject]@{ still = $s; animated = $Path; pinned = $true }
+        })
+    $state | Add-Member -Force -NotePropertyName live -NotePropertyValue $live
+    Write-Utf8 $RotateFile (($state | ConvertTo-Json -Depth 6) + "`n")
+}
+
+# A still picked by hand ends a pinned animated background.
+function Clear-PinnedAnimated {
+    if (-not (Test-Path $RotateFile)) { return }
+    try { $state = Get-Content -Raw -Encoding UTF8 $RotateFile | ConvertFrom-Json } catch { return }
+    $changed = $false
+    foreach ($e in @(Get-StateValue $state 'live' @())) {
+        if ($e -and (Get-StateValue $e 'pinned' $false)) {
+            $e | Add-Member -Force -NotePropertyName animated -NotePropertyValue ''
+            $e.pinned = $false
+            $changed = $true
+        }
+    }
+    if ($changed) { Write-Utf8 $RotateFile (($state | ConvertTo-Json -Depth 6) + "`n") }
 }
 
 # ---------------------------------------------------------------- fonts
@@ -495,8 +557,8 @@ function Save-Download([string]$Url, [string]$Path) {
 function Install-FromLibrary($Entry, [string]$Dest) {
     $lib = Get-LibraryDir
     switch ($Entry.tier) {
-        'bundled' {
-            Copy-Item -Recurse (Join-Path (Join-Path $lib 'bundled') $Entry.name) $Dest
+        { $_ -in 'bundled', 'nerdium' } {
+            Copy-Item -Recurse (Join-Path (Join-Path $lib $Entry.tier) $Entry.name) $Dest
         }
         'config-only' {
             $src = Join-Path (Join-Path $lib 'config-only') $Entry.name
@@ -533,13 +595,13 @@ function Show-Catalog {
     $current = Get-CurrentTheme
     $lib = Get-Library
     if ($lib.Count -eq 0) { Write-Host 'No theme library found (themes\sources.json).'; return }
-    $label = @{ 'bundled' = 'bundled      '; 'config-only' = 'config+fetch '; 'catalog' = 'from author  ' }
-    foreach ($t in $lib | Sort-Object @{ e = { @('bundled', 'config-only', 'catalog').IndexOf($_.tier) } }, @{ e = { - $_.stars } }) {
+    $label = @{ 'nerdium' = 'nerdium      '; 'bundled' = 'bundled      '; 'config-only' = 'config+fetch '; 'catalog' = 'from author  ' }
+    foreach ($t in $lib | Sort-Object @{ e = { @('nerdium', 'bundled', 'config-only', 'catalog').IndexOf($_.tier) } }, @{ e = { - $_.stars } }) {
         $mark = if ($t.name -eq $current) { '*' } elseif ($installed -contains $t.name) { '+' } else { ' ' }
         '{0} {1}{2,-22} {3,4} stars  {4}' -f $mark, $label[$t.tier], $t.name, $t.stars, $t.repo
     }
     Write-Host ''
-    Write-Host '* active  + installed.  bundled: ships complete;  config+fetch: wallpapers come from the author;  from author: whole theme comes from the author.'
+    Write-Host '* active  + installed.  nerdium: made for Nerdium, ships complete;  bundled: ships complete;  config+fetch: wallpapers come from the author;  from author: whole theme comes from the author.'
 }
 
 # ---------------------------------------------------------------- community
@@ -684,25 +746,36 @@ function Invoke-Wallpaper([string]$Which, [string[]]$Files) {
     $walls = @(Get-Wallpapers (Get-ThemeDir $current))
     $extras = Get-ExtrasDir $current
     $now = if (Test-Path $StateFile) { ([IO.File]::ReadAllText($StateFile)).Trim() } else { '' }
+    $animated = @(Get-AnimatedWallpapers (Get-ThemeDir $current))
+    $pinned = Get-PinnedAnimated
+    if ($pinned) { $now = $pinned }
     switch ($Which) {
         'list' {
             if ($Json) {
+                $isExtra = { param($f) $f.StartsWith($extras, [StringComparison]::OrdinalIgnoreCase) }
                 Write-Json ([ordered]@{
                     theme   = $current
                     current = $now
                     extras  = $extras
-                    files   = @($walls | ForEach-Object { [ordered]@{ path = $_; name = (Split-Path -Leaf $_); extra = $_.StartsWith($extras, [StringComparison]::OrdinalIgnoreCase) } })
+                    files   = @(@($walls | ForEach-Object { [ordered]@{ path = $_; name = (Split-Path -Leaf $_); extra = (& $isExtra $_); animated = $false; poster = '' } }) +
+                                @($animated | ForEach-Object { [ordered]@{ path = $_.path; name = (Split-Path -Leaf $_.path); extra = (& $isExtra $_.path); animated = $true; poster = $_.poster } }))
                 })
             } else {
-                $walls | ForEach-Object { if ($_ -eq $now) { "* $(Split-Path -Leaf $_)" } else { "  $(Split-Path -Leaf $_)" } }
+                $walls + @($animated | ForEach-Object { $_.path }) | ForEach-Object { if ($_ -eq $now) { "* $(Split-Path -Leaf $_)" } else { "  $(Split-Path -Leaf $_)" } }
             }
             return
         }
         'set' {
             $file = @($Files)[0]
-            if (-not $file -or -not (Test-Path -LiteralPath $file)) { throw 'Give an image file: waku-theme wallpaper set <file>' }
-            Set-Wallpaper (Resolve-Path -LiteralPath $file).Path
-            Write-Host "Wallpaper: $(Split-Path -Leaf $file)"
+            if (-not $file -or -not (Test-Path -LiteralPath $file)) { throw 'Give an image or video file: waku-theme wallpaper set <file>' }
+            $full = (Resolve-Path -LiteralPath $file).Path
+            if ([IO.Path]::GetExtension($full) -match $AnimatedExt) {
+                Set-AnimatedWallpaper $full
+                Write-Host "Animated wallpaper: $(Split-Path -Leaf $file)"
+            } else {
+                Set-Wallpaper $full
+                Write-Host "Wallpaper: $(Split-Path -Leaf $file)"
+            }
             return
         }
         'add' {
@@ -812,6 +885,9 @@ function Get-RotatePools {
         foreach ($bg in @((Join-Path $dir 'backgrounds'), (Get-ExtrasDir $current))) {
             if (Test-Path $bg) { $files += @(Get-ChildItem $bg -File) }
         }
+        # And the theme's animated backgrounds (backgrounds\animated\; their posters are not stills).
+        $animatedFiles = @(Get-AnimatedWallpapers $dir | ForEach-Object { Get-Item -LiteralPath $_.path })
+        $files += $animatedFiles
         $root = ''
         $source = "theme:$current"
     }
@@ -854,7 +930,7 @@ function Set-ScreenWallpaper([string]$Id, [string]$File) {
 
 # A field of the rotation state, or `Default` when an older state file has none.
 function Get-StateValue($State, [string]$Name, $Default) {
-    if ($State -and $State.PSObject.Properties.Name -contains $Name) { return $State.$Name }
+    if ($null -ne $State -and $null -ne $State.PSObject.Properties[$Name]) { return $State.$Name }
     return $Default
 }
 

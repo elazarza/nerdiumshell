@@ -589,7 +589,7 @@ Window {
             "installTheme": {
                 "title": "Install Theme",
                 "load": done => root.tool.json(["catalog"], list => done((list || []).filter(t => !t.installed).map(t => ({
-                    "label": t.title + (t.tier === "bundled" ? "" : t.tier === "config-only" ? "  · wallpapers from author" : "  · from author"),
+                    "label": t.title + ((t.tier === "bundled" || t.tier === "nerdium") ? "" : t.tier === "config-only" ? "  · wallpapers from author" : "  · from author"),
                     "glyph": g("theme"),
                     "run": () => { root.tool.theme(["install", t.name]); }
                 }))))

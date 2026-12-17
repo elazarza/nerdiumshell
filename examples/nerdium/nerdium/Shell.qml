@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell as Q
 import waku
 import waku.services as S
+import Quickshell.Io
 
 // Nerdium: the bar, the dock, the Nerdium menu, the theme and background pickers, the monitor and
 // the background rotator. Everything you can change is in <config home>\nerdium.json (the menu
@@ -148,7 +149,25 @@ ShellRoot {
     // Started while they are on, quit when they go off; a second start of a running one does
     // nothing (one waku per config home).
     readonly property string desktopHome: shell.configHome + "\\nerdium\\desktop"
-    readonly property bool desktopLayerWanted: ((shell.rotation.animated || {}).mode || "off") !== "off"
+    readonly property bool desktopLayerWanted: ((shell.rotation.animated || {}).mode || "off") !== "off" || shell.pinnedAnimated
+
+    // An animated background picked by hand in the background picker (waku-theme writes it to
+    // themes\.rotate.json as `pinned`): it plays even while the rotation's animated mode is off.
+    property bool pinnedAnimated: false
+    FileView {
+        path: shell.configHome + "/themes/.rotate.json"
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            try {
+                const state = JSON.parse(text());
+                shell.pinnedAnimated = (state && state.live ? state.live : []).some(e => e && e.pinned === true && !!e.animated);
+            } catch (e) {
+                shell.pinnedAnimated = false;
+            }
+        }
+        onLoadFailed: shell.pinnedAnimated = false
+    }
 
     function syncDesktopLayer() {
         if (shell.desktopLayerWanted)
