@@ -37,8 +37,8 @@ Or in the Nerdium menu: Install > Theme > Aurum Prism.
 
 | File | |
 | --- | --- |
-| `1-aurum-skyline.webp` | a megacity of gold-glass towers splitting light into prismatic shards under a violet night sky |
-| `2-prism-rain.webp` | a rain-soaked street under floating gold crystals |
+| `1-prism-rain.webp` | a rain-soaked street under floating gold crystals (the one the theme starts with) |
+| `2-aurum-skyline.webp` | a megacity of gold-glass towers splitting light into prismatic shards under a violet night sky |
 | `3-gilded-void.webp` | three panes of gold and violet glass over a magenta grid |
 | `animated/gilded-void-live.mp4` | the same, alive: light sweeps through the glass, dust drifts, the grid pulses (a 16 s seamless loop, 1920x1080); `gilded-void-live.jpg` beside it is its poster |
 
