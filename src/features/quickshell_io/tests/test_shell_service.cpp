@@ -90,7 +90,9 @@ TEST(ShellService, OpenStartMenuPressesTheStartKey) {
 
 TEST(ShellService, OpenStartMenuWithoutAKeyPresserDoesNothing) {
   Shell::Launcher launcher{[](const QString&, const QStringList&) { return true; },
-                           [](const QString&) { return true; }, [](const QString&) {}, {}};
+                           [](const QString&) { return true; },
+                           [](const QString&) {},
+                           {}};
   Shell shell(launcher, {}, nullptr);
   EXPECT_FALSE(shell.openStartMenu());
 }

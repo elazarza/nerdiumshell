@@ -326,7 +326,6 @@ TEST(RegionMaskTest, EveryPropertyChangeReachesTheMaskPoller) {
   EXPECT_FALSE(clickThrough(h));
 }
 
-
 // An `item` region whose item changes size or place without drawing anything (an empty Item,
 // as a dock's input area is) must still reach the poller: no frame comes to tell it. Here the
 // box grows under a resting cursor, and the window takes input there at once.

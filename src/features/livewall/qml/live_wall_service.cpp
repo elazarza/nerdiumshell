@@ -34,7 +34,9 @@ LiveWall::LiveWall(Deps deps, QObject* parent)
     callbacks.displayOff = [this](bool) { bump(); };
     callbacks.onBattery = [this](bool) { bump(); };
     // The WorkerW the windows were in is gone with the old Explorer.
-    callbacks.explorerRestarted = [this] { QTimer::singleShot(1500, this, [this] { reattachAll(); }); };
+    callbacks.explorerRestarted = [this] {
+      QTimer::singleShot(1500, this, [this] { reattachAll(); });
+    };
     events_ = deps.events(std::move(callbacks));
   }
   scan_.setInterval(deps.scanMs);
@@ -113,7 +115,8 @@ void LiveWall::reattachAll() {
   for (auto& [window, entry] : entries_) {
     if (!entry.window) continue;
     entry.monitor = monitorOf(entry.window);
-    if (entry.monitor) layer_->attach(static_cast<std::uintptr_t>(entry.window->winId()), entry.monitor);
+    if (entry.monitor)
+      layer_->attach(static_cast<std::uintptr_t>(entry.window->winId()), entry.monitor);
   }
   bump();
 }
@@ -142,8 +145,10 @@ void LiveWall::scanNow() {
     changed = true;
   }
   if (entries_.empty()) scan_.stop();
-  if (lost) reattachAll();
-  else if (changed) bump();
+  if (lost)
+    reattachAll();
+  else if (changed)
+    bump();
 }
 
 }  // namespace waku::livewall

@@ -20,8 +20,8 @@ TEST(LiveWallRules, MediaKindByExtension) {
 }
 
 TEST(LiveWallRules, AWindowCoversTheWorkAreaNotTheFullScreen) {
-  const QRect work(0, 0, 1920, 1040);  // a 1080 screen with a bar at the bottom
-  EXPECT_TRUE(coversArea(QRect(0, 0, 1920, 1040), work));   // maximised
+  const QRect work(0, 0, 1920, 1040);                      // a 1080 screen with a bar at the bottom
+  EXPECT_TRUE(coversArea(QRect(0, 0, 1920, 1040), work));  // maximised
   EXPECT_TRUE(coversArea(QRect(-8, -8, 1936, 1056), work));  // maximised with its borders
   EXPECT_FALSE(coversArea(QRect(100, 100, 800, 600), work));
   EXPECT_FALSE(coversArea(QRect(0, 0, 1920, 1000), work));
@@ -38,7 +38,8 @@ TEST(LiveWallRules, AnyReasonPauses) {
   EXPECT_FALSE(shouldPause(in));  // only when pauseOnBattery
   in.pauseOnBattery = true;
   EXPECT_TRUE(shouldPause(in));
-  for (bool PauseInputs::*reason : {&PauseInputs::locked, &PauseInputs::displayOff, &PauseInputs::busy}) {
+  for (bool PauseInputs::* reason :
+       {&PauseInputs::locked, &PauseInputs::displayOff, &PauseInputs::busy}) {
     PauseInputs one;
     one.*reason = true;
     EXPECT_TRUE(shouldPause(one));
@@ -73,7 +74,9 @@ class FakeLayer final : public DesktopLayer {
     return attachedTo.count(window) != 0 && !lostAll;
   }
   std::uintptr_t monitorOf(std::uintptr_t) const override { return 7; }
-  bool covered(std::uintptr_t monitor) const override { return coveredMonitors.count(monitor) != 0; }
+  bool covered(std::uintptr_t monitor) const override {
+    return coveredMonitors.count(monitor) != 0;
+  }
   bool busy() const override { return isBusy; }
 
   std::map<std::uintptr_t, std::uintptr_t> attachedTo;

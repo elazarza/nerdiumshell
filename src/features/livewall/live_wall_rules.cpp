@@ -8,12 +8,13 @@ namespace waku::livewall {
 QString mediaKind(const QString& path) {
   const QString ext = QFileInfo(path).suffix().toLower();
   if (ext == QLatin1String("gif")) return QStringLiteral("gif");
-  static const QStringList videos{QStringLiteral("mp4"), QStringLiteral("m4v"), QStringLiteral("mov"),
-                                  QStringLiteral("wmv"), QStringLiteral("avi"), QStringLiteral("mkv"),
-                                  QStringLiteral("webm")};
+  static const QStringList videos{
+      QStringLiteral("mp4"), QStringLiteral("m4v"), QStringLiteral("mov"), QStringLiteral("wmv"),
+      QStringLiteral("avi"), QStringLiteral("mkv"), QStringLiteral("webm")};
   if (videos.contains(ext)) return QStringLiteral("video");
-  static const QStringList images{QStringLiteral("jpg"), QStringLiteral("jpeg"), QStringLiteral("png"),
-                                  QStringLiteral("bmp"), QStringLiteral("webp")};
+  static const QStringList images{QStringLiteral("jpg"), QStringLiteral("jpeg"),
+                                  QStringLiteral("png"), QStringLiteral("bmp"),
+                                  QStringLiteral("webp")};
   if (images.contains(ext)) return QStringLiteral("image");
   return {};
 }

@@ -18,7 +18,9 @@ namespace {
 
 HWND toHwnd(std::uintptr_t value) { return reinterpret_cast<HWND>(value); }
 
-QRect toQRect(const RECT& r) { return QRect(QPoint(r.left, r.top), QPoint(r.right - 1, r.bottom - 1)); }
+QRect toQRect(const RECT& r) {
+  return QRect(QPoint(r.left, r.top), QPoint(r.right - 1, r.bottom - 1));
+}
 
 // A parent is only useful if it is on screen and covers every monitor.
 bool usableParent(HWND hwnd) {

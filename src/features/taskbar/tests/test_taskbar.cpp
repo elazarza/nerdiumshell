@@ -263,7 +263,8 @@ TEST(TaskbarModel, GroupByAppPutsEveryExplorerFolderOnOneButton) {
                 QStringLiteral("explorer.exe"));
   f.system->add(kSecond, QStringLiteral("Desktop"), QStringLiteral("explorer:C:\\me\\Desktop"),
                 QStringLiteral("explorer.exe"));
-  f.system->add(kThird, QStringLiteral("Editor"), QStringLiteral("editor"), QStringLiteral("editor.exe"));
+  f.system->add(kThird, QStringLiteral("Editor"), QStringLiteral("editor"),
+                QStringLiteral("editor.exe"));
   f.start();
   f.model.setGrouping(true);
   EXPECT_EQ(f.rows(), 3);  // "id", the default: a button per folder
@@ -355,7 +356,8 @@ TEST(TaskbarModel, WindowsListsTheMembersAndActivatesOneOfThem) {
   const QVariantList windows = f.model.windows(0);
   ASSERT_EQ(windows.size(), 2);
   EXPECT_EQ(windows[1].toMap()[QStringLiteral("title")].toString(), QStringLiteral("Second"));
-  EXPECT_EQ(windows[1].toMap()[QStringLiteral("hwnd")].toLongLong(), static_cast<qlonglong>(kSecond));
+  EXPECT_EQ(windows[1].toMap()[QStringLiteral("hwnd")].toLongLong(),
+            static_cast<qlonglong>(kSecond));
   f.system->log.clear();
   f.model.activateWindow(static_cast<qlonglong>(kSecond));
   EXPECT_TRUE(f.system->log.contains(QStringLiteral("foreground 102")));
@@ -1124,7 +1126,8 @@ TEST_F(TaskbarWidgetTest, DraggingAnIconAlongTheStripMovesIt) {
   ASSERT_TRUE(start(h));
   ASSERT_TRUE(waitFor(h, QStringLiteral("taskbarButton-p:c")));
   const QPoint from = centerIn(h.window(), QStringLiteral("taskbarButton-p:c"));
-  const QPoint to = positionIn(h.window(), QStringLiteral("taskbarButton-p:a")).toPoint() + QPoint(2, from.y() - 1);
+  const QPoint to = positionIn(h.window(), QStringLiteral("taskbarButton-p:a")).toPoint() +
+                    QPoint(2, from.y() - 1);
   QTest::mousePress(h.window(), Qt::LeftButton, Qt::NoModifier, from);
   for (int i = 1; i <= 10; ++i) {
     QTest::mouseMove(h.window(), from + (QPoint(to.x(), from.y()) - from) * i / 10);

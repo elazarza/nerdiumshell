@@ -362,11 +362,10 @@ std::vector<TaskbarModel::Row> TaskbarModel::compute() {
     for (size_t i = 0; i < running.size(); ++i) {
       if (used[i]) continue;
       const Row& candidate = running[i];
-      const bool mine =
-          candidate.uniqueId == id ||
-          std::find(candidate.memberIds.begin(), candidate.memberIds.end(), id) !=
-              candidate.memberIds.end() ||
-          (!candidate.group.isEmpty() && candidate.group == pinGroupKey(id));
+      const bool mine = candidate.uniqueId == id ||
+                        std::find(candidate.memberIds.begin(), candidate.memberIds.end(), id) !=
+                            candidate.memberIds.end() ||
+                        (!candidate.group.isEmpty() && candidate.group == pinGroupKey(id));
       if (!mine) continue;
       used[i] = true;
       result.push_back(running[i]);
@@ -520,9 +519,8 @@ QVariantList TaskbarModel::windows(int row) {
         {QStringLiteral("title"), w->info.title},
         {QStringLiteral("active"), w->info.isActive},
         {QStringLiteral("minimized"), w->minimized},
-        {QStringLiteral("iconUrl"), QStringLiteral("image://windowicon/%1/%2")
-                                        .arg(hwnd)
-                                        .arg(service_->iconRevision(hwnd))},
+        {QStringLiteral("iconUrl"),
+         QStringLiteral("image://windowicon/%1/%2").arg(hwnd).arg(service_->iconRevision(hwnd))},
     });
   }
   return result;

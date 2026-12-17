@@ -165,8 +165,8 @@ class TaskbarModel : public QAbstractListModel {
     QString key;
     QString uniqueId;
     std::vector<WindowHandle> members;  // empty for a pinned app that does not run
-    QString group;                       // the grouping key; empty when not grouped
-    std::vector<QString> memberIds;      // the app ids of the members
+    QString group;                      // the grouping key; empty when not grouped
+    std::vector<QString> memberIds;     // the app ids of the members
     WindowHandle iconKey = 0;
     QString title;
     QString tooltip;

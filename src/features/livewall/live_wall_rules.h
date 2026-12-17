@@ -25,7 +25,8 @@ struct PauseInputs {
   bool displayOff = false;      // the console display is off or dimmed to off
   bool onBattery = false;       // running on battery power
   bool pauseOnBattery = false;  // the user's choice: stop on battery
-  bool busy = false;  // a fullscreen D3D app, presentation mode or "busy" (SHQueryUserNotificationState)
+  bool busy =
+      false;  // a fullscreen D3D app, presentation mode or "busy" (SHQueryUserNotificationState)
   bool covered = false;          // a window spans this screen's work area
   bool pauseWhenCovered = true;  // the user's choice (WallRotate's pause_when_covered)
 };

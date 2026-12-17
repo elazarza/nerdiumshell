@@ -1,11 +1,12 @@
 #include "features/livewall/qml/video_background.h"
 
+#include <QtQuick/qsgtexture_platform.h>
+
 #include <QQuickWindow>
 #include <QRunnable>
 #include <QSGRendererInterface>
 #include <QSGSimpleTextureNode>
 #include <QSGTexture>
-#include <QtQuick/qsgtexture_platform.h>
 #include <QUrl>
 #include <algorithm>
 
@@ -96,8 +97,7 @@ void VideoBackground::itemChange(ItemChange change, const ItemChangeData& value)
 void VideoBackground::releaseResources() {
   tick_.stop();
   if (window() && (engine_ || texture_)) {
-    window()->scheduleRenderJob(new Cleanup(std::move(engine_), texture_),
-                                QQuickWindow::NoStage);
+    window()->scheduleRenderJob(new Cleanup(std::move(engine_), texture_), QQuickWindow::NoStage);
     texture_ = nullptr;
     wrapped_ = nullptr;
   }
@@ -116,11 +116,18 @@ QSGNode* VideoBackground::updatePaintNode(QSGNode* old, UpdatePaintNodeData*) {
     wrapped_ = nullptr;
     engine_.reset();
     if (!source_.isEmpty()) {
-      void* device = win->rendererInterface()->getResource(win, QSGRendererInterface::DeviceResource);
+      void* device =
+          win->rendererInterface()->getResource(win, QSGRendererInterface::DeviceResource);
       engine_ = makeWin32VideoEngine();
       if (!engine_->open(device, source_)) {
         engine_.reset();
-        QMetaObject::invokeMethod(this, [this] { setFailed(true); updateTimer(); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(
+            this,
+            [this] {
+              setFailed(true);
+              updateTimer();
+            },
+            Qt::QueuedConnection);
       }
     }
   }
@@ -130,7 +137,13 @@ QSGNode* VideoBackground::updatePaintNode(QSGNode* old, UpdatePaintNodeData*) {
   }
   engine_->setPlaying(playing_);
   if (engine_->failed()) {
-    QMetaObject::invokeMethod(this, [this] { setFailed(true); updateTimer(); }, Qt::QueuedConnection);
+    QMetaObject::invokeMethod(
+        this,
+        [this] {
+          setFailed(true);
+          updateTimer();
+        },
+        Qt::QueuedConnection);
   }
   bool fresh = false;
   void* native = engine_->frame(&fresh);

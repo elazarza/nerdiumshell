@@ -89,14 +89,16 @@ class Win32VideoEngine final : public VideoEngine {
     };
     auto* renderDevice = static_cast<ID3D11Device*>(d3d11Device);
     if (!renderDevice) return fail("no Direct3D 11 device", E_POINTER);
-    if (path.isEmpty() || !ensureMediaFoundation()) return fail("Media Foundation did not start", E_FAIL);
+    if (path.isEmpty() || !ensureMediaFoundation())
+      return fail("Media Foundation did not start", E_FAIL);
     renderDevice_ = renderDevice;
     // The decoder needs a device made with video support, which the renderer's is not (as
     // WallRotate found): one of its own on the same graphics card, whose frames the renderer opens
     // as shared textures, so a frame never goes through the CPU.
     ComPtr<IDXGIDevice> dxgi;
     ComPtr<IDXGIAdapter> adapter;
-    if (FAILED(renderDevice->QueryInterface(IID_PPV_ARGS(&dxgi))) || FAILED(dxgi->GetAdapter(&adapter)))
+    if (FAILED(renderDevice->QueryInterface(IID_PPV_ARGS(&dxgi))) ||
+        FAILED(dxgi->GetAdapter(&adapter)))
       return fail("no graphics adapter", E_FAIL);
     const D3D_FEATURE_LEVEL levels[] = {D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0,
                                         D3D_FEATURE_LEVEL_10_1, D3D_FEATURE_LEVEL_10_0};
@@ -169,7 +171,8 @@ class Win32VideoEngine final : public VideoEngine {
     DWORD w = 0;
     DWORD h = 0;
     if (FAILED(engine_->GetNativeVideoSize(&w, &h)) || w == 0 || h == 0) return shown_.Get();
-    if (!decoded_ || static_cast<int>(w) != size_.width() || static_cast<int>(h) != size_.height()) {
+    if (!decoded_ || static_cast<int>(w) != size_.width() ||
+        static_cast<int>(h) != size_.height()) {
       D3D11_TEXTURE2D_DESC desc{};
       desc.Width = w;
       desc.Height = h;

@@ -92,7 +92,7 @@ IImmersiveMonitorService : public IUnknown {
   virtual HRESULT STDMETHODCALLTYPE GetCount() = 0;
   virtual HRESULT STDMETHODCALLTYPE GetConnectedCount() = 0;
   virtual HRESULT STDMETHODCALLTYPE GetAt() = 0;
-  virtual HRESULT STDMETHODCALLTYPE GetFromHandle(HMONITOR monitor, IUnknown** immersive) = 0;
+  virtual HRESULT STDMETHODCALLTYPE GetFromHandle(HMONITOR monitor, IUnknown * *immersive) = 0;
 };
 
 MIDL_INTERFACE("D8D60399-A0F1-F987-5551-321FD1B49864")
@@ -102,10 +102,10 @@ IImmersiveLauncher10RS : public IUnknown {
   virtual HRESULT STDMETHODCALLTYPE Dismiss() = 0;
   virtual HRESULT STDMETHODCALLTYPE Unknown5() = 0;
   virtual HRESULT STDMETHODCALLTYPE Unknown6() = 0;
-  virtual HRESULT STDMETHODCALLTYPE IsVisible(BOOL* visible) = 0;
+  virtual HRESULT STDMETHODCALLTYPE IsVisible(BOOL * visible) = 0;
   virtual HRESULT STDMETHODCALLTYPE Unknown8() = 0;
   virtual HRESULT STDMETHODCALLTYPE Unknown9() = 0;
-  virtual HRESULT STDMETHODCALLTYPE ConnectToMonitor(IUnknown* monitor) = 0;
+  virtual HRESULT STDMETHODCALLTYPE ConnectToMonitor(IUnknown * monitor) = 0;
 };
 
 // False when the launcher is not reachable; true when it showed or dismissed Start.
@@ -151,7 +151,8 @@ bool pressStartKey() {
   input[1] = input[0];
   input[1].ki.dwFlags = KEYEVENTF_KEYUP;
   const UINT sent = SendInput(2, input, sizeof(INPUT));
-  if (sent != 2) qWarning() << "pressStartKey: SendInput sent" << sent << "of 2, error" << GetLastError();
+  if (sent != 2)
+    qWarning() << "pressStartKey: SendInput sent" << sent << "of 2, error" << GetLastError();
   return sent == 2;
 }
 

@@ -3,8 +3,8 @@
 #include <shellapi.h>
 
 #include <QCommandLineParser>
-#include <QDebug>
 #include <QDateTime>
+#include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -95,8 +95,7 @@ QString ownExecutable() {
 
 // One line per bar exit, in %LOCALAPPDATA%\waku\supervisor.log (cut back to empty past 256 KB).
 void superviseLog(const QString& line) {
-  const QString path =
-      QDir(waku::kernel::appDataDir()).filePath(QStringLiteral("supervisor.log"));
+  const QString path = QDir(waku::kernel::appDataDir()).filePath(QStringLiteral("supervisor.log"));
   QFile file(path);
   const bool tooBig = file.exists() && file.size() > 256 * 1024;
   if (!file.open(QIODevice::WriteOnly | QIODevice::Text |
@@ -143,8 +142,8 @@ int supervise(const QStringList& arguments) {
     if (!exited) return 1;
     const DWORD code = *exited;
     const ULONGLONG now = GetTickCount64();
-    const waku::app::Decision decision = policy.afterExit(
-        code, static_cast<qint64>(now), static_cast<qint64>(now - started));
+    const waku::app::Decision decision =
+        policy.afterExit(code, static_cast<qint64>(now), static_cast<qint64>(now - started));
     const QString ran = QStringLiteral("after %1 s").arg((now - started) / 1000);
     switch (decision.next) {
       case waku::app::Next::Stop:

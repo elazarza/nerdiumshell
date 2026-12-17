@@ -8,8 +8,8 @@ using namespace waku::app;
 TEST(SupervisorTest, OnlyTheFlagAsksForASupervisor) {
   EXPECT_FALSE(wantsSupervisor({}));
   EXPECT_FALSE(wantsSupervisor({QStringLiteral("--config-home"), QStringLiteral("C:\\cfg")}));
-  EXPECT_TRUE(wantsSupervisor({QStringLiteral("--log-file"), QStringLiteral("x.log"),
-                               QStringLiteral("--supervise")}));
+  EXPECT_TRUE(wantsSupervisor(
+      {QStringLiteral("--log-file"), QStringLiteral("x.log"), QStringLiteral("--supervise")}));
 }
 
 TEST(SupervisorTest, TheChildGetsEveryArgumentButTheFlag) {

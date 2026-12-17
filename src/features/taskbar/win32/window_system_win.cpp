@@ -25,8 +25,8 @@
 namespace waku::taskbar {
 namespace {
 
-// The Start menu, Search and the other Windows flyouts (immersive CoreWindows of these hosts). While
-// one is in front, SetForegroundWindow from a desktop program is refused, even with the
+// The Start menu, Search and the other Windows flyouts (immersive CoreWindows of these hosts).
+// While one is in front, SetForegroundWindow from a desktop program is refused, even with the
 // AttachThreadInput workaround, and a click on the dock (which never takes focus) leaves it there.
 bool isShellFlyout(HWND hwnd) {
   wchar_t cls[64] = {};
@@ -43,8 +43,8 @@ bool isShellFlyout(HWND hwnd) {
   if (!ok) return false;
   const wchar_t* name = wcsrchr(path, L'\\');
   name = name ? name + 1 : path;
-  for (const wchar_t* host : {L"StartMenuExperienceHost.exe", L"SearchHost.exe",
-                              L"SearchApp.exe", L"ShellExperienceHost.exe"}) {
+  for (const wchar_t* host : {L"StartMenuExperienceHost.exe", L"SearchHost.exe", L"SearchApp.exe",
+                              L"ShellExperienceHost.exe"}) {
     if (_wcsicmp(name, host) == 0) return true;
   }
   return false;
