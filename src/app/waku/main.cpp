@@ -38,13 +38,17 @@
 
 namespace {
 
+// The key daemon beside this program: nerdium-keys.exe in the Nerdium package, wakukeys.exe in a
+// build or deploy folder.
 QString keysExecutable() {
-  return QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("wakukeys.exe"));
+  const QDir dir(QCoreApplication::applicationDirPath());
+  const QString nerdium = dir.filePath(QStringLiteral("nerdium-keys.exe"));
+  return QFileInfo::exists(nerdium) ? nerdium : dir.filePath(QStringLiteral("wakukeys.exe"));
 }
 
-// Starts wakukeys.exe with the config home; false when there is nothing to start (no daemon beside
-// waku, no keys.conf) or one already runs. The daemon is a single instance per user, so a second
-// start would only refuse anyway.
+// Starts the key daemon (wakukeys.exe) with the config home; false when there is nothing to start
+// (no daemon beside waku, no keys.conf) or one already runs. The daemon is a single instance per
+// user, so a second start would only refuse anyway.
 bool startKeys(const QString& configHome) {
   const QString exe = keysExecutable();
   if (!QFileInfo::exists(exe) || !QFileInfo::exists(QDir(configHome).filePath("keys.conf"))) {

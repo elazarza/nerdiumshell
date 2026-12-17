@@ -7,7 +7,7 @@ import ".." as Nerdium
 // the dashboards) in the desktop layer, above the wallpaper and below the desktop icons. The bar
 // starts it when they are on (Shell.qml) and quits it when they are off:
 //
-//     waku.exe --config-home <config home>\nerdium\desktop --keep-taskbar --no-app-bar --no-tray --no-keys --no-tiling
+//     nerdium.exe --config-home <config home>\nerdium\desktop --keep-taskbar --no-app-bar --no-tray --no-keys --no-tiling
 //
 // A process of its own because a window in the desktop layer is a child of a window of File
 // Explorer, and Windows then shares the input of that window's thread with Explorer's: here that is

@@ -1,6 +1,8 @@
 # wakuc.exe: the console client (reload, status, quit, wallpaper, surface, config init). Links the
 # control channel only, no Qt Quick.
 add_executable(wakuc main.cpp)
+# Shipped as nerdiumctl.exe (tools/nerdium/package.ps1).
+nerdium_version_resource(wakuc "Nerdium control" nerdiumctl)
 target_link_libraries(wakuc PRIVATE waku_options waku_control waku_startup user32)
 set_target_properties(wakuc PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 # `wakuc config init` writes the built-in bar (waku's DefaultShell.qml) as the starter shell. The

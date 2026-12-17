@@ -46,13 +46,22 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ("nerdium-install-" + [Guid]::NewGu
 
 function Step([string]$Text) { Write-Host "==> $Text" -ForegroundColor Cyan }
 
+# The bar's program in a package or install folder: nerdium.exe since 0.5.0, waku.exe before.
+function Get-BarExe([string]$Dir) {
+    foreach ($name in 'nerdium.exe', 'waku.exe') {
+        $p = Join-Path $Dir $name
+        if (Test-Path -LiteralPath $p) { return $p }
+    }
+    return $null
+}
+
 function Expand-Package([string]$ZipPath) {
     $into = Join-Path $work 'pkg'
     New-Item -ItemType Directory -Force $into | Out-Null
     & $tar -xf $ZipPath -C $into
     if ($LASTEXITCODE -ne 0) { throw "Could not unpack $ZipPath" }
-    $exe = Get-ChildItem -LiteralPath $into -Recurse -Filter waku.exe | Select-Object -First 1
-    if (-not $exe) { throw "$ZipPath is not a Nerdium package (no waku.exe)." }
+    $exe = Get-ChildItem -LiteralPath $into -Recurse -Include nerdium.exe, waku.exe | Select-Object -First 1
+    if (-not $exe) { throw "$ZipPath is not a Nerdium package (no nerdium.exe)." }
     return $exe.DirectoryName
 }
 
@@ -103,12 +112,12 @@ try {
     $source = $null
     if ($Package) {
         $source = if ((Get-Item $Package).PSIsContainer) { (Resolve-Path $Package).Path } else { Expand-Package (Resolve-Path $Package).Path }
-    } elseif (-not $Update -and $PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'waku.exe'))) {
+    } elseif (-not $Update -and $PSScriptRoot -and (Get-BarExe $PSScriptRoot)) {
         $source = $PSScriptRoot
     } else {
         $source = Get-ReleasePackage
     }
-    if (-not (Test-Path (Join-Path $source 'waku.exe'))) { throw "No waku.exe in $source" }
+    if (-not (Get-BarExe $source)) { throw "No nerdium.exe in $source" }
     $version = if (Test-Path (Join-Path $source 'VERSION')) { ([IO.File]::ReadAllText((Join-Path $source 'VERSION'))).Trim() } else { 'dev' }
 
     # An update that downloaded a release hands over to that release's own installer, so what a
@@ -125,22 +134,23 @@ try {
     }
 
     # 2. Stop a running shell (Nerdium or any waku), so its files can be replaced.
-    $running = @(Get-Process waku -ErrorAction SilentlyContinue)
+    $running = @(Get-Process nerdium, waku -ErrorAction SilentlyContinue)
     if ($running) {
         Step 'Stopping the running shell'
-        # wakuc reports to stderr when it finds no bar for a config home; that is not a failure.
+        # The control client reports to stderr when it finds no bar for a config home; that is not a failure.
         $saved = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
         foreach ($p in $running) {
-            $c = Join-Path (Split-Path -Parent $p.Path) 'wakuc.exe'
-            if (-not (Test-Path $c)) { continue }
+            $dir = Split-Path -Parent $p.Path
+            $c = @((Join-Path $dir 'nerdiumctl.exe'), (Join-Path $dir 'wakuc.exe')) | Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $c) { continue }
             foreach ($home_ in @($ConfigHome, (Join-Path $env:USERPROFILE '.config\nerdows'), $OldConfig)) {
                 & $c --config-home $home_ quit 2>&1 | Out-Null
             }
         }
         $ErrorActionPreference = $saved
         Start-Sleep -Seconds 2
-        Get-Process waku, wakukeys -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        Get-Process nerdium, nerdium-keys, waku, wakukeys -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     }
 
     if (-not (Test-VcRuntime)) {
@@ -181,6 +191,12 @@ try {
     New-Item -ItemType Directory -Force $Dest | Out-Null
     robocopy $source $Dest /MIR /NFL /NDL /NJH /NJS /NP /XF vc_redist.x64.exe | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Copying the files failed (robocopy $LASTEXITCODE)." }
+    # Since 0.5.0 the bar is nerdium.exe. The package's waku.exe is a copy only for the installers
+    # of 0.4.9 and before, so it is not kept.
+    if (Test-Path (Join-Path $Dest 'nerdium.exe')) {
+        Remove-Item -LiteralPath (Join-Path $Dest 'waku.exe') -Force -ErrorAction SilentlyContinue
+    }
+    $bar = Get-BarExe $Dest
 
     # 4. Environment, for this process and your account.
     Set-UserPathFirst @($Dest, (Join-Path $Dest 'bin'))
@@ -239,10 +255,10 @@ try {
     # 6. Shortcuts.
     $programs = [Environment]::GetFolderPath('Programs')
     # --supervise: the bar is started again if it crashes (see nerdium.ps1 Start-Nerdium).
-    New-Shortcut (Join-Path $programs 'Nerdium.lnk') (Join-Path $Dest 'waku.exe') '--supervise'
+    New-Shortcut (Join-Path $programs 'Nerdium.lnk') $bar '--supervise'
     $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'Nerdium.lnk'
     if ($legacyAutostart -or (-not $NoAutostart -and (-not $Update -or (Test-Path $startup)))) {
-        New-Shortcut $startup (Join-Path $Dest 'waku.exe') '--supervise'
+        New-Shortcut $startup $bar '--supervise'
     }
 
     # 7. Start.

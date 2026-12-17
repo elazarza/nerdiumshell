@@ -356,11 +356,18 @@ function Get-Wallpapers([string]$Dir) {
     return $out
 }
 
-function Test-WakuRunning { return [bool](Get-Process waku -ErrorAction SilentlyContinue) }
+function Test-WakuRunning { return [bool](Get-Process nerdium, waku -ErrorAction SilentlyContinue) }
 
-# wakuc for this config home. Its stderr ("no bar is running") is not fatal; the exit code tells.
+# The control client (nerdiumctl.exe in Nerdium, wakuc.exe in the engine) for this config home. Its
+# stderr ("no bar is running") is not fatal; the exit code tells.
 function Invoke-Wakuc([string[]]$WakucArgs) {
-    $exe = if ($env:NERDIUM_HOME -and (Test-Path (Join-Path $env:NERDIUM_HOME 'wakuc.exe'))) { Join-Path $env:NERDIUM_HOME 'wakuc.exe' } else { 'wakuc' }
+    $exe = 'wakuc'
+    if ($env:NERDIUM_HOME) {
+        foreach ($name in 'nerdiumctl.exe', 'wakuc.exe') {
+            $p = Join-Path $env:NERDIUM_HOME $name
+            if (Test-Path $p) { $exe = $p; break }
+        }
+    }
     $saved = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try { & $exe --config-home $ConfigHome @WakucArgs 2>&1 | Out-Null; return $LASTEXITCODE }

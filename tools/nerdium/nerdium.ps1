@@ -3,8 +3,9 @@
     nerdium: start, stop and manage Nerdium (NerdiumShell), the Windows desktop shell.
 
 .DESCRIPTION
-    Nerdium is a Windows desktop shell that runs Omarchy themes. Its engine is waku (waku.exe,
-    wakuc.exe); this command is the front door to it.
+    Nerdium is a Windows desktop shell that runs Omarchy themes. Its engine is waku, shipped under
+    Nerdium's names (nerdium.exe the bar, nerdiumctl.exe its control client, nerdium-keys.exe the
+    key daemon); this command is the front door to it.
 
     Install layout: %LOCALAPPDATA%\Programs\Nerdium ($env:NERDIUM_HOME): the engine, bin\ (this
     script, waku-theme), themes\ (the theme library), templates\ and examples\. The config home is
@@ -36,11 +37,15 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $Home_ = if ($env:NERDIUM_HOME) { $env:NERDIUM_HOME } else { Split-Path -Parent $PSScriptRoot }
-$Waku = Join-Path $Home_ 'waku.exe'
-$Wakuc = Join-Path $Home_ 'wakuc.exe'
+# The bar and its control client: nerdium.exe and nerdiumctl.exe since 0.5.0; a development folder
+# (dist\waku) has the engine's names, waku.exe and wakuc.exe.
+$Waku = Join-Path $Home_ 'nerdium.exe'
+if (-not (Test-Path $Waku) -and (Test-Path (Join-Path $Home_ 'waku.exe'))) { $Waku = Join-Path $Home_ 'waku.exe' }
+$Wakuc = Join-Path $Home_ 'nerdiumctl.exe'
+if (-not (Test-Path $Wakuc) -and (Test-Path (Join-Path $Home_ 'wakuc.exe'))) { $Wakuc = Join-Path $Home_ 'wakuc.exe' }
 $ThemeTool = Join-Path $PSScriptRoot 'waku-theme.ps1'
 $ConfigHome = if ($env:WAKU_CONFIG_HOME) { $env:WAKU_CONFIG_HOME } else { Join-Path $env:USERPROFILE '.config\nerdium' }
-# waku.exe and wakuc.exe started from here use this config home, whatever the calling shell has.
+# The bar and nerdiumctl.exe started from here use this config home, whatever the calling shell has.
 $env:WAKU_CONFIG_HOME = $ConfigHome
 $StartupLink = Join-Path ([Environment]::GetFolderPath('Startup')) 'Nerdium.lnk'
 $Repo = 'elazarza/nerdiumshell'
@@ -51,15 +56,16 @@ $UpdateTried = Join-Path $StateDir 'update-tried.txt'
 
 # The bar (not the live wallpapers' own process, which runs with nerdium\desktop as its config home).
 function Test-Running {
-    return [bool](Get-CimInstance Win32_Process -Filter "Name='waku.exe'" -ErrorAction SilentlyContinue |
-                  Where-Object { $_.ExecutablePath -eq $Waku -and $_.CommandLine -notmatch 'nerdium\\desktop' })
+    return [bool](Get-CimInstance Win32_Process -Filter "Name='nerdium.exe' OR Name='waku.exe'" -ErrorAction SilentlyContinue |
+                  Where-Object { $_.ExecutablePath -and (Split-Path -Parent $_.ExecutablePath) -eq $Home_ -and
+                                 $_.CommandLine -notmatch 'nerdium\\desktop' })
 }
 
 function Start-Nerdium {
     if (Test-Running) { Write-Host 'Nerdium is already running.'; return }
-    if (-not (Test-Path $Waku)) { throw "waku.exe not found in $Home_. Reinstall Nerdium." }
+    if (-not (Test-Path $Waku)) { throw "nerdium.exe not found in $Home_. Reinstall Nerdium." }
     $env:WAKU_CONFIG_HOME = $ConfigHome
-    # --supervise: a watchdog waku.exe starts the bar and starts it again if it crashes (after three
+    # --supervise: a watchdog nerdium.exe starts the bar and starts it again if it crashes (after three
     # crashes in two minutes it gives the Windows taskbar back). Exits: %LOCALAPPDATA%\waku\supervisor.log.
     Start-Process -FilePath $Waku -ArgumentList '--supervise' -WorkingDirectory $Home_
     for ($i = 0; $i -lt 20 -and -not (Test-Running); $i++) { Start-Sleep -Milliseconds 250 }
@@ -109,7 +115,7 @@ function Check([string]$Name, [bool]$Pass, [string]$Fix) {
 
 function Invoke-Doctor {
     Write-Host "Nerdium $(Get-Version) in $Home_"
-    Check 'engine installed (waku.exe)' (Test-Path $Waku) 'reinstall Nerdium'
+    Check 'engine installed (nerdium.exe)' (Test-Path $Waku) 'reinstall Nerdium'
     Check 'theme library (themes\sources.json)' (Test-Path (Join-Path $Home_ 'themes\sources.json')) 'reinstall Nerdium'
     Check "config home ($ConfigHome) has shell.qml" (Test-Path (Join-Path $ConfigHome 'shell.qml')) 'nerdium reset-config'
     Check 'a theme is active' (Test-Path (Join-Path $ConfigHome 'themes\.current')) 'nerdium theme install abstract-black'

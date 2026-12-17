@@ -1,7 +1,13 @@
 cmake_minimum_required(VERSION 3.25)
 
 # The release workflow passes -DWAKU_VERSION=<tag version>; the default is for local builds.
-set(WAKU_VERSION "0.1.0" CACHE STRING "Product version, major.minor.patch")
+# A tag build (nerdium-release.yml, on a v*.*.* tag) gets its version from GITHUB_REF_NAME, which
+# GitHub Actions sets to the tag; it goes into the programs' version resources.
+set(_waku_default_version "0.1.0")
+if(DEFINED ENV{GITHUB_REF_NAME} AND "$ENV{GITHUB_REF_NAME}" MATCHES "^v([0-9]+\\.[0-9]+\\.[0-9]+)$")
+  set(_waku_default_version "${CMAKE_MATCH_1}")
+endif()
+set(WAKU_VERSION "${_waku_default_version}" CACHE STRING "Product version, major.minor.patch")
 project(waku VERSION ${WAKU_VERSION} LANGUAGES CXX)
 
 if(NOT MSVC)
@@ -42,6 +48,7 @@ find_package(GTest CONFIG REQUIRED)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(waku_options)   # waku_options: flags for our own targets
 include(waku_feature)   # waku_feature(), waku_contribute()
+include(nerdium_version) # nerdium_version_resource(): Task Manager names and the icon
 
 # Targets: see docs/architecture.md. src/CMakeLists.txt adds every unit; the QML modules are
 # assembled from their contributions (src/modules/qml_modules.cmake).

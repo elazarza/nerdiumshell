@@ -270,7 +270,7 @@ Nerdium brings in the features of [WallRotate](https://github.com/elazarza/wallr
 - **Menu**: *Appearance > Background Rotation* has all of it; from the command line,
   `nerdium background next | previous | screen <n> | show | folder <path>|pick|theme`.
 
-Live wallpapers run in a process of their own (`waku.exe` with `nerdium\desktop` as its config),
+Live wallpapers run in a process of their own (`nerdium.exe` with `nerdium\desktop` as its config),
 started only while they are on. Running WallRotate at the same time would fight over the wallpaper:
 quit it (`wallrotate --quit`) when Nerdium takes over.
 
@@ -328,7 +328,8 @@ what cannot: [docs/shells.md](docs/shells.md). Ready-made ports:
 | `nerdium update` | install the latest release if it is newer (`update force` reinstalls it) |
 | `nerdium uninstall` | remove Nerdium (`-RemoveConfig` also deletes your config) |
 
-The engine's own commands (`wakuc tile ...`, `wakuc desktop ...`, `wakuc wallpaper ...`) work too:
+The engine's own commands work too, through `nerdiumctl` (`nerdiumctl tile ...`,
+`nerdiumctl desktop ...`, `nerdiumctl wallpaper ...`); the engine docs call it `wakuc`:
 [src/app/README.md](src/app/README.md).
 
 ## Update and uninstall
@@ -385,8 +386,10 @@ Build from source with Visual Studio 2022 (C++ workload), Qt 6.12 and vcpkg:
 [docs/nerdium/development.md](docs/nerdium/development.md). Contributor rules: [AGENTS.md](AGENTS.md).
 How Nerdium stays in step with waku and Quickshell: [docs/nerdium/upstream.md](docs/nerdium/upstream.md).
 
-Under the hood the engine keeps waku's names (`waku.exe`, `wakuc.exe`, `import waku`), so upstream
-waku changes merge cleanly every day; `nerdium` is the front door.
+In the source the engine keeps waku's names (`waku.exe`, `wakuc.exe`, `wakukeys.exe`,
+`import waku`), so upstream waku changes merge cleanly every day. The package ships the programs as
+`nerdium.exe`, `nerdiumctl.exe` and `nerdium-keys.exe`, and Task Manager lists them as Nerdium;
+`nerdium` is the front door.
 
 ## Credits and licences
 

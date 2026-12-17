@@ -13,7 +13,7 @@ import Quickshell.Io
 //     Nerdium.Shell {}
 //
 // Opening the menu: the NerdiumShell button in the control center, a right click on Start,
-// Win+Alt+Space (settings.menu.hotkey), or `wakuc call nerdium menu`.
+// Win+Alt+Space (settings.menu.hotkey), or `nerdiumctl call nerdium menu`.
 ShellRoot {
     id: shell
 
@@ -171,9 +171,9 @@ ShellRoot {
 
     function syncDesktopLayer() {
         if (shell.desktopLayerWanted)
-            S.Shell.start(shell.home + "\\waku.exe", ["--config-home", shell.desktopHome, "--keep-taskbar", "--no-app-bar", "--no-tray", "--no-keys", "--no-tiling", "--supervise"]);
+            S.Shell.start(shell.home + "\\nerdium.exe", ["--config-home", shell.desktopHome, "--keep-taskbar", "--no-app-bar", "--no-tray", "--no-keys", "--no-tiling", "--supervise"]);
         else
-            S.Shell.start(shell.home + "\\wakuc.exe", ["--config-home", shell.desktopHome, "quit"]);
+            S.Shell.start(shell.home + "\\nerdiumctl.exe", ["--config-home", shell.desktopHome, "quit"]);
     }
     onDesktopLayerWantedChanged: desktopTimer.restart()
 
@@ -232,7 +232,7 @@ ShellRoot {
         onTriggered: shell.tool.nerdium(["update", "auto"])
     }
 
-    // ---------------------------------------------------------------- keyboard and wakuc
+    // ---------------------------------------------------------------- keyboard and nerdiumctl
 
     GlobalShortcut {
         name: "nerdium-menu"

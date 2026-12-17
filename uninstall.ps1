@@ -13,14 +13,15 @@ $ErrorActionPreference = 'Stop'
 $Dest = if ($env:NERDIUM_HOME) { $env:NERDIUM_HOME } else { Join-Path $env:LOCALAPPDATA 'Programs\Nerdium' }
 $ConfigHome = Join-Path $env:USERPROFILE '.config\nerdium'
 
-$wakuc = Join-Path $Dest 'wakuc.exe'
+$wakuc = Join-Path $Dest 'nerdiumctl.exe'
+if (-not (Test-Path $wakuc)) { $wakuc = Join-Path $Dest 'wakuc.exe' }
 if (Test-Path $wakuc) {
     $ErrorActionPreference = 'Continue'   # "no bar is running" on stderr is not a failure
     & $wakuc --config-home $ConfigHome quit 2>&1 | Out-Null
     $ErrorActionPreference = 'Stop'
     Start-Sleep -Seconds 2
 }
-Get-Process waku, wakukeys -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Dest*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+Get-Process nerdium, nerdium-keys, waku, wakukeys -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Dest*" } | Stop-Process -Force -ErrorAction SilentlyContinue
 
 Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Programs')) 'Nerdium.lnk') -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Startup')) 'Nerdium.lnk') -ErrorAction SilentlyContinue

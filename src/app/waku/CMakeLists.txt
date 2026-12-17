@@ -4,6 +4,8 @@
 waku_contribute(WIDGETS_QML_FILES SafeShell.qml DefaultShell.qml)
 
 qt_add_executable(waku WIN32 main.cpp quickshell_glue.h supervisor.h)
+# Shipped as nerdium.exe (tools/nerdium/package.ps1); Task Manager lists it as Nerdium.
+nerdium_version_resource(waku "Nerdium" nerdium)
 # The static QML plugins of the modules are linked so that `import waku` and `import Quickshell`
 # (and every Quickshell.* module, through waku_quickshell_modules) resolve.
 target_link_libraries(waku PRIVATE

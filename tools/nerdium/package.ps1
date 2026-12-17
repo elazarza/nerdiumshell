@@ -4,7 +4,10 @@
 
 .DESCRIPTION
     Layout of the package (and of the install, %LOCALAPPDATA%\Programs\Nerdium):
-      waku.exe, wakuc.exe, wakukeys.exe, Qt runtime, modules\   the engine (dist\waku)
+      nerdium.exe, nerdiumctl.exe, nerdium-keys.exe, Qt runtime, modules\   the engine, from
+                  dist\waku: its waku.exe, wakuc.exe and wakukeys.exe under Nerdium's names
+      waku.exe    a copy of nerdium.exe for one release, so the installers of 0.4.9 and before
+                  (which check for waku.exe) accept the package; install.ps1 does not keep it
       bin\        nerdium.ps1/.cmd, waku-theme.ps1/.cmd
       themes\     sources.json, nerdium\, bundled\, config-only\, CREDITS.md, README.md
       examples\nerdium\   the default bar
@@ -28,6 +31,14 @@ if (-not (Test-Path (Join-Path $Dist 'waku.exe'))) { throw "No waku.exe in ${Dis
 if (Test-Path -LiteralPath $Out) { Remove-Item -LiteralPath $Out -Recurse -Force }
 New-Item -ItemType Directory -Force $Out | Out-Null
 Copy-Item -Recurse -Force (Join-Path $Dist '*') $Out
+# The engine's programs under Nerdium's names (their version resources say Nerdium too, which is
+# what Task Manager shows): the bar, the console client and the key daemon.
+Rename-Item (Join-Path $Out 'waku.exe') 'nerdium.exe'
+Rename-Item (Join-Path $Out 'wakuc.exe') 'nerdiumctl.exe'
+Rename-Item (Join-Path $Out 'wakukeys.exe') 'nerdium-keys.exe'
+# Updates from 0.4.9 and before run the old installer first, which looks for waku.exe before it
+# hands over to this package's install.ps1. Drop this copy once those versions are gone.
+Copy-Item (Join-Path $Out 'nerdium.exe') (Join-Path $Out 'waku.exe')
 
 $bin = New-Item -ItemType Directory -Force (Join-Path $Out 'bin')
 Copy-Item (Join-Path $root 'tools\nerdium\nerdium.ps1') $bin
