@@ -40,8 +40,33 @@ Item {
         light.requestPaint();
     }
 
-    onWidthChanged: repaint()
-    onHeightChanged: repaint()
+    // The size both layers are painted at. While the item is resizing (the dock grows with its
+    // magnified icons, frame by frame) the last paint is stretched to fit, and the layers are
+    // painted again once the size has rested: a JavaScript repaint on every frame of that
+    // animation kept the shell's thread so busy that clicks on the dock's icons were lost.
+    property real paintWidth: 0
+    property real paintHeight: 0
+    function resized() {
+        if (paintWidth <= 0 || paintHeight <= 0) {
+            paintWidth = width;
+            paintHeight = height;
+            repaint();
+        } else {
+            settle.restart();
+        }
+    }
+    Timer {
+        id: settle
+        interval: 160
+        onTriggered: {
+            glass.paintWidth = glass.width;
+            glass.paintHeight = glass.height;
+            glass.repaint();
+        }
+    }
+
+    onWidthChanged: resized()
+    onHeightChanged: resized()
     onRadiusChanged: repaint()
     Connections {
         target: glass.material
@@ -112,11 +137,12 @@ Item {
     Canvas {
         id: base
         anchors.fill: parent
+        canvasSize: Qt.size(Math.max(1, glass.paintWidth), Math.max(1, glass.paintHeight))
 
         onPaint: {
             const ctx = base.getContext("2d");
             const m = glass.material;
-            const w = base.width, h = base.height;
+            const w = glass.paintWidth, h = glass.paintHeight;
             ctx.reset();
             if (w < 2 || h < 2)
                 return;
@@ -244,13 +270,14 @@ Item {
     Canvas {
         id: light
         anchors.fill: parent
+        canvasSize: Qt.size(Math.max(1, glass.paintWidth), Math.max(1, glass.paintHeight))
         visible: false
         layer.enabled: true
 
         onPaint: {
             const ctx = light.getContext("2d");
             const m = glass.material;
-            const w = light.width, h = light.height;
+            const w = glass.paintWidth, h = glass.paintHeight;
             ctx.reset();
             if (w < 2 || h < 2)
                 return;
