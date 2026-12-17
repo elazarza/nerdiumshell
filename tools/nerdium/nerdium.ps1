@@ -37,7 +37,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $Home_ = if ($env:NERDIUM_HOME) { $env:NERDIUM_HOME } else { Split-Path -Parent $PSScriptRoot }
-# The bar and its control client: nerdium.exe and nerdiumctl.exe since 0.5.0; a development folder
+# The bar and its control client: nerdium.exe and nerdiumctl.exe since 0.4.10; a development folder
 # (dist\waku) has the engine's names, waku.exe and wakuc.exe.
 $Waku = Join-Path $Home_ 'nerdium.exe'
 if (-not (Test-Path $Waku) -and (Test-Path (Join-Path $Home_ 'waku.exe'))) { $Waku = Join-Path $Home_ 'waku.exe' }

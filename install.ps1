@@ -46,7 +46,7 @@ $work = Join-Path ([IO.Path]::GetTempPath()) ("nerdium-install-" + [Guid]::NewGu
 
 function Step([string]$Text) { Write-Host "==> $Text" -ForegroundColor Cyan }
 
-# The bar's program in a package or install folder: nerdium.exe since 0.5.0, waku.exe before.
+# The bar's program in a package or install folder: nerdium.exe since 0.4.10, waku.exe before.
 function Get-BarExe([string]$Dir) {
     foreach ($name in 'nerdium.exe', 'waku.exe') {
         $p = Join-Path $Dir $name
@@ -191,7 +191,7 @@ try {
     New-Item -ItemType Directory -Force $Dest | Out-Null
     robocopy $source $Dest /MIR /NFL /NDL /NJH /NJS /NP /XF vc_redist.x64.exe | Out-Null
     if ($LASTEXITCODE -ge 8) { throw "Copying the files failed (robocopy $LASTEXITCODE)." }
-    # Since 0.5.0 the bar is nerdium.exe. The package's waku.exe is a copy only for the installers
+    # Since 0.4.10 the bar is nerdium.exe. The package's waku.exe is a copy only for the installers
     # of 0.4.9 and before, so it is not kept.
     if (Test-Path (Join-Path $Dest 'nerdium.exe')) {
         Remove-Item -LiteralPath (Join-Path $Dest 'waku.exe') -Force -ErrorAction SilentlyContinue
