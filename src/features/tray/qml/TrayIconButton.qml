@@ -97,7 +97,7 @@ Item {
 
     Timer {
         id: settle
-        interval: Qt.styleHints.mouseDoubleClickInterval + 50
+        interval: Application.styleHints.mouseDoubleClickInterval + 50
         onTriggered: root.activated()
     }
 

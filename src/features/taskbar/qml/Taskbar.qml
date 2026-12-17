@@ -447,7 +447,8 @@ Item {
 
                     readonly property var picker: pickerLoader.item
                     readonly property bool pickerOpen: picker !== null && picker.visible
-                    readonly property bool menuOpen: menuLoader.item !== null && menuLoader.item.visible
+                    readonly property var menuWindow: menuLoader.item
+                    readonly property bool menuOpen: menuWindow !== null && menuWindow.visible
                     // The cursor (or a drag) on the button or on its preview: the preview stays while it is.
                     readonly property bool previewHot: hover.hovered || drop.containsDrag || (picker !== null && (picker.hovered || picker.dragCards > 0))
 
