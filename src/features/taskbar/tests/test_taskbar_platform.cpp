@@ -539,7 +539,7 @@ TEST(TaskbarPinStore, SavesLoadsAndSignalsEveryChange) {
   EXPECT_FALSE(reloaded.contains(QStringLiteral("a")));
 }
 
-TEST(TaskbarPinStore, AnUnreadableFileMeansNothingIsPinned) {
+TEST(TaskbarPinStore, ACorruptFileIsKeptAsideAndThePinsStartEmpty) {
   QTemporaryDir dir;
   const QString file = dir.filePath(QStringLiteral("taskbar_pinned.json"));
   QFile broken(file);
@@ -550,6 +550,49 @@ TEST(TaskbarPinStore, AnUnreadableFileMeansNothingIsPinned) {
   store.load();
   EXPECT_TRUE(store.isEmpty());
   EXPECT_TRUE(store.order().isEmpty());
+  EXPECT_FALSE(store.unreadable());
+  QFile bad(file + QStringLiteral(".bad"));
+  ASSERT_TRUE(bad.open(QIODevice::ReadOnly));
+  EXPECT_EQ(bad.readAll(), QByteArray("{not json"));
+  // The dock is not locked by a broken file: a new pin is saved.
+  store.pin(QStringLiteral("a"), QJsonObject{{"title", "A"}});
+  PinStore reloaded(file);
+  reloaded.load();
+  EXPECT_EQ(reloaded.order(), (QStringList{"a"}));
+}
+
+TEST(TaskbarPinStore, AFileHeldByAnotherProgramIsNotOverwrittenAndIsReadOnceFree) {
+  QTemporaryDir dir;
+  const QString file = dir.filePath(QStringLiteral("taskbar_pinned.json"));
+  {
+    PinStore writer(file);
+    writer.load();
+    writer.pin(QStringLiteral("a"), QJsonObject{{"title", "A"}});
+    writer.pin(QStringLiteral("b"), QJsonObject{{"title", "B"}});
+  }
+  // Another program (a scan at sign-in) holds the file with no sharing.
+  HANDLE held =
+      CreateFileW(reinterpret_cast<const wchar_t*>(QDir::toNativeSeparators(file).utf16()),
+                  GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+  ASSERT_NE(held, INVALID_HANDLE_VALUE);
+  PinStore store(file);
+  store.load();
+  EXPECT_TRUE(store.unreadable());
+  EXPECT_TRUE(store.isEmpty());
+  QSignalSpy spy(&store, &PinStore::pinnedAppsChanged);
+  // A pin made meanwhile must not replace the pins in the file.
+  store.pin(QStringLiteral("c"), QJsonObject{{"title", "C"}});
+  EXPECT_EQ(spy.count(), 0);
+  CloseHandle(held);
+
+  PinStore check(file);
+  check.load();
+  EXPECT_EQ(check.order(), (QStringList{"a", "b"}));
+  store.load();
+  EXPECT_FALSE(store.unreadable());
+  EXPECT_EQ(store.order(), (QStringList{"a", "b"}));
+  store.pin(QStringLiteral("c"), QJsonObject{{"title", "C"}});
+  EXPECT_EQ(store.order(), (QStringList{"a", "b", "c"}));
 }
 
 TEST(TaskbarPinIds, UniqueIdsSplitIntoTypeValueAndArguments) {

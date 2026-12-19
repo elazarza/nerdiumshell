@@ -23,9 +23,14 @@ class PinStore : public QObject {
   const QString& filePath() const { return filePath_; }
 
   // Re-reads the file when it changed since the last load or save (PinManager's mtime cache). A
-  // missing or unreadable file means no pinned apps.
+  // missing file means no pinned apps. A file that exists but cannot be opened (held by another
+  // program, such as a virus scan at sign-in) leaves the store unreadable(): the next load tries
+  // again, and nothing is written over the file until it has been read, so a pin made meanwhile
+  // cannot replace every other pin. A file that opens but is not valid JSON is kept beside it as
+  // taskbar_pinned.json.bad and the pins start empty.
   void load();
   void save();
+  bool unreadable() const { return unreadable_; }
 
   bool contains(const QString& uniqueId) const { return apps_.count(uniqueId) != 0; }
   const QStringList& order() const { return order_; }
@@ -52,6 +57,7 @@ class PinStore : public QObject {
   std::map<QString, QJsonObject> apps_;
   QStringList order_;
   qint64 stamp_ = -1;
+  bool unreadable_ = false;
 };
 
 }  // namespace waku::taskbar

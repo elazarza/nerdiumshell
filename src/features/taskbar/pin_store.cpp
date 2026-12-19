@@ -27,18 +27,39 @@ qint64 PinStore::fileStamp() const {
 
 void PinStore::load() {
   const qint64 stamp = fileStamp();
-  if (stamp == stamp_ && stamp_ != -1) return;
+  if (stamp == stamp_ && stamp_ != -1 && !unreadable_) return;
+  if (stamp < 0) {
+    apps_.clear();
+    order_.clear();
+    stamp_ = -1;
+    unreadable_ = false;
+    return;
+  }
+
+  QFile file(filePath_);
+  if (!file.open(QIODevice::ReadOnly)) {
+    // Held by another program: keep what was loaded before and try again on the next load.
+    if (!unreadable_) {
+      qWarning().noquote() << "Taskbar: cannot read pinned apps yet:" << file.errorString();
+    }
+    unreadable_ = true;
+    stamp_ = -1;
+    return;
+  }
+  const QByteArray bytes = file.readAll();
+  file.close();
   apps_.clear();
   order_.clear();
   stamp_ = stamp;
-  if (stamp < 0) return;
-
-  QFile file(filePath_);
-  if (!file.open(QIODevice::ReadOnly)) return;
+  unreadable_ = false;
   QJsonParseError error;
-  const QJsonDocument document = QJsonDocument::fromJson(file.readAll(), &error);
+  const QJsonDocument document = QJsonDocument::fromJson(bytes, &error);
   if (error.error != QJsonParseError::NoError || !document.isObject()) {
-    qDebug().noquote() << "Taskbar: could not load pinned apps:" << error.errorString();
+    const QString bad = filePath_ + QStringLiteral(".bad");
+    QFile::remove(bad);
+    QFile::copy(filePath_, bad);
+    qWarning().noquote() << "Taskbar: could not load pinned apps (" << error.errorString()
+                         << "); the file is kept as" << bad;
     return;
   }
   const QJsonObject root = document.object();
@@ -50,6 +71,10 @@ void PinStore::load() {
 }
 
 void PinStore::save() {
+  if (unreadable_) {
+    qWarning().noquote() << "Taskbar: pinned apps not saved, the file could not be read yet";
+    return;
+  }
   QJsonObject apps;
   for (const auto& [id, metadata] : apps_) apps[id] = metadata;
   QJsonArray order;
@@ -72,6 +97,10 @@ QString PinStore::text(const QString& uniqueId, const char* key) const {
 }
 
 void PinStore::pin(const QString& uniqueId, const QJsonObject& metadata, int position) {
+  if (unreadable_) {
+    qWarning().noquote() << "Taskbar: cannot pin yet, the pinned apps file could not be read";
+    return;
+  }
   apps_[uniqueId] = metadata;
   if (order_.contains(uniqueId)) {
     // Already in the order: move it to the requested position.
@@ -89,7 +118,7 @@ void PinStore::pin(const QString& uniqueId, const QJsonObject& metadata, int pos
 }
 
 bool PinStore::unpin(const QString& uniqueId) {
-  if (!contains(uniqueId)) return false;
+  if (unreadable_ || !contains(uniqueId)) return false;
   apps_.erase(uniqueId);
   order_.removeAll(uniqueId);
   save();
@@ -98,7 +127,7 @@ bool PinStore::unpin(const QString& uniqueId) {
 }
 
 void PinStore::updateOrder(const QStringList& newOrder) {
-  if (newOrder == order_) return;
+  if (unreadable_ || newOrder == order_) return;
   order_ = newOrder;
   save();
   emit pinnedAppsChanged(QStringLiteral("reorder"), QString());

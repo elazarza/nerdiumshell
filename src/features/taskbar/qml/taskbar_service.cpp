@@ -93,6 +93,20 @@ void TaskbarService::init(Deps deps) {
   pinStore_ = new waku::taskbar::PinStore(
       deps.pinFile.isEmpty() ? waku::taskbar::PinStore::defaultFile() : deps.pinFile, this);
   pinStore_->load();
+  // A pin file that another program holds at sign-in: read it again shortly, so the pinned apps
+  // appear (a minute at most; any pin action also retries).
+  if (pinStore_->unreadable()) {
+    auto* retry = new QTimer(this);
+    retry->setInterval(1000);
+    connect(retry, &QTimer::timeout, this, [this, retry, tries = 0]() mutable {
+      pinStore_->load();
+      if (!pinStore_->unreadable() || ++tries >= 60) {
+        retry->deleteLater();
+        scheduleChanged();
+      }
+    });
+    retry->start();
+  }
   icons_ = new waku::taskbar::TaskbarIcons(system_, deps.asyncIcons, this);
   connect(icons_, &waku::taskbar::TaskbarIcons::iconsChanged, this,
           [this] { guarded("icons", [&] { onIconsChanged(); }); });

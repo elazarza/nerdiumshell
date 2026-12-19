@@ -320,6 +320,12 @@ class Win32PinSupport final : public PinSupport {
     const kernel::ComScope com(kernel::ComApartment::MultiThreaded);
     if (parts.type == QLatin1String("aumid")) {
       if (IconBitmap logo = packageLogo(parts.value, size); !logo.isNull()) return logo;
+      // A desktop app with an AUMID (Chrome, Steam): its shortcut first. shell:AppsFolder is
+      // filled in by Explorer after sign-in, and until then it gives no icon for such apps.
+      if (!metadata.shortcutPath.isEmpty() && QFileInfo(metadata.shortcutPath).isFile()) {
+        if (IconBitmap icon = shortcutIcon(metadata.shortcutPath, size); !icon.isNull())
+          return icon;
+      }
       return shellItemIcon(QStringLiteral("shell:AppsFolder\\") + parts.value, size);
     }
     if (!metadata.shortcutPath.isEmpty() && QFileInfo(metadata.shortcutPath).isFile())
