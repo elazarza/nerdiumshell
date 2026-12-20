@@ -98,6 +98,15 @@ bool isDesktopWindow(HWND hwnd) {
   return false;
 }
 
+// Overlays drawn over everything that never take focus or let input through, such as the
+// full-screen transparent window the NVIDIA app's in-game overlay keeps open at all times. They
+// hide nothing; counting them as covering paused the live wallpaper for good.
+bool isOverlayWindow(HWND hwnd) {
+  const LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+  if (ex & WS_EX_TRANSPARENT) return true;
+  return (ex & WS_EX_LAYERED) && (ex & WS_EX_NOACTIVATE);
+}
+
 struct CoverScan {
   QRect area;
   DWORD ownPid = 0;
@@ -106,7 +115,8 @@ struct CoverScan {
 
 BOOL CALLBACK scanCover(HWND hwnd, LPARAM param) {
   auto& scan = *reinterpret_cast<CoverScan*>(param);
-  if (!IsWindowVisible(hwnd) || IsIconic(hwnd) || isDesktopWindow(hwnd)) return TRUE;
+  if (!IsWindowVisible(hwnd) || IsIconic(hwnd) || isDesktopWindow(hwnd) || isOverlayWindow(hwnd))
+    return TRUE;
   DWORD pid = 0;
   GetWindowThreadProcessId(hwnd, &pid);
   if (pid == scan.ownPid) return TRUE;  // the bar's own panels and popups never hide the desktop
