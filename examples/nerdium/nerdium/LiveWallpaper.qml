@@ -72,6 +72,35 @@ Scope {
             screenName: root.orderedScreens[win.index].name
             visible: win.kind === "gif" || win.kind === "video"
 
+            // Under the GIF or video: its poster (a picture of the same name beside it), else the
+            // screen's still wallpaper. A video paused before its first frame (a window covered
+            // the screen when it started) or one that cannot be played then shows a picture, not
+            // the window's black.
+            readonly property var stills: {
+                if (win.file === "")
+                    return [];
+                const base = win.file.replace(/\.[^.\\/]+$/, "");
+                const list = [base + ".jpg", base + ".png", base + ".webp"];
+                if (win.entry && win.entry.still)
+                    list.push(win.entry.still);
+                return list;
+            }
+            property int stillIndex: 0
+            onStillsChanged: win.stillIndex = 0
+
+            Image {
+                anchors.fill: parent
+                source: win.stillIndex < win.stills.length ? "file:///" + win.stills[win.stillIndex].replace(/\\/g, "/") : ""
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                cache: false
+                smooth: true
+                onStatusChanged: {
+                    if (status === Image.Error && win.stillIndex < win.stills.length)
+                        win.stillIndex = win.stillIndex + 1;
+                }
+            }
+
             AnimatedImage {
                 anchors.fill: parent
                 visible: win.kind === "gif"
