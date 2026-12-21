@@ -1,0 +1,20 @@
+{
+    "style": "aurora",
+    "body": [
+        "#0e2338",
+        "#081627",
+        "#040a14"
+    ],
+    "bodyAlpha": 0.8,
+    "aurora": [
+        "#3dffb0",
+        "#2ee6d6",
+        "#7a6bff",
+        "#ff5fd2"
+    ],
+    "frost": "#d6f3ff",
+    "rim": "#8fe9ff",
+    "flow": true,
+    "flowSeconds": 30,
+    "shimmer": "hover"
+}

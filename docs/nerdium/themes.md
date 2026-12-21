@@ -30,7 +30,7 @@ Installed themes live in `%USERPROFILE%\.config\nerdium\themes\<name>`; the acti
 | `backgrounds\` | the wallpaper (first by name) |
 | `backgrounds\animated\` | animated backgrounds (GIFs, videos), each with a still of the same name as its poster: in the Background picker and the rotation's animated mode. Omarchy ignores the folder |
 | `waku\theme.qml` | used as is, if the theme ships one |
-| `nerdium\material.json` | the bar and the floating dock drawn as cut glass ([Aurum Prism](../../themes/nerdium/aurum-prism)) |
+| `nerdium\material.json` | the bar and the floating dock drawn as cut glass ([Aurum Prism](../../themes/nerdium/aurum-prism)) or aurora ice ([Aurora Veil](../../themes/nerdium/aurora-veil)) |
 
 Not carried over: Hyprland's blur, rounding and animations on application windows, and terminal
 configs. Nerdium styles its own bars and popups.
@@ -42,7 +42,7 @@ theme (`fontFamily`, `fontSize`, `radius`, `pillHeight`, `accent`, ...).
 
 ## The library and its licences
 
-Themes made for Nerdium live in `themes\nerdium\` and ship whole (Aurum Prism). The community
+Themes made for Nerdium live in `themes\nerdium\` and ship whole (Aurum Prism, Aurora Veil). The community
 themes come in three tiers, decided per theme from its licence files: **bundled** (everything ships), **config +
 fetch** (configuration ships, wallpapers are downloaded from the author) and **from author**
 (nothing ships; the theme is downloaded from the author). The policy, the allowed licences and how

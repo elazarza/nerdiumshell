@@ -1,0 +1,34 @@
+# Aurora Veil: frosted polar glass with the northern lights drifting inside, over an arctic night.
+mode = "dark"
+
+accent = "#3dffb0"
+cursor = "#8fe9ff"
+selection = "#16324a"
+muted = "#7d97ad"
+hyprland_active_border = "rgba(3dffb0ee) rgba(2ee6d6ee) rgba(7a6bffee) 45deg"
+
+background = "#07111d"
+dark_background = "#050c16"
+darker_background = "#03070e"
+lighter_background = "#0f2133"
+
+foreground = "#e4f6ff"
+dark_foreground = "#a9c4d6"
+light_foreground = "#f2fbff"
+bright_foreground = "#ffffff"
+
+red = "#ff6b8b"
+yellow = "#f4e38a"
+orange = "#ffb27a"
+green = "#3dffb0"
+cyan = "#2ee6d6"
+blue = "#6fa8ff"
+magenta = "#ff5fd2"
+brown = "#c9a27a"
+
+bright_red = "#ff97ae"
+bright_yellow = "#fff1b0"
+bright_green = "#8affd0"
+bright_cyan = "#8ff6ec"
+bright_blue = "#a3c6ff"
+bright_magenta = "#ff94e2"

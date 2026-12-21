@@ -15,7 +15,7 @@ Panel {
     required property bool rebuilding
     // The family of the NerdiumShell logo font (its mark is U+E001).
     required property string brandFont
-    // The theme's material: with one, the bar is a slab of it (PrismGlass) instead of a flat colour.
+    // The theme's material: with one, the bar is a slab of it (PrismGlass or AuroraGlass) instead of a flat colour.
     required property Material material
     readonly property bool glass: material.active && conf.style !== "clear"
 
@@ -39,19 +39,30 @@ Panel {
     background: bar.glass || conf.style === "clear" ? "transparent" : conf.style === "opaque" ? Qt.alpha(Theme.surface, 1) : Theme.surface
 
     content: Item {
-        // The light runs across the glass when the cursor comes onto the bar.
+        // The light runs across the glass (the aurora flares) when the cursor comes onto the bar.
         HoverHandler {
-            onHoveredChanged: if (hovered)
-                barGlass.play()
+            onHoveredChanged: if (hovered) {
+                barGlass.play();
+                barAurora.play();
+            }
         }
 
         PrismGlass {
             id: barGlass
             anchors.fill: parent
-            visible: bar.glass
+            visible: bar.glass && bar.material.style === "prism"
             material: bar.material
             radius: 0
             shimmerStrength: 0.55
+        }
+
+        AuroraGlass {
+            id: barAurora
+            anchors.fill: parent
+            visible: bar.glass && bar.material.style === "aurora"
+            material: bar.material
+            radius: 0
+            shimmerStrength: 0.78
         }
 
         PanelLayout {

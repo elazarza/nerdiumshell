@@ -20,7 +20,7 @@ Variants {
     required property var settings
     required property var icons
     required property bool rebuilding
-    // The theme's material: with one, the pill is a slab of it (PrismGlass).
+    // The theme's material: with one, the pill is a slab of it (PrismGlass or AuroraGlass).
     required property Material material
 
     signal menuRequested
@@ -205,17 +205,28 @@ Variants {
                 PrismGlass {
                     id: prism
                     anchors.fill: parent
-                    visible: dock.material.active
+                    visible: dock.material.style === "prism"
                     material: dock.material
                     radius: pill.radius
                 }
 
-                // The light runs across the glass when the cursor comes onto the dock.
+                AuroraGlass {
+                    id: aurora
+                    anchors.fill: parent
+                    visible: dock.material.style === "aurora"
+                    material: dock.material
+                    radius: pill.radius
+                }
+
+                // The light runs across the glass (the aurora flares) when the cursor comes onto
+                // the dock.
                 Connections {
                     target: win
                     function onHoveringChanged() {
-                        if (win.hovering)
+                        if (win.hovering) {
                             prism.play();
+                            aurora.play();
+                        }
                     }
                 }
 

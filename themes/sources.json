@@ -14,6 +14,18 @@
       "attribution": "Aurum Prism by the Nerdium authors, MIT."
     },
     {
+      "name": "aurora-veil",
+      "title": "Aurora Veil",
+      "tier": "nerdium",
+      "repo": "elazarza/nerdiumshell",
+      "commit": null,
+      "stars": 0,
+      "configLicense": "MIT",
+      "backgroundsLicense": "MIT",
+      "evidence": "Made for Nerdium in this repository (themes/nerdium/aurora-veil): LICENSE MIT; its wallpapers were generated for it with ChatGPT image generation and the live one rendered from them by tools/theme/aurora-veil-live.py.",
+      "attribution": "Aurora Veil by the Nerdium authors, MIT."
+    },
+    {
       "name": "hermarchy",
       "title": "Hermarchy",
       "tier": "bundled",

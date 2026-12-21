@@ -84,6 +84,15 @@ dock, a band of light sweeps across and breaks into colour at the edge. [Aurum P
   "facets": ["#fff4d1", "#ffd36e", "#f0a92c"], "shimmerEvery": 9 }
 ```
 
+The other material, `"style": "aurora"`, is frosted ice with two veils of aurora drifting through it
+that flare up under the cursor. [Aurora Veil](../../themes/nerdium/aurora-veil) uses it; its README
+lists the keys.
+
+```json
+{ "style": "aurora", "body": ["#0e2338", "#081627", "#040a14"], "bodyAlpha": 0.8,
+  "aurora": ["#3dffb0", "#2ee6d6", "#7a6bff", "#ff5fd2"], "frost": "#d6f3ff", "rim": "#8fe9ff" }
+```
+
 ### A full ThemeSpec
 
 A theme can ship `waku/theme.qml`: a complete Nerdium `ThemeSpec` (fonts, radii, islands, fills)

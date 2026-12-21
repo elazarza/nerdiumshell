@@ -33,6 +33,14 @@ wallpaper. [Its page](themes/nerdium/aurum-prism/README.md).
 
 ![The light running across the Aurum Prism dock](docs/screenshots/aurum-prism-dock.gif)
 
+**Aurora Veil**, made for Nerdium (`nerdium theme install aurora-veil`): the northern lights inside
+frosted polar ice. Two veils of aurora drift through the bar and the dock and flare up under the
+cursor, over a live wallpaper of a frozen fjord. [Its page](themes/nerdium/aurora-veil/README.md).
+
+![Aurora Veil](docs/screenshots/aurora-veil.jpg)
+
+![The aurora drifting through the Aurora Veil dock](docs/screenshots/aurora-veil-dock.gif)
+
 | The Nerdium menu | Theme picker |
 | --- | --- |
 | ![The Nerdium menu](docs/screenshots/menu.png) | ![Theme picker](docs/screenshots/theme-picker.jpg) |
@@ -204,8 +212,9 @@ sets the theme's wallpaper and reloads the bar. Your bar layout is never touched
 | **config + fetch** | the theme's configuration (licensed), not its wallpapers | wallpapers are downloaded from the author's repository |
 | **from author** | nothing (the theme has no licence) | the whole theme is downloaded from the author's repository |
 
-Made for Nerdium: **Aurum Prism** (`nerdium theme install aurum-prism`), pictured at the top.
-[Its page](themes/nerdium/aurum-prism/README.md).
+Made for Nerdium, pictured at the top: **Aurum Prism** (`nerdium theme install aurum-prism`,
+[its page](themes/nerdium/aurum-prism/README.md)) and **Aurora Veil**
+(`nerdium theme install aurora-veil`, [its page](themes/nerdium/aurora-veil/README.md)).
 
 Bundled: Hermarchy, Matrix, Outpost, Abyssal Cartographer, Obsidian Circuit, Rosé Pine Moon.
 Config + fetch: Osaka Jade, Liftoff, RetroPC, Solitude, Forest Night, Black Turq, Space Monkey,

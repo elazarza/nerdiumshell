@@ -1,0 +1,6 @@
+# The bar. In Nerdium the bar and the dock are frosted ice with the aurora inside
+# (nerdium/material.json); this is the tint behind it, and the bar's colour everywhere else (Omarchy).
+background = "#06101c"
+background-alpha = 0.62
+text = "#e4f6ff"
+size-horizontal = 30

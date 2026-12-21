@@ -19,8 +19,22 @@ import Quickshell.Io
 //         "shimmerEvery": 9                            // with "always": seconds between sweeps
 //     }
 //
-// "style": "prism" is the only material so far; anything else (or no file) keeps the flat
-// Theme.surface. The bar and the dock draw it with PrismGlass.
+// "style": "aurora" is frosted ice with the northern lights drifting inside (AuroraGlass):
+//
+//     {
+//         "style": "aurora",
+//         "body":    ["#0d2035", "#061020"],           // the ice, top to bottom
+//         "bodyAlpha": 0.82,
+//         "aurora":  ["#3dffb0", "#2ee6d6", "#7a6bff", "#ff5fd2"], // the lights: hem, hem, crown, far veil
+//         "frost": "#cfefff",                          // stars, the top sheen and the rim's top
+//         "rim": "#8fe9ff",
+//         "flow": true,                                // the veils drift on their own (false: still)
+//         "flowSeconds": 30,                           // one drift across, the near veil
+//         "shimmer": "hover"                           // the aurora flares when the cursor comes on
+//     }
+//
+// Anything else (or no file) keeps the flat Theme.surface. The bar and the dock draw "prism" with
+// PrismGlass and "aurora" with AuroraGlass.
 QtObject {
     id: material
 
@@ -29,13 +43,18 @@ QtObject {
     property string theme: ""
     property var spec: ({})
 
-    readonly property bool active: spec.style === "prism"
+    readonly property string style: spec.style === "prism" || spec.style === "aurora" ? spec.style : ""
+    readonly property bool active: style !== ""
     readonly property var body: list(spec.body, ["#5c3d0e", "#2b1a05"])
     readonly property real bodyAlpha: num(spec.bodyAlpha, 0.78)
     readonly property var sheen: list(spec.sheen, ["#fff3c8", "#ffcf6a"])
     readonly property var facets: list(spec.facets, ["#fff6d8", "#ffd77a", "#f5b942"])
     readonly property var edge: list(spec.edge, ["#fff1c4", "#ffcf6a", "#ff7ac0", "#9168f3", "#3fe0ff", "#ffcf6a"])
     readonly property color rim: spec.rim || "#ffcf6a"
+    readonly property var aurora: list(spec.aurora, ["#3dffb0", "#2ee6d6", "#7a6bff", "#ff5fd2"])
+    readonly property color frost: spec.frost || "#cfefff"
+    readonly property bool flow: spec.flow !== false
+    readonly property real flowSeconds: Math.max(6, num(spec.flowSeconds, 30))
     // true and "always" sweep on their own too; false and "off" never.
     readonly property string shimmerMode: spec.shimmer === false || spec.shimmer === "off" ? "off" : spec.shimmer === true || spec.shimmer === "always" ? "always" : "hover"
     readonly property bool shimmer: shimmerMode !== "off"
