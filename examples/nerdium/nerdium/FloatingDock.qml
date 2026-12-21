@@ -216,6 +216,7 @@ Variants {
                     visible: dock.material.style === "aurora"
                     material: dock.material
                     radius: pill.radius
+                    hovered: win.hovering
                 }
 
                 // The light runs across the glass (the aurora flares) when the cursor comes onto

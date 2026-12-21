@@ -94,6 +94,12 @@ QtObject {
             "update": {
                 "onStart": true,
                 "onWake": true
+            },
+            // The motion in the theme's glass (Appearance > Glass Motion): "theme" follows the
+            // theme's material.json; "always", "hover" (only while the cursor is on the bar or the
+            // dock) and "off" override it.
+            "glass": {
+                "motion": "theme"
             }
         })
 

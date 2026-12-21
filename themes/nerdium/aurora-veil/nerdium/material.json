@@ -14,7 +14,7 @@
     ],
     "frost": "#d6f3ff",
     "rim": "#8fe9ff",
-    "flow": true,
+    "flow": "hover",
     "flowSeconds": 30,
     "shimmer": "hover"
 }

@@ -250,7 +250,18 @@ Window {
                     { "label": "Font", "glyph": g("font"), "page": "font" },
                     { "label": "Icons", "glyph": g("icons"), "page": "icons" },
                     { "label": "Menu Bar", "glyph": g("bar"), "page": "bar" },
-                    { "label": "Dock", "glyph": g("dock"), "page": "dock" }
+                    { "label": "Dock", "glyph": g("dock"), "page": "dock" },
+                    { "label": "Glass Motion", "glyph": g("appearance"), "page": "glassMotion" }
+                ]
+            },
+            // The motion in a glass theme's bar and dock (Aurum Prism's sweep, Aurora Veil's drift).
+            "glassMotion": {
+                "title": "Glass Motion",
+                "items": [
+                    choice("As the Theme Sets It", g("theme"), "glass.motion", "theme"),
+                    choice("Always Moving", g("appearance"), "glass.motion", "always"),
+                    choice("Only on Hover", g("appearance"), "glass.motion", "hover"),
+                    choice("Still", g("hide"), "glass.motion", "off")
                 ]
             },
             "rotation": {

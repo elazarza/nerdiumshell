@@ -22,6 +22,11 @@ Item {
     property real shimmerStrength: 1.0
     // false stops the drift (a preview sets `drift` itself).
     property bool flowing: true
+    // The cursor is on the bar or the dock: with the material's flow "hover", the veils drift only
+    // then (and while the flare fades after), and stand still, costing nothing, the rest of the time.
+    property bool hovered: false
+    readonly property bool drifting: glass.visible && glass.flowing && glass.material.flow
+    readonly property bool driftPaused: glass.material.flowMode === "hover" && !glass.hovered && glass.flare <= 0
 
     // 0..1: how far each veil has drifted (one full width per loop).
     property real drift: 0
@@ -78,14 +83,16 @@ Item {
         to: 1
         duration: glass.material.flowSeconds * 1000
         loops: Animation.Infinite
-        running: glass.visible && glass.flowing && glass.material.flow
+        running: glass.drifting
+        paused: glass.drifting && glass.driftPaused
     }
     NumberAnimation on driftFar {
         from: 0
         to: 1
         duration: glass.material.flowSeconds * 1700
         loops: Animation.Infinite
-        running: glass.visible && glass.flowing && glass.material.flow
+        running: glass.drifting
+        paused: glass.drifting && glass.driftPaused
     }
 
     SequentialAnimation {

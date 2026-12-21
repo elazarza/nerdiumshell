@@ -41,6 +41,7 @@ Panel {
     content: Item {
         // The light runs across the glass (the aurora flares) when the cursor comes onto the bar.
         HoverHandler {
+            id: barHover
             onHoveredChanged: if (hovered) {
                 barGlass.play();
                 barAurora.play();
@@ -63,6 +64,7 @@ Panel {
             material: bar.material
             radius: 0
             shimmerStrength: 0.78
+            hovered: barHover.hovered
         }
 
         PanelLayout {

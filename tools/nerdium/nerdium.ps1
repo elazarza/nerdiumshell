@@ -54,6 +54,22 @@ $StateDir = Join-Path $env:LOCALAPPDATA 'Nerdium'
 $UpdateLog = Join-Path $StateDir 'update.log'
 $UpdateTried = Join-Path $StateDir 'update-tried.txt'
 
+# Installers from 0.4.10 to 0.4.14 put the install folder before bin\ on the PATH, so `nerdium`
+# in a terminal ran the bar (nerdium.exe) and printed nothing. Put bin\ first; the bar runs this
+# tool when it starts and after sleep, which repairs those installs without a reinstall. New
+# terminals pick it up.
+function Repair-PathOrder {
+    $bin = Join-Path $Home_ 'bin'
+    $parts = @(([Environment]::GetEnvironmentVariable('Path', 'User')) -split ';' | Where-Object { $_ })
+    $iHome = [Array]::IndexOf($parts, $Home_)
+    $iBin = [Array]::IndexOf($parts, $bin)
+    if ($iHome -lt 0 -or ($iBin -ge 0 -and $iBin -lt $iHome)) { return }
+    # bin\ goes where the install folder was, just before it; nothing else moves.
+    $fixed = foreach ($p in $parts) { if ($p -eq $Home_) { $bin; $Home_ } elseif ($p -ne $bin) { $p } }
+    [Environment]::SetEnvironmentVariable('Path', (@($fixed) -join ';'), 'User')
+}
+try { Repair-PathOrder } catch { }
+
 # The bar (not the live wallpapers' own process, which runs with nerdium\desktop as its config home).
 function Test-Running {
     return [bool](Get-CimInstance Win32_Process -Filter "Name='nerdium.exe' OR Name='waku.exe'" -ErrorAction SilentlyContinue |

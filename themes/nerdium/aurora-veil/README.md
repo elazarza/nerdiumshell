@@ -30,12 +30,14 @@ Or in the Nerdium menu: Install > Theme > Aurora Veil.
 | `aurora` | the lights: the near veil's hem (two colours it shifts between), its crown, and the far veil |
 | `frost` | the stars, the sheen along the top and the top of the rim |
 | `rim` | the middle of the rim |
-| `flow` | `true` (default): the veils drift on their own; `false`: they stand still (saves a little power) |
+| `flow` | `"hover"` (the default, and this theme's): the veils drift only while the cursor is on the bar or the dock; `"always"`: they drift all the time; `"off"`: they stand still |
 | `flowSeconds` | how long the near veil takes to drift one width (the far one takes 1.7 times as long) |
 | `shimmer` | the flare: `"hover"` (default: when the cursor comes onto the bar or the dock) or `"off"` |
 
-The drift only slides pictures painted once along on the graphics card, so it costs little; set
-`"flow": false` on a laptop that should save every bit of battery.
+Standing still, the ice costs the graphics card nothing; drifting, it redraws the bar and the dock
+every frame. You don't have to edit the file to choose: **Appearance > Glass Motion** in the
+Nerdium menu sets it for every glass theme (Always Moving, Only on Hover, Still, or As the Theme
+Sets It).
 
 ## Wallpapers
 

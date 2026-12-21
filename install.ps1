@@ -8,7 +8,7 @@
     1. Gets the package: -Package <folder or zip>, else this script's own folder when it sits in a
        package, else the latest (or -Version) release from github.com/elazarza/nerdiumshell, checked
        against the SHA-256 GitHub records for the asset.
-    2. Installs it to %LOCALAPPDATA%\Programs\Nerdium, puts it and its bin\ first on your PATH, and
+    2. Installs it to %LOCALAPPDATA%\Programs\Nerdium, puts its bin\ and then it first on your PATH, and
        sets NERDIUM_HOME and WAKU_CONFIG_HOME (%USERPROFILE%\.config\nerdium) for your account.
     3. Writes the default bottom bar to the config home if it has none (an existing waku config
        in %USERPROFILE%\.config\waku is copied over instead).
@@ -202,7 +202,9 @@ try {
     $bar = Get-BarExe $Dest
 
     # 4. Environment, for this process and your account.
-    Set-UserPathFirst @($Dest, (Join-Path $Dest 'bin'))
+    # bin\ before the install folder: `nerdium` is the command (bin\nerdium.ps1), not the bar,
+    # whose program is nerdium.exe in the install folder.
+    Set-UserPathFirst @((Join-Path $Dest 'bin'), $Dest)
     [Environment]::SetEnvironmentVariable('NERDIUM_HOME', $Dest, 'User')
     [Environment]::SetEnvironmentVariable('WAKU_CONFIG_HOME', $ConfigHome, 'User')
     $env:NERDIUM_HOME = $Dest

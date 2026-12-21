@@ -28,17 +28,22 @@ import Quickshell.Io
 //         "aurora":  ["#3dffb0", "#2ee6d6", "#7a6bff", "#ff5fd2"], // the lights: hem, hem, crown, far veil
 //         "frost": "#cfefff",                          // stars, the top sheen and the rim's top
 //         "rim": "#8fe9ff",
-//         "flow": true,                                // the veils drift on their own (false: still)
+//         "flow": "hover",                             // the veils drift: "hover" (only while the cursor
+//                                                      // is on the bar or the dock), "always" or "off"
 //         "flowSeconds": 30,                           // one drift across, the near veil
 //         "shimmer": "hover"                           // the aurora flares when the cursor comes on
 //     }
 //
 // Anything else (or no file) keeps the flat Theme.surface. The bar and the dock draw "prism" with
-// PrismGlass and "aurora" with AuroraGlass.
+// PrismGlass and "aurora" with AuroraGlass. The user's Glass Motion setting (`motion`) overrides
+// both "shimmer" and "flow" unless it is "theme".
 QtObject {
     id: material
 
     required property string configHome
+    // The user's choice (settings glass.motion): "theme", "always", "hover" or "off".
+    property string motion: "theme"
+    readonly property bool overridden: motion === "always" || motion === "hover" || motion === "off"
 
     property string theme: ""
     property var spec: ({})
@@ -53,10 +58,12 @@ QtObject {
     readonly property color rim: spec.rim || "#ffcf6a"
     readonly property var aurora: list(spec.aurora, ["#3dffb0", "#2ee6d6", "#7a6bff", "#ff5fd2"])
     readonly property color frost: spec.frost || "#cfefff"
-    readonly property bool flow: spec.flow !== false
+    // When the aurora drifts: "always", "hover" or "off" (true and false mean "always" and "off").
+    readonly property string flowMode: overridden ? motion : spec.flow === true || spec.flow === "always" ? "always" : spec.flow === false || spec.flow === "off" ? "off" : "hover"
+    readonly property bool flow: flowMode !== "off"
     readonly property real flowSeconds: Math.max(6, num(spec.flowSeconds, 30))
     // true and "always" sweep on their own too; false and "off" never.
-    readonly property string shimmerMode: spec.shimmer === false || spec.shimmer === "off" ? "off" : spec.shimmer === true || spec.shimmer === "always" ? "always" : "hover"
+    readonly property string shimmerMode: overridden ? motion : spec.shimmer === false || spec.shimmer === "off" ? "off" : spec.shimmer === true || spec.shimmer === "always" ? "always" : "hover"
     readonly property bool shimmer: shimmerMode !== "off"
     readonly property real shimmerEvery: Math.max(3, num(spec.shimmerEvery, 9))
 

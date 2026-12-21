@@ -41,6 +41,7 @@ ShellRoot {
     // What the active theme makes the bar and the dock of (nerdium\material.json in the theme).
     property Material material: Material {
         configHome: shell.configHome
+        motion: (shell.settings.data.glass || {}).motion || "theme"
     }
 
     // The NerdiumShell logo font: the mark is U+E001.
