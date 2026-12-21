@@ -41,6 +41,8 @@ cursor, over a live wallpaper of a frozen fjord. [Its page](themes/nerdium/auror
 
 ![The aurora drifting through the Aurora Veil dock](docs/screenshots/aurora-veil-dock.gif)
 
+![The Aurora Veil live wallpaper: the curtains sway over the frozen fjord](docs/screenshots/aurora-veil-live.gif)
+
 | The Nerdium menu | Theme picker |
 | --- | --- |
 | ![The Nerdium menu](docs/screenshots/menu.png) | ![Theme picker](docs/screenshots/theme-picker.jpg) |
