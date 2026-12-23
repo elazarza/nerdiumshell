@@ -33,7 +33,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('install', 'set', 'list', 'catalog', 'search', 'new', 'current', 'update', 'remove', 'wallpaper', 'rotate', 'font', 'apply', 'fonts', 'help')]
+    [ValidateSet('install', 'set', 'list', 'catalog', 'previews', 'search', 'new', 'current', 'update', 'remove', 'wallpaper', 'rotate', 'font', 'apply', 'fonts', 'help')]
     [string]$Command = 'help',
 
     [Parameter(Position = 1)]
@@ -597,6 +597,91 @@ function Install-FromLibrary($Entry, [string]$Dest) {
     }
 }
 
+# The author's preview picture of a library theme that is not shipped whole, as
+# @{ Url; Path }: the file at the pinned commit, and where its download is kept. $null: none.
+function Get-PreviewSource($Entry) {
+    $prop = $Entry.PSObject.Properties['preview']
+    if (-not $prop -or -not $prop.Value) { return $null }
+    $cache = Join-Path $env:LOCALAPPDATA 'Nerdium\cache\previews'
+    return @{
+        Url  = "https://raw.githubusercontent.com/$($Entry.repo)/$($Entry.commit)/$($prop.Value)"
+        Path = Join-Path $cache ("$($Entry.name)-$($Entry.commit.Substring(0, 12))" + [IO.Path]::GetExtension($prop.Value))
+    }
+}
+
+# What the menu's Install Theme cards show for each library theme.
+function Get-CatalogCards {
+    $installed = Get-ThemeNames
+    $lib = Get-LibraryDir
+    foreach ($t in Get-Library) {
+        $dir = Join-Path (Join-Path $lib $t.tier) $t.name
+        $preview = ''
+        $wallpaper = ''
+        $p = $null
+        if (Test-Path $dir) {
+            $own = Join-Path $dir 'preview.jpg'
+            if (Test-Path $own) { $preview = $own }
+            $walls = @(Get-Wallpapers $dir)
+            if ($walls.Count) { $wallpaper = $walls[0] }
+            $p = try { Get-Palette $dir } catch { $null }
+        }
+        $src = Get-PreviewSource $t
+        if ($src -and (Test-Path $src.Path)) { $preview = $src.Path }
+        [ordered]@{
+            name       = $t.name
+            title      = $t.title
+            tier       = $t.tier
+            repo       = $t.repo
+            stars      = $t.stars
+            installed  = ($installed -contains $t.name)
+            preview    = $preview
+            wallpaper  = $wallpaper
+            accent     = if ($p) { Format-Color $p.Accent } else { '' }
+            background = if ($p) { Format-Color $p.Background } else { '' }
+            foreground = if ($p) { Format-Color $p.Foreground } else { '' }
+        }
+    }
+}
+
+# Downloads the preview pictures that are not kept yet, a few at a time, and writes
+# "<name><tab><path>" as each one arrives. One that fails is skipped; the next run tries it again.
+function Save-Previews {
+    [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
+    [Net.ServicePointManager]::DefaultConnectionLimit = 6
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $installed = Get-ThemeNames
+    $queue = New-Object System.Collections.Queue
+    foreach ($t in Get-Library) {
+        $src = Get-PreviewSource $t
+        if ($src -and $installed -notcontains $t.name -and -not (Test-Path $src.Path)) {
+            New-Item -ItemType Directory -Force (Split-Path -Parent $src.Path) | Out-Null
+            $queue.Enqueue(@{ Name = $t.name; Url = $src.Url; Path = $src.Path; Part = "$($src.Path).$PID.part" })
+        }
+    }
+    $active = @()
+    while ($queue.Count -or $active.Count) {
+        while ($queue.Count -and $active.Count -lt 6) {
+            $job = $queue.Dequeue()
+            $job.Client = New-Object Net.WebClient
+            $job.Task = $job.Client.DownloadFileTaskAsync($job.Url, $job.Part)
+            $active += $job
+        }
+        [Threading.Tasks.Task]::WaitAny([Threading.Tasks.Task[]]@($active | ForEach-Object { $_.Task })) | Out-Null
+        # Asked once: a task that ends while the others are handled waits for the next round.
+        $done = @($active | Where-Object { $_.Task.IsCompleted })
+        $active = @($active | Where-Object { $done -notcontains $_ })
+        foreach ($job in $done) {
+            $job.Client.Dispose()
+            if ($job.Task.Status -eq 'RanToCompletion') {
+                Move-Item -Force -LiteralPath $job.Part -Destination $job.Path
+                [Console]::Out.WriteLine("$($job.Name)`t$($job.Path)")
+            } else {
+                Remove-Item -Force -LiteralPath $job.Part -ErrorAction SilentlyContinue
+            }
+        }
+    }
+}
+
 function Show-Catalog {
     $installed = Get-ThemeNames
     $current = Get-CurrentTheme
@@ -1059,10 +1144,10 @@ switch ($Command) {
     'install' { Invoke-Install $Target }
     'catalog' {
         if ($Json) {
-            $installed = Get-ThemeNames
-            Write-Json @(Get-Library | ForEach-Object { [ordered]@{ name = $_.name; title = $_.title; tier = $_.tier; repo = $_.repo; stars = $_.stars; installed = ($installed -contains $_.name) } })
+            Write-Json @(Get-CatalogCards)
         } else { Show-Catalog }
     }
+    'previews' { Save-Previews }
     'search' { Find-Themes $Target }
     'new' { New-Theme $Target }
     'set' { Invoke-Apply $Target }

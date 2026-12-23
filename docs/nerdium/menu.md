@@ -14,7 +14,7 @@ the menu open so you can change several.
 | Item | What it does |
 | --- | --- |
 | **Apps** | search and start any installed app |
-| **Appearance → Theme** | a carousel of your installed themes; Enter switches |
+| **Appearance → Theme** | a carousel of your installed themes, plus a card that leads to the library; Enter switches |
 | **Appearance → Background** | a carousel of the theme's backgrounds, plus a card to add your own |
 | **Appearance → Background Rotation** | rotate the backgrounds on a timer (below) |
 | **Appearance → Font** | any installed font for the bar and popups, or the theme's default |
@@ -25,7 +25,7 @@ the menu open so you can change several.
 | **Monitor** | the system monitor (below) |
 | **Trigger** | screenshot, do not disturb, light and dark mode, next background, reload |
 | **Setup** | start at sign-in, open the config folder, edit the bar, the settings or the theme tweaks, run the doctor |
-| **Install** | a theme from the library, a background, the Nerd Font, community themes |
+| **Install** | a theme from the library, picked from preview cards (the previews of themes that Nerdium does not ship whole are downloaded from their authors once and kept in `%LOCALAPPDATA%\Nerdium\cache\previews`), a background, the Nerd Font, community themes |
 | **Remove** | a theme, one of your added backgrounds |
 | **Update** | Nerdium, your downloaded themes; Update When Nerdium Starts and Update After Sleep (both on by default: a newer release is installed when Nerdium starts and when the PC wakes from sleep) |
 | **Learn** | the manual, the theme guide, the community |

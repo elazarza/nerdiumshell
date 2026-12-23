@@ -4,8 +4,9 @@ import QtQuick.Window
 import waku
 import waku.services as S
 
-// A strip of big preview cards in the middle of the screen: the installed themes (mode "themes")
-// or the active theme's backgrounds (mode "backgrounds", with a card to add your own). Left/Right
+// A strip of big preview cards in the middle of the screen: the installed themes (mode "themes",
+// with a card that leads to the library), the library's themes that are not installed (mode
+// "install") or the active theme's backgrounds (mode "backgrounds", with a card to add your own). Left/Right
 // or the wheel move, Enter or a click picks, Escape or a click outside closes. The card in front
 // is large, the ones beside it smaller and dimmer; the current theme or background has an accent
 // frame.
@@ -18,6 +19,9 @@ Window {
     property var cards: []
     property bool loading: false
     property bool wasActive: false
+    // Previews that arrived after the cards were made: theme name -> file.
+    property var pictures: ({})
+    property bool fetching: false
 
     readonly property real cardW: Math.round(Math.min(width * 0.42, 880))
     readonly property real cardH: Math.round(cardW * 9 / 16)
@@ -62,7 +66,31 @@ Window {
                     "background": t.background,
                     "foreground": t.foreground
                 }));
+                out.push({
+                    "key": "",
+                    "title": "Get more themes",
+                    "image": "",
+                    "add": true,
+                    "current": false
+                });
                 root.show(out);
+            });
+        } else if (mode === "install") {
+            root.tool.json(["catalog"], list => {
+                const out = (list || []).filter(t => !t.installed).map(t => ({
+                    "key": t.name,
+                    "title": t.title + (t.tier === "config-only" ? "  · wallpapers from author" : t.tier === "catalog" ? "  · from author" : ""),
+                    "image": t.preview !== "" ? t.preview : t.wallpaper,
+                    "mockBar": t.preview === "" && t.wallpaper !== "",
+                    "waiting": t.preview === "" && t.wallpaper === "",
+                    "current": false,
+                    "accent": t.accent,
+                    "background": t.background,
+                    "foreground": t.foreground
+                }));
+                root.show(out);
+                if (out.some(c => c.waiting))
+                    root.fetchPictures();
             });
         } else {
             root.tool.json(["wallpaper", "list"], w => {
@@ -87,6 +115,20 @@ Window {
         }
     }
 
+    // The library's previews come from the themes' authors; each card gets its own as it arrives.
+    function fetchPictures() {
+        if (fetching)
+            return;
+        fetching = true;
+        root.tool.lines(["previews"], line => {
+            const tab = line.indexOf("\t");
+            if (tab > 0)
+                root.pictures = Object.assign({}, root.pictures, {
+                    [line.slice(0, tab)]: line.slice(tab + 1).trim()
+                });
+        }, () => root.fetching = false);
+    }
+
     function show(list) {
         loading = false;
         cards = list;
@@ -101,12 +143,20 @@ Window {
     function pick(card) {
         if (card === undefined)
             return;
+        if (card.add === true && mode === "themes") {
+            mode = "install";
+            cards = [];
+            load();
+            return;
+        }
         if (card.add === true) {
             root.tool.run(["wallpaper", "add"], () => root.load());
             return;
         }
         if (mode === "themes")
             root.tool.theme(["set", card.key]);
+        else if (mode === "install")
+            root.tool.theme(["install", card.key]);
         else
             root.tool.theme(["wallpaper", "set", card.key]);
         close();
@@ -182,6 +232,7 @@ Window {
             required property int index
             readonly property bool front: ListView.isCurrentItem
             readonly property int distance: Math.abs(index - strip.currentIndex)
+            readonly property string picture: modelData.image !== "" ? modelData.image : root.pictures[modelData.key] || ""
 
             width: root.cardW
             height: strip.height
@@ -219,12 +270,12 @@ Window {
                     color: card.modelData.background !== undefined && card.modelData.background !== "" ? card.modelData.background : Theme.popupSurface
 
                     Image {
-                        visible: card.modelData.image !== ""
+                        visible: card.picture !== ""
                         anchors.fill: parent
                         asynchronous: true
                         fillMode: Image.PreserveAspectCrop
                         sourceSize: Qt.size(root.cardW * 1.5, root.cardH * 1.5)
-                        source: card.modelData.image !== "" ? Thumbnails.url(card.modelData.image, Math.round(root.cardW * 1.5)) : ""
+                        source: card.picture !== "" ? Thumbnails.url(card.picture, Math.round(root.cardW * 1.5)) : ""
                     }
 
                     // A theme without a preview: its wallpaper with a strip of its bar colours.
@@ -270,7 +321,17 @@ Window {
                         color: Theme.text
                         font.family: Theme.fontFamily
                         font.pixelSize: Math.round(root.cardH * 0.09)
-                        text: "+  Add backgrounds"
+                        text: "+  " + card.modelData.title
+                    }
+
+                    // A library theme whose preview has not arrived (or could not be downloaded).
+                    Text {
+                        visible: card.modelData.waiting === true && card.picture === ""
+                        anchors.centerIn: parent
+                        color: Theme.text
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Math.round(root.cardH * 0.05)
+                        text: root.fetching ? "Loading preview…" : "No preview"
                     }
 
                     Rectangle {
@@ -317,6 +378,6 @@ Window {
         color: "#ffffff"
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize + 4
-        text: root.loading ? "Loading…" : "Nothing to show"
+        text: root.loading ? "Loading…" : root.mode === "install" ? "Every library theme is installed" : "Nothing to show"
     }
 }

@@ -36,6 +36,7 @@ foreach ($t in $sources) {
     if ($n -notmatch '^[a-z0-9][a-z0-9-]*$') { Fail "${n}: name must be lower-case letters, digits and dashes" }
     if ($t.tier -ne 'nerdium' -and $t.commit -notmatch '^[0-9a-f]{40}$') { Fail "${n}: commit must be a full 40-character SHA" }
     if (-not $t.repo -or $t.repo -notmatch '^[\w.-]+/[\w.-]+$') { Fail "${n}: repo must be owner/name" }
+    if ($t.tier -in 'config-only', 'catalog' -and "$($t.PSObject.Properties['preview'].Value)" -notmatch '^[\w./-]+\.(png|jpe?g|webp)$') { Fail "${n}: preview (the picture's path in the author's repository) is required" }
     if (-not $t.evidence) { Fail "${n}: evidence (why this tier) is required" }
 
     $bundledDir = Join-Path (Join-Path $themesDir 'bundled') $n

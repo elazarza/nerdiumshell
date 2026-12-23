@@ -102,6 +102,7 @@ ShellRoot {
         configHome: shell.configHome
         rotateWith: extra => shell.tool.theme(shell.rotateArgs(false, extra))
         onThemesRequested: pickerWindow.open("themes")
+        onInstallThemesRequested: pickerWindow.open("install")
         onBackgroundsRequested: pickerWindow.open("backgrounds")
         onMonitorRequested: monitorWindow.open()
     }

@@ -27,6 +27,7 @@ Window {
     }
 
     signal themesRequested
+    signal installThemesRequested
     signal backgroundsRequested
     signal monitorRequested
 
@@ -591,19 +592,11 @@ Window {
             "install": {
                 "title": "Install",
                 "items": [
-                    { "label": "Theme", "glyph": g("theme"), "page": "installTheme" },
+                    { "label": "Theme", "glyph": g("theme"), "run": () => { root.installThemesRequested(); } },
                     { "label": "Background", "glyph": g("background"), "run": () => { root.tool.theme(["wallpaper", "add"]); } },
                     { "label": "JetBrainsMono Nerd Font", "glyph": g("font"), "run": () => { root.tool.theme(["fonts"]); } },
                     { "label": "Community Themes (search)", "glyph": g("community"), "run": () => { root.tool.console_(["theme", "search"]); } }
                 ]
-            },
-            "installTheme": {
-                "title": "Install Theme",
-                "load": done => root.tool.json(["catalog"], list => done((list || []).filter(t => !t.installed).map(t => ({
-                    "label": t.title + ((t.tier === "bundled" || t.tier === "nerdium") ? "" : t.tier === "config-only" ? "  · wallpapers from author" : "  · from author"),
-                    "glyph": g("theme"),
-                    "run": () => { root.tool.theme(["install", t.name]); }
-                }))))
             },
             "remove": {
                 "title": "Remove",
