@@ -84,6 +84,8 @@ Pill {
                 Text {
                     width: parent.width
                     leftPadding: 12
+                    // Explicit, or a right-to-left title (Hebrew, Arabic) moves to the other side.
+                    horizontalAlignment: Text.AlignLeft
                     wrapMode: Text.Wrap
                     maximumLineCount: 2
                     elide: Text.ElideRight
@@ -97,6 +99,7 @@ Pill {
                 Text {
                     width: parent.width
                     leftPadding: 12
+                    horizontalAlignment: Text.AlignLeft
                     elide: Text.ElideRight
                     color: Qt.alpha(Theme.text, 0.65)
                     font.family: Theme.fontFamily
@@ -110,6 +113,7 @@ Pill {
                     height: 46
 
                     Row {
+                        id: controls
                         x: 10
                         y: 10
                         spacing: 4
@@ -180,7 +184,8 @@ Pill {
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.verticalCenterOffset: 5
-                        width: sourceText.implicitWidth + 8
+                        // A long name ("Firefox Developer Edition") elides; it must not cover the next button.
+                        width: Math.min(sourceText.implicitWidth + 8, parent.width - controls.x - controls.width - 8)
                         height: sourceText.implicitHeight + 4
                         radius: 3
                         color: "#babbf1"
@@ -188,6 +193,8 @@ Pill {
                         Text {
                             id: sourceText
                             anchors.centerIn: parent
+                            width: parent.width - 8
+                            elide: Text.ElideRight
                             color: Theme.onAccent
                             font.family: Theme.fontFamily
                             font.pixelSize: 11
