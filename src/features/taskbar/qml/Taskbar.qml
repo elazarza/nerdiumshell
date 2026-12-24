@@ -39,6 +39,12 @@ import waku.services as S
 // `magnifyAt` (the cursor along the strip, in the taskbar's coordinates; -1 when away). `buttonBackgrounds: false` drops the hover and
 // active fills, and `indicatorDot` draws a dot under a running app instead of a bar.
 //
+// `magnifySpread` makes room for the growing icons instead: the buttons slide apart around the
+// cursor. The dock sets `spreadCursor` (the cursor along the strip, in the taskbar's coordinates)
+// and fades `spreadStrength` between 0 (at rest) and 1, and moves what else stands on it, its own
+// ends included, by spreadOffsetAt() and spreadScaleAt(). Everything follows from the cursor and
+// the places at rest, which do not change: nothing is laid out again, and nothing feeds back.
+//
 // `dimInactive` dims every icon but the app in front; `hoverPreview` shows an app's windows while
 // the cursor rests on it; `dropTargets` takes files dragged from File Explorer (a held drag brings
 // the app's window up, a drop opens the files with it). The right-click menu lists the app's
@@ -104,8 +110,15 @@ Item {
     property real magnification: 1.0
     property real magnifyRange: 2.5
     property int magnifyOrigin: Item.Bottom
+    property bool magnifySpread: false
+    property real spreadCursor: 0
+    property real spreadStrength: 0
     property bool buttonBackgrounds: true
     property bool indicatorDot: false
+    // The mark under a running app, the one under the app in front, and the dividers.
+    property color indicatorColor: indicatorDot ? Theme.text : Theme.accent
+    property color activeIndicatorColor: Theme.accent
+    property color dividerColor: Qt.alpha(Theme.text, 0.35)
     // Set by a dock that follows the cursor itself (see above); unset, the taskbar's own hover.
     property real magnifyAt: -2
     // One rule for every icon: full strength for the app in front and the one under the cursor,
@@ -230,9 +243,28 @@ Item {
     // Where the cursor is along the strip (root coordinates), -1 when it is away.
     readonly property real hoverAlong: magnifyAt > -2 ? magnifyAt : magnifyHover.hovered ? (vertical ? magnifyHover.point.position.y : magnifyHover.point.position.x) : -1
 
+    // With magnifySpread, from a place at rest along the strip: how large an icon there is drawn, and
+    // how far it stands from that place. The icons grow by a raised cosine around the cursor, and
+    // the room they need is its integral, so the point under the cursor keeps its place and the
+    // dock keeps one length while the cursor travels along it.
+    readonly property bool spreading: magnifySpread && magnification > 1 && spreadStrength > 0
+    readonly property real spreadPitch: iconSize + 2 * (buttonBorder + buttonPadding + buttonMargin)
+    readonly property real spreadReach: magnifyRange * spreadPitch
+    function spreadScaleAt(along: real): real {
+        const d = Math.abs(along - spreadCursor) / spreadReach;
+        return !spreading || d >= 1 ? 1 : 1 + (magnification - 1) * spreadStrength * (1 + Math.cos(Math.PI * d)) / 2;
+    }
+    function spreadOffsetAt(along: real): real {
+        if (!spreading || overflowing)
+            return 0;
+        const d = Math.max(-1, Math.min(1, (along - spreadCursor) / spreadReach));
+        const most = iconSize * (magnification - 1) * magnifyRange / 2;
+        return most * spreadStrength * (d + Math.sin(Math.PI * d) / Math.PI);
+    }
+
     HoverHandler {
         id: magnifyHover
-        enabled: root.magnification > 1 && root.magnifyAt <= -2
+        enabled: !root.magnifySpread && root.magnification > 1 && root.magnifyAt <= -2
     }
 
     visible: !(hideEmpty && buttons.count === 0)
@@ -488,8 +520,8 @@ Item {
                     z: moving ? 100 : iconImage.scale
                     transform: [
                         Translate {
-                            x: root.vertical ? 0 : button.shown
-                            y: root.vertical ? button.shown : 0
+                            x: root.vertical ? 0 : button.shown + button.aside
+                            y: root.vertical ? button.shown + button.aside : 0
                         },
                         // The moved button follows the cursor along the strip.
                         Translate {
@@ -498,6 +530,9 @@ Item {
                         }
                     ]
                     opacity: moving ? 0.9 : 1
+                    // Where the button's middle is at rest, in the taskbar's coordinates.
+                    readonly property real restCentre: root.vertical ? view.y - view.contentY + strip.y + y + height / 2 : view.x - view.contentX + strip.x + x + width / 2
+                    readonly property real aside: root.spreading ? root.spreadOffsetAt(restCentre) : 0
                     width: model.divider ? root.dividerWidth : root.buttonBorder * 2 + sidePadding + root.iconSize + (grouped ? badge.width + 1 : 0) + endPadding
                     height: root.buttonHeight
 
@@ -508,7 +543,7 @@ Item {
                         anchors.centerIn: parent
                         width: root.vertical ? root.iconSize * 0.7 : 1
                         height: root.vertical ? 1 : root.iconSize * 0.7
-                        color: Qt.alpha(Theme.text, 0.35)
+                        color: root.dividerColor
                     }
 
                     Behavior on width {
@@ -551,6 +586,8 @@ Item {
                         // 1 + (magnification - 1) on the icon under the cursor, easing off with a
                         // cosine over magnifyRange icon widths.
                         scale: {
+                            if (root.magnifySpread)
+                                return root.spreadScaleAt(button.restCentre);
                             if (root.magnification <= 1 || root.hoverAlong < 0)
                                 return 1;
                             const c = button.mapToItem(root, button.width / 2, button.height / 2);
@@ -558,7 +595,9 @@ Item {
                             return d >= 1 ? 1 : 1 + (root.magnification - 1) * Math.cos(d * Math.PI / 2);
                         }
 
+                        // A spreading strip follows the cursor itself.
                         Behavior on scale {
+                            enabled: !root.magnifySpread
                             NumberAnimation {
                                 duration: 90
                                 easing.type: Easing.OutQuad
@@ -604,7 +643,7 @@ Item {
                         width: root.indicatorDot ? (button.model.active ? 14 : 4) : button.model.active ? 12 : 5
                         height: root.indicatorDot ? 4 : 2
                         radius: height / 2
-                        color: root.indicatorDot && !button.model.active ? Theme.text : Theme.accent
+                        color: button.model.active ? root.activeIndicatorColor : root.indicatorColor
 
                         Behavior on width {
                             NumberAnimation {
@@ -646,12 +685,14 @@ Item {
 
                         readonly property real reach: root.magnification > 1 && root.magnifyOrigin !== Item.Center ? root.iconSize * (root.magnification - 1) : 0
                         readonly property bool acrossWidth: root.magnifyOrigin === Item.Left || root.magnifyOrigin === Item.Right
+                        // A spreading strip: the room its icon was given, so no gap opens between buttons.
+                        readonly property real room: root.magnifySpread && !root.overflowing && !button.model.divider ? root.iconSize * (iconImage.scale - 1) : 0
 
                         objectName: "taskbarHitArea"
-                        x: root.magnifyOrigin === Item.Right ? -reach : 0
-                        y: root.magnifyOrigin === Item.Bottom ? -reach : 0
-                        width: button.width + (acrossWidth ? reach : 0)
-                        height: button.height + (acrossWidth ? 0 : reach)
+                        x: (root.magnifyOrigin === Item.Right ? -reach : 0) - (root.vertical ? 0 : room / 2)
+                        y: (root.magnifyOrigin === Item.Bottom ? -reach : 0) - (root.vertical ? room / 2 : 0)
+                        width: button.width + (acrossWidth ? reach : 0) + (root.vertical ? 0 : room)
+                        height: button.height + (acrossWidth ? 0 : reach) + (root.vertical ? room : 0)
 
                         Tooltip {
                             // A preview names the windows itself.

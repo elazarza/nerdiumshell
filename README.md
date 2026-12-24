@@ -52,7 +52,9 @@ cursor, over a live wallpaper of a frozen fjord. [Its page](themes/nerdium/auror
 | ![The bar](docs/screenshots/bar.png) | ![Control center](docs/screenshots/control-center.png) | ![Calendar](docs/screenshots/calendar.png) |
 
 **The floating dock**: the bar on top, a macOS-style dock below, with icons that grow under the
-cursor and an optional auto-hide (only while a window is maximised, if you like).
+cursor and an optional auto-hide (only while a window is maximised, if you like). **Dynamic Glass**
+(Appearance > Dock > Dock Style) makes it clear glass in the colours of any theme, with light
+drifting through it.
 
 ![The floating dock with the bar on top](docs/screenshots/floating-dock.jpg)
 
@@ -249,7 +251,7 @@ opens the Nerdium menu, Omarchy style, in your theme's colours:
 | Menu | Inside |
 | --- | --- |
 | Apps | search and start any app |
-| Appearance | **Theme** and **Background** pickers (big preview cards), **Background Rotation** (a timer, a different picture per screen, shuffle, add your own), **Font**, **Icons** (Fluent, Classic, Nerd, Text), **Menu Bar** (position top/bottom/left/right, opaque/glassy/clear, size, which indicators and the clock format), **Dock** (merged into the bar like the Windows taskbar, a separate dock on any edge, or a floating macOS-style dock with magnified icons and auto-hide; icon size; grouping by app or program; a window picker with live previews) |
+| Appearance | **Theme** and **Background** pickers (big preview cards), **Background Rotation** (a timer, a different picture per screen, shuffle, add your own), **Font**, **Icons** (Fluent, Classic, Nerd, Text), **Menu Bar** (position top/bottom/left/right, opaque/glassy/clear, size, which indicators and the clock format), **Dock** (merged into the bar like the Windows taskbar, a separate dock on any edge, or a floating macOS-style dock with magnified icons and auto-hide, plain or in Dynamic Glass; icon size; grouping by app or program; a window picker with live previews) |
 | Monitor | a btop-style system monitor: CPU and every core, memory, disks, network, processes |
 | Trigger, Setup, Install, Remove, Update, Learn, System | screenshot and toggles, start at sign-in and config files, themes and fonts, updates, docs, lock / sleep / restart / shut down |
 

@@ -44,6 +44,12 @@ ShellRoot {
         motion: (shell.settings.data.glass || {}).motion || "theme"
     }
 
+    // The active theme's colours for the Dynamic Glass dock.
+    property GlassPalette glassColors: GlassPalette {
+        configHome: shell.configHome
+        theme: shell.material.theme
+    }
+
     // The NerdiumShell logo font: the mark is U+E001.
     FontLoader {
         id: brand
@@ -89,6 +95,7 @@ ShellRoot {
         settings: shell.settings
         icons: shell.icons
         material: shell.material
+        glassColors: shell.glassColors
         rebuilding: shell.rebuilding
         onMenuRequested: shell.openMenu()
     }

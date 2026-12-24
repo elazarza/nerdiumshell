@@ -9,7 +9,8 @@ import waku.services
 // large (dock.floating.iconSize), grow under the cursor (dock.floating.magnify) and a dot marks a
 // running app. With dock.floating.autoHide ("maximized": while a maximised window is in front on
 // its screen; "always") the dock slides away and comes back when the cursor
-// touches its edge; otherwise it reserves its room, so maximised windows stop above it.
+// touches its edge; otherwise it reserves its room, so maximised windows stop above it. dock.floating.glass makes the pill
+// Dynamic Glass, as on nerdium.ipw.nz: its icons then slide aside for the one that grows.
 //
 // The window is wider and taller than the pill: the room around it is where magnified icons grow.
 // A mask keeps that room click-through, so only the pill (and, while the cursor is on it, the room
@@ -22,6 +23,8 @@ Variants {
     required property bool rebuilding
     // The theme's material: with one, the pill is a slab of it (PrismGlass or AuroraGlass).
     required property Material material
+    // The active theme's colours for the Dynamic Glass look (dock.floating.glass).
+    required property GlassPalette glassColors
 
     signal menuRequested
 
@@ -48,7 +51,11 @@ Variants {
             dock.liveIconSize = size;
         }
     }
-    readonly property real magnification: floating.magnify === false ? 1.0 : 1.5
+    // dock.floating.glass: the pill is Dynamic Glass (DynamicGlass.qml) in the theme's colours,
+    // whatever material the theme brings.
+    readonly property bool dynamicGlass: floating.glass === true
+    readonly property bool plain: !dynamicGlass && !material.active
+    readonly property real magnification: floating.magnify === false ? 1.0 : dynamicGlass ? 1.42 : 1.5
     // dock.floating.autoHide: false (never), "maximized" or true (only while a maximised or
     // fullscreen window is in front on that screen; the desktop or an ordinary window in front
     // shows it), or "always".
@@ -67,6 +74,14 @@ Variants {
     readonly property int pillThickness: buttonSize + 2 * pad
     // Room for an icon at full magnification, across the edge and at both ends.
     readonly property int headroom: Math.ceil(iconSize * (magnification - 1)) + 6
+    // The window's room: Dynamic Glass casts a shadow further than the icons grow (44 pixels at
+    // the ends, 14 lower than the pill).
+    readonly property int roomAlong: dynamicGlass ? Math.max(headroom, 44) : headroom
+    // And what its neighbours slide aside for growing icons, at most: the window keeps its size
+    // while the pill widens inside it.
+    readonly property bool spreads: dynamicGlass && magnification > 1
+    readonly property int spreadRoom: spreads ? Math.ceil(iconSize * (magnification - 1) * 2.5) + 2 : 0
+    readonly property int roomAcross: dynamicGlass ? Math.max(headroom, edgeName === "top" ? 58 : vertical ? 44 : 30) : headroom
 
     model: conf.visible && !conf.merged && conf.style === "floating" && !rebuilding ? ScreenList.match(["all"]) : []
 
@@ -101,12 +116,31 @@ Variants {
         anchors.left: dock.edgeName === "left"
         anchors.right: dock.edgeName === "right"
         color: "transparent"
-        implicitWidth: dock.vertical ? dock.gap + dock.pillThickness + dock.headroom : pill.length + 2 * dock.headroom
-        implicitHeight: dock.vertical ? pill.length + 2 * dock.headroom : dock.gap + dock.pillThickness + dock.headroom
+        implicitWidth: dock.vertical ? dock.gap + dock.pillThickness + dock.roomAcross : Math.ceil(pill.length) + dock.spreadRoom + 2 * dock.roomAlong
+        implicitHeight: dock.vertical ? Math.ceil(pill.length) + dock.spreadRoom + 2 * dock.roomAlong : dock.gap + dock.pillThickness + dock.roomAcross
         exclusionMode: dock.autoHide ? ExclusionMode.Ignore : ExclusionMode.Normal
         exclusiveZone: dock.autoHide ? 0 : dock.gap + dock.pillThickness
         mask: Region {
             item: inputArea
+        }
+
+        // The cursor along the dock for the icons to grow around, in the taskbar's coordinates at
+        // rest and between the dock's ends; it stays where it was while they shrink back.
+        property real spreadCursor: 0
+        function followCursor() {
+            if (!dock.spreads || !hover.hovered)
+                return;
+            const p = hover.point.position;
+            const start = dock.vertical ? pill.y : pill.x;
+            const along = Math.max(0, Math.min(pill.length, (dock.vertical ? p.y : p.x) - start));
+            win.spreadCursor = pill.startEdge + along;
+        }
+        property real spreadStrength: dock.spreads && hover.hovered ? 1 : 0
+        Behavior on spreadStrength {
+            NumberAnimation {
+                duration: 110
+                easing.type: Easing.OutQuad
+            }
         }
 
         Timer {
@@ -126,10 +160,10 @@ Variants {
         // While the dock hides behind a maximised window, hover alone cannot be trusted to bring it
         // back: the cursor pushed against the screen edge stops moving, and the Windows taskbar
         // (auto-hide, kept hidden by waku) pops up under it for a moment there, which ends the hover
-        // without a new one. So the cursor itself is checked a few times a second: on the edge strip
+        // without a new one. So the cursor itself is checked many times a second: on the edge strip
         // it brings the dock out, and the dock goes only once the cursor has really left.
         Timer {
-            interval: 120
+            interval: 30
             repeat: true
             running: dock.autoHide && win.covered && !win.hovering && win.visible
             onTriggered: {
@@ -149,10 +183,10 @@ Variants {
 
             readonly property int across: !win.shown ? 3 : (win.hovering || win.revealed) ? dock.gap + dock.pillThickness + dock.headroom : dock.gap + dock.pillThickness
 
-            x: dock.vertical ? (dock.edgeName === "left" ? 0 : win.width - across) : pill.x
-            y: dock.vertical ? pill.y : (dock.edgeName === "top" ? 0 : win.height - across)
-            width: dock.vertical ? across : pill.width
-            height: dock.vertical ? pill.height : across
+            x: dock.vertical ? (dock.edgeName === "left" ? 0 : win.width - across) : pill.x + pill.startAside
+            y: dock.vertical ? pill.y + pill.startAside : (dock.edgeName === "top" ? 0 : win.height - across)
+            width: dock.vertical ? across : pill.width + pill.endAside - pill.startAside
+            height: dock.vertical ? pill.height + pill.endAside - pill.startAside : across
         }
 
         // The whole window (the mask limits it further), and the parent of the pill: Qt Quick gives the
@@ -165,6 +199,8 @@ Variants {
 
             HoverHandler {
                 id: hover
+                onHoveredChanged: win.followCursor()
+                onPointChanged: win.followCursor()
             }
 
             // A file dragged from File Explorer to the edge or over the dock: the dock comes out
@@ -183,29 +219,53 @@ Variants {
 
                 // Along the edge.
                 readonly property real length: (dock.vertical ? content.implicitHeight : content.implicitWidth) + 2 * dock.pad
+                // Dynamic Glass: how far its ends stand from where they are at rest (whole pixels, so
+                // the rim stays sharp).
+                readonly property real startEdge: -(dock.vertical ? content.y + taskbar.y : content.x + taskbar.x)
+                readonly property int startAside: dock.spreads ? Math.round(taskbar.spreadOffsetAt(startEdge)) : 0
+                readonly property int endAside: dock.spreads ? Math.round(taskbar.spreadOffsetAt(startEdge + length)) : 0
                 // How far it slid out of view (auto-hide).
                 property real slide: win.shown ? 0 : dock.gap + dock.pillThickness + 4
 
                 Behavior on slide {
                     NumberAnimation {
-                        duration: 220
+                        duration: 130
                         easing.type: Easing.OutCubic
                     }
                 }
 
                 width: dock.vertical ? dock.pillThickness : length
                 height: dock.vertical ? length : dock.pillThickness
-                x: dock.vertical ? (dock.edgeName === "left" ? dock.gap - slide : win.width - dock.gap - width + slide) : (win.width - width) / 2
-                y: dock.vertical ? (win.height - height) / 2 : (dock.edgeName === "top" ? dock.gap - slide : win.height - dock.gap - height + slide)
-                radius: Math.min(18, dock.pillThickness / 2)
-                color: dock.material.active ? "transparent" : Qt.alpha(Theme.surface, 0.86)
+                x: dock.vertical ? (dock.edgeName === "left" ? dock.gap - slide : win.width - dock.gap - width + slide) : dock.dynamicGlass ? Math.round((win.width - width) / 2) : (win.width - width) / 2
+                y: dock.vertical ? (dock.dynamicGlass ? Math.round((win.height - height) / 2) : (win.height - height) / 2) : (dock.edgeName === "top" ? dock.gap - slide : win.height - dock.gap - height + slide)
+                radius: dock.dynamicGlass ? Math.round(dock.iconSize * 22 / 52) : Math.min(18, dock.pillThickness / 2)
+                color: dock.plain ? Qt.alpha(Theme.surface, 0.86) : "transparent"
                 border.color: Theme.popupBorder
-                border.width: dock.outline && !dock.material.active ? 1 : 0
+                border.width: dock.outline && dock.plain ? 1 : 0
+
+                Loader {
+                    x: dock.vertical ? 0 : pill.startAside
+                    y: dock.vertical ? pill.startAside : 0
+                    width: pill.width + (dock.vertical ? 0 : pill.endAside - pill.startAside)
+                    height: pill.height + (dock.vertical ? pill.endAside - pill.startAside : 0)
+                    active: dock.dynamicGlass
+                    sourceComponent: DynamicGlass {
+                        glassColors: dock.glassColors
+                        radius: pill.radius
+                        vertical: dock.vertical
+                        motion: dock.material.overridden ? dock.material.motion : "always"
+                        hovered: win.hovering
+                        shown: win.shown
+                        // The two glass themes glow; in the others the light is a hint.
+                        strength: dock.material.active ? 0.62 : 0.12
+                        strengthFar: dock.material.active ? 0.4 : 0.12
+                    }
+                }
 
                 PrismGlass {
                     id: prism
                     anchors.fill: parent
-                    visible: dock.material.style === "prism"
+                    visible: !dock.dynamicGlass && dock.material.style === "prism"
                     material: dock.material
                     radius: pill.radius
                 }
@@ -213,7 +273,7 @@ Variants {
                 AuroraGlass {
                     id: aurora
                     anchors.fill: parent
-                    visible: dock.material.style === "aurora"
+                    visible: !dock.dynamicGlass && dock.material.style === "aurora"
                     material: dock.material
                     radius: pill.radius
                     hovered: win.hovering
@@ -246,19 +306,29 @@ Variants {
                         id: start
 
                         visible: dock.conf.showStart
+                        // Dynamic Glass: it grows and gives way like the icons.
+                        readonly property real restCentre: dock.vertical ? y + height / 2 - taskbar.y : x + width / 2 - taskbar.x
+                        readonly property real aside: dock.spreads ? taskbar.spreadOffsetAt(restCentre) : 0
+                        transform: Translate {
+                            x: dock.vertical ? 0 : start.aside
+                            y: dock.vertical ? start.aside : 0
+                        }
+
                         width: dock.buttonSize
                         height: dock.buttonSize
 
                         Rectangle {
+                            id: startTile
                             anchors.centerIn: parent
                             width: dock.iconSize
                             height: dock.iconSize
                             radius: dock.iconSize / 4
-                            color: startHover.hovered ? Theme.accentFill : Qt.alpha(Theme.accent, 0.18)
-                            scale: startHover.hovered && dock.magnification > 1 ? 1.15 : 1
+                            color: dock.dynamicGlass ? "transparent" : startHover.hovered ? Theme.accentFill : Qt.alpha(Theme.accent, 0.18)
+                            scale: dock.spreads ? taskbar.spreadScaleAt(start.restCentre) : startHover.hovered && dock.magnification > 1 ? 1.15 : 1
                             transformOrigin: dock.edgeName === "top" ? Item.Top : dock.edgeName === "left" ? Item.Left : dock.edgeName === "right" ? Item.Right : Item.Bottom
 
                             Behavior on scale {
+                                enabled: !dock.spreads
                                 NumberAnimation {
                                     duration: 120
                                 }
@@ -314,7 +384,13 @@ Variants {
 
                     // The line after Start: a resize handle, like the dividers (drag it up or down).
                     Item {
+                        id: startLine
                         visible: start.visible
+                        readonly property real aside: dock.spreads ? taskbar.spreadOffsetAt(dock.vertical ? y + height / 2 - taskbar.y : x + width / 2 - taskbar.x) : 0
+                        transform: Translate {
+                            x: dock.vertical ? 0 : startLine.aside
+                            y: dock.vertical ? startLine.aside : 0
+                        }
                         width: dock.vertical ? dock.iconSize * 0.7 : 9
                         height: dock.vertical ? 9 : dock.iconSize * 0.7
 
@@ -322,7 +398,7 @@ Variants {
                             anchors.centerIn: parent
                             width: dock.vertical ? parent.width : 1
                             height: dock.vertical ? 1 : parent.height
-                            color: Theme.popupBorder
+                            color: taskbar.dividerColor
                         }
 
                         HoverHandler {
@@ -363,6 +439,9 @@ Variants {
                         showCount: false
                         indicator: true
                         indicatorDot: true
+                        indicatorColor: dock.dynamicGlass ? dock.glassColors.mark : Theme.text
+                        activeIndicatorColor: dock.dynamicGlass ? dock.glassColors.mark : Theme.accent
+                        dividerColor: dock.dynamicGlass ? Qt.alpha(dock.glassColors.mark, 0.35) : Theme.popupBorder
                         idleOpacity: 1.0
                         buttonBackgrounds: false
                         resizeFromDividers: true
@@ -379,6 +458,9 @@ Variants {
                         buttonHeight: dock.buttonSize
                         magnification: dock.magnification
                         magnifyOrigin: dock.edgeName === "top" ? Item.Top : dock.edgeName === "left" ? Item.Left : dock.edgeName === "right" ? Item.Right : Item.Bottom
+                        magnifySpread: dock.spreads
+                        spreadCursor: win.spreadCursor
+                        spreadStrength: win.spreadStrength
                         // The window's hover covers the room the icons grow into; the taskbar's own
                         // does not, so the dock tells it where the cursor is.
                         magnifyAt: {

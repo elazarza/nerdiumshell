@@ -445,7 +445,7 @@ Window {
                     { "label": "Position Dock", "glyph": g("dock"), "page": "dockPosition", "disabled": dock.merged },
                     { "label": "Icon Size", "glyph": g("size"), "page": floatingDock ? "dockFloatSize" : "dockSize" },
                     { "label": "Magnify Icons", "glyph": g("size"), "checked": floatingDock ? dockFloat.magnify !== false : dock.merged && dock.magnify !== false, "disabled": !floatingDock && !dock.merged, "run": () => { if (floatingDock) root.setting("dock.floating.magnify", dockFloat.magnify === false); else root.setting("dock.magnify", dock.magnify === false); return true; } },
-                    { "label": "Dock Border", "glyph": g("dock"), "checked": floatingDock && dockFloat.border !== false, "disabled": !floatingDock, "run": () => { root.setting("dock.floating.border", dockFloat.border === false); return true; } },
+                    { "label": "Dock Border", "glyph": g("dock"), "checked": floatingDock && dockFloat.glass !== true && dockFloat.border !== false, "disabled": !floatingDock || dockFloat.glass === true, "run": () => { root.setting("dock.floating.border", dockFloat.border === false); return true; } },
                     { "label": "Hide Delay", "glyph": g("clock"), "page": "dockHideDelay", "disabled": !floatingDock || dockHide === "never" },
                     { "label": "Auto-Hide", "glyph": g("hide"), "page": "dockAutoHide", "checked": floatingDock && dockHide !== "never", "disabled": !floatingDock },
                     { "label": "Group Windows", "glyph": g("group"), "page": "dockGroup", "checked": dock.grouping },
@@ -474,8 +474,14 @@ Window {
                     {
                         "label": "Floating (macOS style)",
                         "glyph": g("dock"),
-                        "checked": floatingDock,
-                        "run": () => { root.setting("dock.merged", false); root.setting("dock.style", "floating"); return true; }
+                        "checked": floatingDock && dockFloat.glass !== true,
+                        "run": () => { root.setting("dock.merged", false); root.setting("dock.style", "floating"); root.setting("dock.floating.glass", false); return true; }
+                    },
+                    {
+                        "label": "Dynamic Glass (floating)",
+                        "glyph": g("glassy"),
+                        "checked": floatingDock && dockFloat.glass === true,
+                        "run": () => { root.setting("dock.merged", false); root.setting("dock.style", "floating"); root.setting("dock.floating.glass", true); return true; }
                     }
                 ]
             },

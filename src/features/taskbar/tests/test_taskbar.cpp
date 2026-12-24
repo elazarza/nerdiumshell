@@ -1172,3 +1172,45 @@ TEST_F(TaskbarWidgetTest, AnIconMagnifiedFromItsCentreKeepsTheButtonsHitArea) {
   EXPECT_DOUBLE_EQ(hit->height(), button->height());
   EXPECT_DOUBLE_EQ(hit->width(), button->width());
 }
+
+TEST_F(TaskbarWidgetTest, ASpreadingStripMovesAsideWithoutBeingLaidOutAgain) {
+  system_->add(kFirst, QStringLiteral("One"), QStringLiteral("a"));
+  system_->add(kSecond, QStringLiteral("Two"), QStringLiteral("b"));
+  Harness h;
+  ASSERT_TRUE(start(h, QStringLiteral("iconSize: 20; magnification: 1.5; magnifySpread: true")));
+  ASSERT_TRUE(waitFor(h, QStringLiteral("taskbarButton-w:102")));
+  QQuickItem* first = findItem(h.window(), QStringLiteral("taskbarButton-w:101"));
+  QQuickItem* second = findItem(h.window(), QStringLiteral("taskbarButton-w:102"));
+  QQuickItem* taskbar = first;
+  while (taskbar != nullptr && !taskbar->property("spreadCursor").isValid()) {
+    taskbar = taskbar->parentItem();
+  }
+  ASSERT_NE(taskbar, nullptr);
+  const auto middle = [&](QQuickItem* item) {
+    return item->mapToItem(taskbar, QPointF(item->width() / 2, 0)).x();
+  };
+  const double firstAtRest = middle(first);
+  const double secondAtRest = middle(second);
+  const double length = taskbar->width();
+  const double width = first->width();
+
+  // The icon under the cursor keeps its place, its neighbour gives way, at once.
+  taskbar->setProperty("spreadCursor", firstAtRest);
+  taskbar->setProperty("spreadStrength", 1.0);
+  EXPECT_NEAR(middle(first), firstAtRest, 0.01);
+  EXPECT_GT(middle(second), secondAtRest + 5);
+  EXPECT_DOUBLE_EQ(taskbar->width(), length);
+  EXPECT_DOUBLE_EQ(first->width(), width);
+
+  // Two ends far from the cursor stay equally far apart wherever it is.
+  const auto offset = [&](double along) {
+    double value = 0;
+    QMetaObject::invokeMethod(taskbar, "spreadOffsetAt", Q_RETURN_ARG(double, value),
+                              Q_ARG(double, along));
+    return value;
+  };
+  EXPECT_NEAR(offset(firstAtRest + 1000) - offset(firstAtRest - 1000), 25, 0.01);
+
+  taskbar->setProperty("spreadStrength", 0.0);
+  EXPECT_NEAR(middle(second), secondAtRest, 0.01);
+}

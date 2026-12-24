@@ -32,7 +32,7 @@ Installed themes live in `%USERPROFILE%\.config\nerdium\themes\<name>`; the acti
 | `backgrounds\` | the wallpaper (first by name) |
 | `backgrounds\animated\` | animated backgrounds (GIFs, videos), each with a still of the same name as its poster: in the Background picker and the rotation's animated mode. Omarchy ignores the folder |
 | `waku\theme.qml` | used as is, if the theme ships one |
-| `nerdium\material.json` | the bar and the floating dock drawn as cut glass ([Aurum Prism](../../themes/nerdium/aurum-prism)) or aurora ice ([Aurora Veil](../../themes/nerdium/aurora-veil)) |
+| `nerdium\material.json` | the bar and the floating dock drawn as cut glass ([Aurum Prism](../../themes/nerdium/aurum-prism)) or aurora ice ([Aurora Veil](../../themes/nerdium/aurora-veil)). The Dynamic Glass dock needs no file: it takes `background`, `accent` and a second palette colour from `colors.toml` |
 
 Not carried over: Hyprland's blur, rounding and animations on application windows, and terminal
 configs. Nerdium styles its own bars and popups.

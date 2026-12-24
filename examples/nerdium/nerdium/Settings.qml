@@ -57,6 +57,8 @@ QtObject {
                     "magnify": true,
                     "autoHide": false,
                     "border": true,
+                    // Dynamic Glass: clear glass in the theme's colours with light drifting through it.
+                    "glass": false,
                     "hideDelay": 700,
                     "gap": 8
                 }
