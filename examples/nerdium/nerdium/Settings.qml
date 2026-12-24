@@ -104,6 +104,16 @@ QtObject {
             // dock) and "off" override it.
             "glass": {
                 "motion": "theme"
+            },
+            // The theme's colours in Windows and other programs (Appearance > App Windows). Off puts
+            // back what was there before.
+            "apps": {
+                // Dark or light mode and the accent colour.
+                "windows": true,
+                // Window borders and title bars, while Nerdium runs.
+                "frames": true,
+                "terminal": true,
+                "vscode": false
             }
         })
 

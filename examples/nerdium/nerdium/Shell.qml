@@ -50,6 +50,29 @@ ShellRoot {
         theme: shell.material.theme
     }
 
+    // ---------------------------------------------------------------- the theme in other programs
+
+    // Window borders and title bars, live.
+    S.WindowFrames {
+        enabled: (shell.settings.data.apps || {}).frames !== false && shell.material.theme !== ""
+        activeBorder: shell.glassColors.accent
+        border: shell.glassColors.line
+        caption: shell.glassColors.body
+        captionText: shell.glassColors.text
+    }
+
+    // Windows' own colours, Windows Terminal and VS Code: waku-theme reads the switches, writes what
+    // changed and puts back what is switched off. On start (a theme change reloads the shell), and
+    // once a switch settles.
+    readonly property string appSwitches: JSON.stringify(shell.settings.data.apps || {}) + shell.material.theme
+    onAppSwitchesChanged: appsTimer.restart()
+    Timer {
+        id: appsTimer
+        interval: 1500
+        running: true
+        onTriggered: shell.tool.theme(["apps", "sync"])
+    }
+
     // The NerdiumShell logo font: the mark is U+E001.
     FontLoader {
         id: brand

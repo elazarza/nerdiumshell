@@ -3,7 +3,7 @@ import QtQuick
 import Quickshell.Io
 import waku
 
-// The three colours of the Dynamic Glass dock, from the active theme's colors.toml, so that every
+// The colours of the Dynamic Glass dock, from the active theme's colors.toml, so that every
 // theme has them: `body` tints the glass (background), `accent` is the rim and the first light
 // (accent), `edge` the second light. A theme names no second light, so it is the palette's most
 // vivid colour well away from the accent; the themes in `edges` have one picked by eye.
@@ -18,6 +18,10 @@ QtObject {
     readonly property color accent: colors.accent || Theme.accent
     readonly property color body: colors.background || Qt.alpha(Theme.surface, 1)
     readonly property color edge: edges[theme] || second()
+    // For the frames of other programs' windows: the title bar's text, and the border of a window
+    // that is not in front.
+    readonly property color text: colors.foreground || Theme.text
+    readonly property color line: colors.lighter_background || Qt.tint(body, Qt.alpha(text, 0.14))
     // On a light body, marks are dark.
     readonly property color mark: 0.299 * body.r + 0.587 * body.g + 0.114 * body.b > 0.55 ? "#1b2430" : "#ffffff"
 

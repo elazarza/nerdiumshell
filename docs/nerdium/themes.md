@@ -56,3 +56,27 @@ Make an Omarchy theme ([Omarchy's guide](https://omarchy.org/manual/making-your-
 `colors.toml` is enough; add `shell.bar.toml` for the bar and `backgrounds\` for wallpapers. Put a
 `LICENSE` in the repository, and say where every wallpaper comes from (your own, or a named licence)
 so it can be bundled.
+
+## The theme in Windows and other programs
+
+A theme also colours what is around the bar. Appearance > App Windows (`apps.*` in `nerdium.json`)
+has a switch for each:
+
+| Switch | What it changes |
+| --- | --- |
+| `windows` | Windows' dark or light mode and its accent colour, so Settings, File Explorer, Notepad and other apps that follow them match |
+| `frames` | the border of every window (the accent on the one in front) and the title bar of programs that use Windows' own. Windows 11 only, while Nerdium runs |
+| `terminal` | Windows Terminal: a "Nerdium" colour scheme for every profile that does not name its own, and a matching tab bar |
+| `vscode` | VS Code, Insiders and VSCodium: the interface and the main syntax colours, over the VS Code theme you use. **Off by default** |
+
+What was there before is saved first, and switching off (or uninstalling Nerdium) puts it back. A
+colour you have changed by hand since then is yours and stays; in VS Code, colours you have set
+yourself always win. Comments and layout of the settings files are kept.
+
+Programs that draw their own title bar (browsers, Discord, Spotify) show only the border, and windows
+of programs running as administrator keep Windows' colours.
+
+`nerdium theme apps` shows what is themed, `nerdium theme apps sync` applies the switches and
+`nerdium theme apps restore` puts everything back. The code is
+[`tools/theme/app-themes.ps1`](../../tools/theme/app-themes.ps1); `tools/theme/test-app-themes.ps1`
+tests it without touching your settings.

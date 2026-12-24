@@ -23,6 +23,13 @@ if (Test-Path $wakuc) {
 }
 Get-Process nerdium, nerdium-keys, waku, wakukeys -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$Dest*" } | Stop-Process -Force -ErrorAction SilentlyContinue
 
+# Windows, Windows Terminal and VS Code get the colours back that they had before Nerdium's themes.
+$themeTool = Join-Path $Dest 'bin\waku-theme.ps1'
+if (Test-Path (Join-Path $Dest 'bin\app-themes.ps1')) {
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $themeTool apps restore
+    if ($LASTEXITCODE -ne 0) { Write-Warning "Some colours could not be put back; what they were is in $env:TEMP\nerdium-app-themes.json"; Copy-Item (Join-Path $env:LOCALAPPDATA 'Nerdium\app-themes.json') (Join-Path $env:TEMP 'nerdium-app-themes.json') -ErrorAction SilentlyContinue }
+}
+
 Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Programs')) 'Nerdium.lnk') -ErrorAction SilentlyContinue
 Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Startup')) 'Nerdium.lnk') -ErrorAction SilentlyContinue
 

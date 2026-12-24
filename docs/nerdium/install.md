@@ -72,4 +72,5 @@ nerdium uninstall                 # keeps your config
 nerdium uninstall -RemoveConfig   # deletes it too
 ```
 
-The font and the wallpaper are left as they are.
+The font and the wallpaper are left as they are. Windows, Windows Terminal and VS Code get back the
+colours they had before.

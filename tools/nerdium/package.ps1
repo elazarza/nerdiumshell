@@ -8,7 +8,7 @@
                   dist\waku: its waku.exe, wakuc.exe and wakukeys.exe under Nerdium's names
       waku.exe    a copy of nerdium.exe for one release, so the installers of 0.4.9 and before
                   (which check for waku.exe) accept the package; install.ps1 does not keep it
-      bin\        nerdium.ps1/.cmd, waku-theme.ps1/.cmd
+      bin\        nerdium.ps1/.cmd, waku-theme.ps1/.cmd, app-themes.ps1
       themes\     sources.json, nerdium\, bundled\, config-only\, CREDITS.md, README.md
       examples\nerdium\   the default bar
       templates\theme\    the starting point of `nerdium theme new`
@@ -43,6 +43,7 @@ Copy-Item (Join-Path $Out 'nerdium.exe') (Join-Path $Out 'waku.exe')
 $bin = New-Item -ItemType Directory -Force (Join-Path $Out 'bin')
 Copy-Item (Join-Path $root 'tools\nerdium\nerdium.ps1') $bin
 Copy-Item (Join-Path $root 'tools\theme\waku-theme.ps1') $bin
+Copy-Item (Join-Path $root 'tools\theme\app-themes.ps1') $bin
 # The monitor's process list.
 Copy-Item (Join-Path $root 'tools\nerdium\sampler.ps1') $bin
 foreach ($name in 'nerdium', 'waku-theme') {

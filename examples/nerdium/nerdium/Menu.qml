@@ -132,6 +132,20 @@ Window {
         }
     }
 
+    // The app list is read in the background from the first time it is asked for, and again after a
+    // change in the Start menu: what is on screen follows it. Asked for here, so it is there when
+    // the menu opens.
+    readonly property int appCount: S.AppsService.count
+    onAppCountChanged: {
+        if (!visible || stack[stack.length - 1] !== "apps")
+            return;
+        const at = list.currentIndex;
+        applyFilter();
+        if (at > 0 && at < shown.length)
+            list.currentIndex = at;
+    }
+    readonly property bool waiting: loading || (stack[stack.length - 1] === "apps" && filter.text === "" && S.AppsService.loading)
+
     function applyFilter() {
         const name = stack[stack.length - 1];
         if (name === "apps") {
@@ -252,7 +266,18 @@ Window {
                     { "label": "Icons", "glyph": g("icons"), "page": "icons" },
                     { "label": "Menu Bar", "glyph": g("bar"), "page": "bar" },
                     { "label": "Dock", "glyph": g("dock"), "page": "dock" },
-                    { "label": "Glass Motion", "glyph": g("appearance"), "page": "glassMotion" }
+                    { "label": "Glass Motion", "glyph": g("appearance"), "page": "glassMotion" },
+                    { "label": "App Windows", "glyph": g("screens"), "page": "appWindows" }
+                ]
+            },
+            // The theme's colours outside Nerdium. Off puts back what was there before.
+            "appWindows": {
+                "title": "Theme App Windows",
+                "items": [
+                    toggleItem("Windows Dark/Light and Accent", g("darkmode"), "apps.windows"),
+                    toggleItem("Window Borders and Title Bars", g("screens"), "apps.frames"),
+                    toggleItem("Windows Terminal", g("edit"), "apps.terminal"),
+                    toggleItem("VS Code", g("edit"), "apps.vscode")
                 ]
             },
             // The motion in a glass theme's bar and dock (Aurum Prism's sweep, Aurora Veil's drift).
@@ -861,7 +886,7 @@ Window {
             color: Qt.alpha(Theme.text, 0.5)
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
-            text: root.loading ? "Loading…" : "Nothing here"
+            text: root.waiting ? "Loading…" : "Nothing here"
         }
     }
 }

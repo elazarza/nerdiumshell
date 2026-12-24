@@ -28,13 +28,14 @@
     waku-theme wallpaper next
     waku-theme update
     waku-theme fonts      # JetBrainsMono Nerd Font: Omarchy's font and waku's icon fallback
+    waku-theme apps       # what of the theme is in Windows and other programs (sync, restore)
     waku-theme new my-theme      # start a theme from the template, in .\my-theme
     waku-theme search tokyo      # community themes on GitHub (topics nerdium-theme, omarchy-theme)
 #>
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('install', 'set', 'list', 'catalog', 'marketplace', 'search', 'new', 'current', 'update', 'remove', 'wallpaper', 'rotate', 'font', 'apply', 'fonts', 'help')]
+    [ValidateSet('install', 'set', 'list', 'catalog', 'marketplace', 'search', 'new', 'current', 'update', 'remove', 'wallpaper', 'rotate', 'font', 'apply', 'fonts', 'apps', 'help')]
     [string]$Command = 'help',
 
     [Parameter(Position = 1)]
@@ -1262,6 +1263,10 @@ switch ($Command) {
     'wallpaper' { Invoke-Wallpaper $(if ($Target) { $Target } else { 'next' }) $Rest }
     'rotate' { Invoke-Rotate }
     'font' { Set-ThemeFont $Target }
+    'apps' {
+        . (Join-Path $PSScriptRoot 'app-themes.ps1')
+        Invoke-Apps $(if ($Target) { $Target } else { 'status' })
+    }
     'fonts' {
         Install-NerdFont
         # Re-apply in a new process: this one's font list predates the install.

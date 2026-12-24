@@ -15,6 +15,7 @@ $ErrorActionPreference = 'Stop'
 $bin = Join-Path $env:LOCALAPPDATA 'waku\bin'
 New-Item -ItemType Directory -Force $bin | Out-Null
 Copy-Item -Force (Join-Path $PSScriptRoot 'waku-theme.ps1') $bin
+Copy-Item -Force (Join-Path $PSScriptRoot 'app-themes.ps1') $bin
 
 $cmd = "@echo off`r`npowershell.exe -NoProfile -ExecutionPolicy Bypass -File `"%~dp0waku-theme.ps1`" %*`r`n"
 [IO.File]::WriteAllText((Join-Path $bin 'waku-theme.cmd'), $cmd, (New-Object Text.ASCIIEncoding))

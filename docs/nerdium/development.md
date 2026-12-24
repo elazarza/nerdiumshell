@@ -62,7 +62,7 @@ finds it).
 | --- | --- |
 | `install.ps1`, `uninstall.ps1` | the installer |
 | `tools/nerdium/` | the `nerdium` command, `package.ps1` |
-| `tools/theme/` | `waku-theme` (themes, fonts), `sync-themes.ps1`, `check-themes.ps1` |
+| `tools/theme/` | `waku-theme` (themes, fonts), `app-themes.ps1` (the theme in Windows and other programs), `sync-themes.ps1`, `check-themes.ps1`, `test-app-themes.ps1` |
 | `themes/` | the theme library |
 | `examples/nerdium/` | the default config: `shell.qml` and the Nerdium shell in `nerdium/` (Bar, Dock, Menu, Carousel, Monitor, Settings, Icons, Tool); lint it with the `all_qmllint` target |
 | `iconpacks/`, `tools/iconpacks/` | the icon packs; the generator and the glyph check |
