@@ -1156,3 +1156,19 @@ TEST_F(TaskbarWidgetTest, AMagnifiedIconTakesClicksOverTheRoomItGrowsInto) {
   EXPECT_DOUBLE_EQ(hit->height(), button->height() + 10.0);
   EXPECT_DOUBLE_EQ(hit->width(), button->width());
 }
+
+// In a bar the icon grows both ways inside the bar: the button takes the mouse as it is, so it
+// never covers the next one on a side bar.
+TEST_F(TaskbarWidgetTest, AnIconMagnifiedFromItsCentreKeepsTheButtonsHitArea) {
+  system_->add(kFirst, QStringLiteral("One"), QStringLiteral("a"));
+  Harness h;
+  ASSERT_TRUE(
+      start(h, QStringLiteral("iconSize: 20; magnification: 1.5; magnifyOrigin: Item.Center")));
+  ASSERT_TRUE(waitFor(h, QStringLiteral("taskbarButton-w:101")));
+  QQuickItem* button = findItem(h.window(), QStringLiteral("taskbarButton-w:101"));
+  QQuickItem* hit = findItem(h.window(), QStringLiteral("taskbarHitArea"));
+  ASSERT_NE(hit, nullptr);
+  EXPECT_DOUBLE_EQ(hit->y(), 0.0);
+  EXPECT_DOUBLE_EQ(hit->height(), button->height());
+  EXPECT_DOUBLE_EQ(hit->width(), button->width());
+}

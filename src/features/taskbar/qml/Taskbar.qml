@@ -33,7 +33,7 @@ import waku.services as S
 //
 // `magnification` (1: off) makes a dock: the icon under the cursor grows to that scale and its
 // neighbours within `magnifyRange` icon widths grow less, away from `magnifyOrigin` (the side the
-// icons stand on, Item.Bottom for a dock at the bottom). The buttons keep their size, so the strip
+// icons stand on, Item.Bottom for a dock at the bottom; Item.Center grows them both ways). The buttons keep their size, so the strip
 // does not move; leave room on the magnified side. The enlarged icons reach past the taskbar,
 // where its own hover cannot follow: a dock that watches the cursor over that room too sets
 // `magnifyAt` (the cursor along the strip, in the taskbar's coordinates; -1 when away). `buttonBackgrounds: false` drops the hover and
@@ -391,17 +391,23 @@ Item {
     Flickable {
         id: view
 
-        x: root.vertical || !root.overflowing ? 0 : root.arrowSize
-        y: root.vertical && root.overflowing ? root.arrowSize : 0
-        width: root.vertical ? root.implicitWidth : root.viewLength
-        height: root.vertical ? root.viewLength : root.implicitHeight
+        // A scrolling strip is clipped at its ends, not where a magnified icon grows.
+        readonly property real grow: root.overflowing && root.magnification > 1 ? root.iconSize * (root.magnification - 1) : 0
+
+        x: root.vertical ? -grow : root.overflowing ? root.arrowSize : 0
+        y: !root.vertical ? -grow : root.overflowing ? root.arrowSize : 0
+        width: root.vertical ? root.implicitWidth + 2 * grow : root.viewLength
+        height: root.vertical ? root.viewLength : root.implicitHeight + 2 * grow
         clip: root.overflowing
         interactive: false
-        contentWidth: strip.implicitWidth
-        contentHeight: strip.implicitHeight
+        contentWidth: strip.implicitWidth + (root.vertical ? 2 * grow : 0)
+        contentHeight: strip.implicitHeight + (root.vertical ? 0 : 2 * grow)
 
         Strip {
             id: strip
+
+            x: root.vertical ? view.grow : 0
+            y: root.vertical ? 0 : view.grow
 
             spacing: 2 * root.buttonMargin
             leftPadding: root.buttonMargin
@@ -638,7 +644,7 @@ Item {
                     Item {
                         id: hit
 
-                        readonly property real reach: root.magnification > 1 ? root.iconSize * (root.magnification - 1) : 0
+                        readonly property real reach: root.magnification > 1 && root.magnifyOrigin !== Item.Center ? root.iconSize * (root.magnification - 1) : 0
                         readonly property bool acrossWidth: root.magnifyOrigin === Item.Left || root.magnifyOrigin === Item.Right
 
                         objectName: "taskbarHitArea"

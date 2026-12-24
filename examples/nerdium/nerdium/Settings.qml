@@ -48,6 +48,8 @@ QtObject {
                 "previews": true,
                 // Files dragged onto an icon: the app's window comes up, a drop opens them with it.
                 "dropFiles": true,
+                // In the bar: icons grow under the cursor (the floating dock has its own switch).
+                "magnify": true,
                 // "panel": a strip along the edge; "floating": a macOS-style dock (FloatingDock.qml)
                 "style": "panel",
                 "floating": {

@@ -444,7 +444,7 @@ Window {
                     { "label": "Dock Style", "glyph": g("dock"), "page": "dockStyle" },
                     { "label": "Position Dock", "glyph": g("dock"), "page": "dockPosition", "disabled": dock.merged },
                     { "label": "Icon Size", "glyph": g("size"), "page": floatingDock ? "dockFloatSize" : "dockSize" },
-                    { "label": "Magnify Icons", "glyph": g("size"), "checked": floatingDock && dockFloat.magnify !== false, "disabled": !floatingDock, "run": () => { root.setting("dock.floating.magnify", dockFloat.magnify === false); return true; } },
+                    { "label": "Magnify Icons", "glyph": g("size"), "checked": floatingDock ? dockFloat.magnify !== false : dock.merged && dock.magnify !== false, "disabled": !floatingDock && !dock.merged, "run": () => { if (floatingDock) root.setting("dock.floating.magnify", dockFloat.magnify === false); else root.setting("dock.magnify", dock.magnify === false); return true; } },
                     { "label": "Dock Border", "glyph": g("dock"), "checked": floatingDock && dockFloat.border !== false, "disabled": !floatingDock, "run": () => { root.setting("dock.floating.border", dockFloat.border === false); return true; } },
                     { "label": "Hide Delay", "glyph": g("clock"), "page": "dockHideDelay", "disabled": !floatingDock || dockHide === "never" },
                     { "label": "Auto-Hide", "glyph": g("hide"), "page": "dockAutoHide", "checked": floatingDock && dockHide !== "never", "disabled": !floatingDock },

@@ -39,6 +39,8 @@ Panel {
     background: bar.glass || conf.style === "clear" ? "transparent" : conf.style === "opaque" ? Qt.alpha(Theme.surface, 1) : Theme.surface
 
     content: Item {
+        id: barArea
+
         // The light runs across the glass (the aurora flares) when the cursor comes onto the bar.
         HoverHandler {
             id: barHover
@@ -102,6 +104,17 @@ Panel {
                     hoverPreview: bar.dockConf.previews !== false
                     dropTargets: bar.dockConf.dropFiles !== false
                     showOnlyVisible: true
+                    // The icon under the cursor grows inside the bar, up to 1.5 times, as far as the
+                    // bar's thickness allows.
+                    magnification: bar.dockConf.magnify === false ? 1 : Math.max(1, Math.min(1.5, (bar.thickness - 4) / iconSize))
+                    magnifyOrigin: Item.Center
+                    // Followed over the whole bar, so the cursor can rest on the screen edge.
+                    magnifyAt: {
+                        if (!barHover.hovered)
+                            return -1;
+                        const p = taskbar.mapFromItem(barArea, barHover.point.position.x, barHover.point.position.y);
+                        return taskbar.vertical ? p.y : p.x;
+                    }
                     // The room up to the clock (or the end group when there is no clock), so many
                     // windows scroll instead of running under it.
                     maxLength: {
