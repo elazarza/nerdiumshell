@@ -223,9 +223,12 @@ Config + fetch: Osaka Jade, Liftoff, RetroPC, Solitude, Forest Night, Black Turq
 Sakura Mochi, Tokyo Liftoff, Abstract Black. From author: Lumon, Giants, Coppernight, Akane, IBM,
 Felix, Ash, Midnight, Futurism and bjarneo's Matrix.
 
-Any other Omarchy theme works too:
+Every theme of [Omarchy's catalogue](https://themes.omarchy.org) is in the menu too (**Install → Theme**,
+with previews, a search and colour filters) and installs by name; any other Omarchy theme works by
+its address:
 
 ```powershell
+nerdium theme install snow
 nerdium theme install https://github.com/owner/omarchy-something-theme
 ```
 

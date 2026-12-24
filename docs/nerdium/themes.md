@@ -9,6 +9,8 @@ its reference is [tools/theme/README.md](../../tools/theme/README.md).
 ```powershell
 nerdium theme catalog                 # the library: * active, + installed
 nerdium theme install outpost         # install from the library and switch to it
+nerdium theme marketplace             # every theme of themes.omarchy.org
+nerdium theme install snow            # a name the library does not have: from that catalogue
 nerdium theme install https://github.com/owner/omarchy-x-theme   # any Omarchy theme repository
 nerdium theme install C:\themes\mine  # a folder
 nerdium theme set matrix              # switch between installed themes

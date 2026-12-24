@@ -5,11 +5,15 @@ import waku
 import waku.services as S
 
 // A strip of big preview cards in the middle of the screen: the installed themes (mode "themes",
-// with a card that leads to the library), the library's themes that are not installed (mode
-// "install") or the active theme's backgrounds (mode "backgrounds", with a card to add your own). Left/Right
+// with a card that leads to the others), the themes that are not installed (mode "install":
+// Nerdium's library, then all of Omarchy's catalogue, with a search and filters) or the active theme's backgrounds (mode "backgrounds", with a card to add your own). Left/Right
 // or the wheel move, Enter or a click picks, Escape or a click outside closes. The card in front
 // is large, the ones beside it smaller and dimmer; the current theme or background has an accent
 // frame.
+//
+// Mode "install" has about a thousand cards. A picture from the web loads when its card comes on
+// screen, small, and sharp for the card in front once it stays there; the engine keeps those it
+// has shown on disk. A card that is never scrolled to downloads nothing.
 Window {
     id: root
 
@@ -19,9 +23,20 @@ Window {
     property var cards: []
     property bool loading: false
     property bool wasActive: false
-    // Previews that arrived after the cards were made: theme name -> file.
-    property var pictures: ({})
-    property bool fetching: false
+
+    // Mode "install": every card, of which `cards` are those the search and the filters let through.
+    property var library: []
+    property var market: []
+    property bool marketLoading: false
+    property bool marketMissing: false
+    property string shade: ""
+    property string hue: ""
+    readonly property var hues: ["red", "orange", "yellow", "green", "teal", "blue", "purple", "pink", "gray"]
+    readonly property var hueColors: ["#e5484d", "#f0803c", "#f0c93d", "#4cb86a", "#2fb5ac", "#4a86f0", "#9a6af0", "#ec6bb4", "#9a9da5"]
+
+    // The theme being installed: its card's title, and why it failed.
+    property string installing: ""
+    property string failure: ""
 
     readonly property real cardW: Math.round(Math.min(width * 0.42, 880))
     readonly property real cardH: Math.round(cardW * 9 / 16)
@@ -45,7 +60,14 @@ Window {
         visible = true;
         requestActivate();
         S.Wallpapers.focusWindow(root);
-        keys.forceActiveFocus();
+        takeKeys();
+    }
+
+    function takeKeys() {
+        if (mode === "install")
+            search.forceActiveFocus();
+        else
+            keys.forceActiveFocus();
     }
 
     function close() {
@@ -76,21 +98,24 @@ Window {
                 root.show(out);
             });
         } else if (mode === "install") {
+            library = [];
+            market = [];
+            search.text = "";
+            shade = "";
+            hue = "";
+            failure = "";
+            marketLoading = true;
+            marketMissing = false;
             root.tool.json(["catalog"], list => {
-                const out = (list || []).filter(t => !t.installed).map(t => ({
-                    "key": t.name,
-                    "title": t.title + (t.tier === "config-only" ? "  · wallpapers from author" : t.tier === "catalog" ? "  · from author" : ""),
-                    "image": t.preview !== "" ? t.preview : t.wallpaper,
-                    "mockBar": t.preview === "" && t.wallpaper !== "",
-                    "waiting": t.preview === "" && t.wallpaper === "",
-                    "current": false,
-                    "accent": t.accent,
-                    "background": t.background,
-                    "foreground": t.foreground
-                }));
-                root.show(out);
-                if (out.some(c => c.waiting))
-                    root.fetchPictures();
+                root.library = list || [];
+                root.loading = false;
+                root.refilter();
+            });
+            root.tool.json(["marketplace"], answer => {
+                root.marketLoading = false;
+                root.marketMissing = answer === null || answer.catalogue === null;
+                root.market = root.marketMissing ? [] : answer.catalogue.themes.filter(t => answer.installed.indexOf(t.slug) < 0);
+                root.refilter();
             });
         } else {
             root.tool.json(["wallpaper", "list"], w => {
@@ -115,18 +140,109 @@ Window {
         }
     }
 
-    // The library's previews come from the themes' authors; each card gets its own as it arrives.
-    function fetchPictures() {
-        if (fetching)
+    function hexOr(text, fallback) {
+        return /^#([0-9a-f]{6}|[0-9a-f]{8})$/i.test(text || "") ? text : fallback;
+    }
+
+    // Omarchy's names for the hue of a colour, for the library themes its catalogue does not list.
+    function hueOf(text) {
+        const c = Qt.color(hexOr(text, "#808080"));
+        if (c.hslSaturation < 0.12)
+            return "gray";
+        const h = c.hslHue * 360;
+        return h < 15 || h >= 345 ? "red" : h < 45 ? "orange" : h < 70 ? "yellow" : h < 160 ? "green" : h < 195 ? "teal" : h < 255 ? "blue" : h < 290 ? "purple" : "pink";
+    }
+
+    // Every theme that can be installed: the library's, then Omarchy's (featured, then by stars)
+    // without those the library has.
+    readonly property var everything: {
+        const repoOf = t => t.repo.replace("https://github.com/", "").toLowerCase();
+        const byRepo = {};
+        for (const t of market)
+            byRepo[repoOf(t)] = t;
+        const have = {};
+        const out = [];
+        for (const t of library) {
+            const twin = byRepo[repoOf(t)];
+            have[t.name] = true;
+            if (repoOf(t) !== "elazarza/nerdiumshell")
+                have[repoOf(t)] = true;
+            if (t.installed)
+                continue;
+            const shipped = t.preview !== "" && !t.preview.startsWith("https:");
+            out.push(entry(t.name, t.title, t.tier === "nerdium" ? "E-MaaN" : t.repo.split("/")[0], t.stars, twin ? twin.mode : t.mode, twin ? twin.hue : hueOf(t.accent), twin ? twin.tags : [], {
+                "image": shipped ? t.preview : t.wallpaper,
+                "mockBar": !shipped && t.wallpaper !== "",
+                "web": shipped || t.wallpaper !== "" ? "" : twin ? twin.thumb : t.preview,
+                "accent": hexOr(t.accent, twin ? hexOr(twin.accent, "") : ""),
+                "background": hexOr(t.background, twin ? hexOr(twin.background, "") : ""),
+                "foreground": hexOr(t.foreground, twin ? hexOr(twin.foreground, "") : ""),
+                "note": t.tier === "nerdium" ? "made for Nerdium" : ""
+            }));
+        }
+        const rest = market.filter(t => !have[t.slug] && !have[repoOf(t)]);
+        rest.sort((a, b) => (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || b.stars - a.stars);
+        for (const t of rest) {
+            out.push(entry("omarchy:" + t.slug, t.name, t.author, t.stars, t.mode, t.hue, t.tags, {
+                "image": "",
+                "mockBar": false,
+                "web": t.thumb,
+                "accent": hexOr(t.accent, ""),
+                "background": hexOr(t.background, ""),
+                "foreground": hexOr(t.foreground, ""),
+                "note": t.featured ? "featured by Omarchy" : ""
+            }));
+        }
+        return out;
+    }
+
+    function entry(key, title, author, stars, mode, hue, tags, more) {
+        return Object.assign({
+            "key": key,
+            "title": title,
+            "shade": mode,
+            "hue": hue,
+            "current": false,
+            "words": [title, key.replace("omarchy:", ""), author, mode, hue].concat(tags || []).join(" ").toLowerCase(),
+            "sub": ["by " + author, stars > 0 ? "★ " + stars : "", more.note].filter(x => x !== "").join("   ·   ")
+        }, more);
+    }
+
+    // Every word typed has to be in the name, author, colour or tags; names that start with what
+    // was typed come first. The card in front stays in front if it is still there.
+    function refilter() {
+        if (mode !== "install" || loading)
             return;
-        fetching = true;
-        root.tool.lines(["previews"], line => {
-            const tab = line.indexOf("\t");
-            if (tab > 0)
-                root.pictures = Object.assign({}, root.pictures, {
-                    [line.slice(0, tab)]: line.slice(tab + 1).trim()
-                });
-        }, () => root.fetching = false);
+        const typed = search.text.trim().toLowerCase();
+        const words = typed.split(/\s+/).filter(w => w !== "");
+        const found = everything.filter(c => (shade === "" || c.shade === shade) && (hue === "" || c.hue === hue) && words.every(w => c.words.indexOf(w) >= 0));
+        const named = typed === "" ? found : found.filter(c => c.title.toLowerCase().startsWith(typed));
+        const front = typed === "" && cards.length > 0 && strip.currentIndex > 0 ? cards[strip.currentIndex].key : "";
+        show(typed === "" ? found : named.concat(found.filter(c => named.indexOf(c) < 0)));
+        const at = front === "" ? -1 : cards.findIndex(c => c.key === front);
+        if (at > 0) {
+            strip.currentIndex = at;
+            strip.positionViewAtIndex(at, ListView.Center);
+        }
+    }
+
+    // Downloads the theme while the picker shows it, then switches to it (which reloads the shell).
+    // Closing the picker does not stop it.
+    function install(card) {
+        if (installing !== "")
+            return;
+        installing = card.title;
+        failure = "";
+        root.tool.run(["install", card.key, "-NoSet"], text => {
+            const done = /Installed '([^']+)'/.exec(text);
+            root.installing = "";
+            if (done === null) {
+                root.failure = "Could not install " + card.title + ". Check the connection and try again.";
+                return;
+            }
+            root.tool.theme(["set", done[1]]);
+            root.close();
+        });
     }
 
     function show(list) {
@@ -140,6 +256,15 @@ Window {
         strip.positionViewAtIndex(i, ListView.Center);
     }
 
+    // Enter right after typing: what was typed counts, not the cards from before it.
+    function pickFound() {
+        if (typing.running) {
+            typing.stop();
+            refilter();
+        }
+        pick(cards[strip.currentIndex]);
+    }
+
     function pick(card) {
         if (card === undefined)
             return;
@@ -147,16 +272,19 @@ Window {
             mode = "install";
             cards = [];
             load();
+            takeKeys();
             return;
         }
         if (card.add === true) {
             root.tool.run(["wallpaper", "add"], () => root.load());
             return;
         }
+        if (mode === "install") {
+            install(card);
+            return;
+        }
         if (mode === "themes")
             root.tool.theme(["set", card.key]);
-        else if (mode === "install")
-            root.tool.theme(["install", card.key]);
         else
             root.tool.theme(["wallpaper", "set", card.key]);
         close();
@@ -199,13 +327,181 @@ Window {
         }
     }
 
+    // One filter of the row under the search.
+    component Chip: Rectangle {
+        id: chip
+
+        property string text: ""
+        property bool on: false
+        signal picked
+
+        width: chipText.implicitWidth + 24
+        height: 28
+        radius: 14
+        color: on ? Theme.accent : Qt.alpha("#ffffff", chipHover.hovered ? 0.22 : 0.12)
+
+        Text {
+            id: chipText
+            anchors.centerIn: parent
+            color: chip.on ? Theme.onAccent : "#ffffff"
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSize
+            text: chip.text
+        }
+
+        HoverHandler {
+            id: chipHover
+        }
+
+        TapHandler {
+            onTapped: chip.picked()
+        }
+    }
+
+    Column {
+        id: finder
+
+        visible: root.mode === "install"
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: Math.max(16, (strip.y - height) / 2)
+        spacing: 14
+
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(560, root.width * 0.6)
+            height: 42
+            radius: Math.min(Theme.popupRadius, 21)
+            color: Qt.alpha(Theme.popupSurface, 1)
+            border.color: Qt.alpha(Theme.text, 0.25)
+            border.width: 1
+
+            TextInput {
+                id: search
+
+                anchors.left: parent.left
+                anchors.leftMargin: 16
+                anchors.right: count.left
+                anchors.rightMargin: 12
+                anchors.verticalCenter: parent.verticalCenter
+                clip: true
+                color: Theme.text
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize + 2
+                onTextChanged: typing.restart()
+
+                Keys.onEscapePressed: {
+                    if (text !== "")
+                        text = "";
+                    else
+                        root.close();
+                }
+                Keys.onLeftPressed: strip.decrementCurrentIndex()
+                Keys.onRightPressed: strip.incrementCurrentIndex()
+                Keys.onReturnPressed: root.pickFound()
+                Keys.onEnterPressed: root.pickFound()
+                Keys.onTabPressed: {
+                    root.shade = root.shade === "" ? "dark" : root.shade === "dark" ? "light" : "";
+                    root.refilter();
+                }
+
+                Text {
+                    visible: search.text === ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: Qt.alpha(Theme.text, 0.5)
+                    font: search.font
+                    text: "Search by name, author, colour or tag"
+                }
+            }
+
+            Text {
+                id: count
+                anchors.right: parent.right
+                anchors.rightMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                color: Qt.alpha(Theme.text, 0.6)
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize
+                text: root.marketLoading ? "Loading Omarchy's themes…" : root.marketMissing ? root.cards.length + " · Omarchy's list could not be loaded" : root.cards.length === 1 ? "1 theme" : root.cards.length + " themes"
+            }
+        }
+
+        Row {
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: 8
+
+            Repeater {
+                model: [["", "All"], ["dark", "Dark"], ["light", "Light"]]
+
+                Chip {
+                    required property var modelData
+                    text: modelData[1]
+                    on: root.shade === modelData[0]
+                    onPicked: {
+                        root.shade = modelData[0];
+                        root.refilter();
+                    }
+                }
+            }
+
+            Item {
+                width: 8
+                height: 28
+            }
+
+            Repeater {
+                model: root.hues
+
+                // A colour; clicked again it lets go.
+                Rectangle {
+                    id: dot
+
+                    required property string modelData
+                    required property int index
+
+                    objectName: "hue-" + modelData
+                    width: 28
+                    height: 28
+                    radius: 14
+                    color: "transparent"
+                    border.width: root.hue === modelData ? 2 : 0
+                    border.color: "#ffffff"
+
+                    Rectangle {
+                        anchors.centerIn: parent
+                        width: dotHover.hovered ? 22 : 18
+                        height: width
+                        radius: width / 2
+                        color: root.hueColors[dot.index]
+                    }
+
+                    HoverHandler {
+                        id: dotHover
+                    }
+
+                    TapHandler {
+                        onTapped: {
+                            root.hue = root.hue === dot.modelData ? "" : dot.modelData;
+                            root.refilter();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    Timer {
+        id: typing
+        interval: 120
+        onTriggered: root.refilter()
+    }
+
     ListView {
         id: strip
 
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        height: root.cardH + 90
+        height: root.cardH + 110
         orientation: ListView.Horizontal
         spacing: -root.cardW * 0.12
         model: root.cards
@@ -232,7 +528,27 @@ Window {
             required property int index
             readonly property bool front: ListView.isCurrentItem
             readonly property int distance: Math.abs(index - strip.currentIndex)
-            readonly property string picture: modelData.image !== "" ? modelData.image : root.pictures[modelData.key] || ""
+            readonly property string picture: modelData.image
+            // A preview from the web, and Omarchy's larger copy of it.
+            readonly property string web: modelData.web || ""
+            readonly property string webLarge: web.startsWith("https://cdn.themes.omarchy.org/") && web.endsWith("/480.webp") ? web.replace(/480\.webp$/, "1200.webp") : ""
+            property bool settled: false
+
+            onFrontChanged: {
+                settled = false;
+                if (front)
+                    settle.restart();
+                else
+                    settle.stop();
+            }
+            Component.onCompleted: if (front)
+                settle.restart()
+
+            Timer {
+                id: settle
+                interval: 250
+                onTriggered: card.settled = true
+            }
 
             width: root.cardW
             height: strip.height
@@ -278,6 +594,26 @@ Window {
                         source: card.picture !== "" ? Thumbnails.url(card.picture, Math.round(root.cardW * 1.5)) : ""
                     }
 
+                    Image {
+                        id: small
+                        objectName: "webPreview"
+                        visible: status === Image.Ready
+                        anchors.fill: parent
+                        asynchronous: true
+                        fillMode: Image.PreserveAspectCrop
+                        // Omarchy's are small already; an author's own can be a full screenshot.
+                        sourceSize: card.webLarge !== "" ? undefined : Qt.size(root.cardW, root.cardH)
+                        source: card.web
+                    }
+
+                    Image {
+                        visible: status === Image.Ready
+                        anchors.fill: parent
+                        asynchronous: true
+                        fillMode: Image.PreserveAspectCrop
+                        source: card.settled ? card.webLarge : ""
+                    }
+
                     // A theme without a preview: its wallpaper with a strip of its bar colours.
                     Rectangle {
                         visible: card.modelData.mockBar === true
@@ -298,8 +634,8 @@ Window {
                                 model: 5
                                 Rectangle {
                                     required property int index
-                                    width: parent.height
-                                    height: parent.height
+                                    width: height
+                                    height: parent ? parent.height : 0
                                     radius: 2
                                     color: index === 0 ? card.modelData.accent : Qt.alpha(card.modelData.foreground !== undefined ? card.modelData.foreground : "#ffffff", 0.55)
                                 }
@@ -324,14 +660,38 @@ Window {
                         text: "+  " + card.modelData.title
                     }
 
-                    // A library theme whose preview has not arrived (or could not be downloaded).
-                    Text {
-                        visible: card.modelData.waiting === true && card.picture === ""
+                    // Until the preview is there, the theme's own colours.
+                    Column {
+                        visible: card.web !== "" && small.status !== Image.Ready
                         anchors.centerIn: parent
-                        color: Theme.text
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Math.round(root.cardH * 0.05)
-                        text: root.fetching ? "Loading preview…" : "No preview"
+                        spacing: 16
+
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            color: card.modelData.foreground || Theme.text
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Math.round(root.cardH * 0.08)
+                            textFormat: Text.PlainText
+                            text: card.modelData.title
+                        }
+
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            width: root.cardW * 0.18
+                            height: 6
+                            radius: 3
+                            color: card.modelData.accent || Theme.accent
+                        }
+
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            visible: small.status === Image.Error
+                            color: card.modelData.foreground || Theme.text
+                            opacity: 0.6
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.fontSize
+                            text: "The preview could not be loaded"
+                        }
                     }
 
                     Rectangle {
@@ -367,7 +727,20 @@ Window {
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize + 10
                 font.bold: true
-                text: card.modelData.title
+                textFormat: Text.PlainText
+                text: root.installing !== "" ? "Installing " + root.installing + "…" : card.modelData.title
+            }
+
+            Text {
+                visible: card.front && text !== ""
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: root.cardH + 66
+                color: root.failure !== "" ? Theme.warn : "#ffffff"
+                opacity: root.failure !== "" ? 1 : 0.75
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.fontSize + 1
+                textFormat: Text.PlainText
+                text: root.failure !== "" ? root.failure : card.modelData.sub || ""
             }
         }
     }
@@ -378,6 +751,6 @@ Window {
         color: "#ffffff"
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize + 4
-        text: root.loading ? "Loading…" : root.mode === "install" ? "Every library theme is installed" : "Nothing to show"
+        text: root.loading ? "Loading…" : root.mode === "install" ? "No theme matches" : "Nothing to show"
     }
 }

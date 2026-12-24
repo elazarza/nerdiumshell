@@ -9,10 +9,12 @@ tools\theme\install.ps1                      # puts waku-theme on your PATH and 
 
 waku-theme install https://github.com/devSviat/omarchy-abstract-black-theme
 waku-theme install owner/omarchy-some-theme -NoSet   # download only
+waku-theme marketplace                       # every theme of themes.omarchy.org
+waku-theme install omarchy:snow -NoSet       # one of them, at the version Omarchy checked
 waku-theme set abstract-black                # switch
 waku-theme list                              # * marks the active theme
 waku-theme wallpaper next                    # cycle the theme's backgrounds (also: previous, list)
-waku-theme update                            # git pull every theme, re-apply the active one
+waku-theme update                            # git pull, or Omarchy's latest checked version; re-applies the active one
 waku-theme remove some-theme
 waku-theme fonts                             # install JetBrainsMono Nerd Font (install.ps1 does this)
 ```

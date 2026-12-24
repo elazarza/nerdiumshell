@@ -15,7 +15,8 @@
     fontFamily = "Cascadia Code"); they are applied on top of every theme.
 
     Nerdium ships a theme library (themes\sources.json): "waku-theme catalog" lists it and
-    "waku-theme install <name>" installs a theme from it by name.
+    "waku-theme install <name>" installs a theme from it by name. A name that is not in it is
+    looked up in Omarchy's catalogue (https://themes.omarchy.org), as is "omarchy:<name>".
 
 .EXAMPLE
     waku-theme catalog
@@ -33,7 +34,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('install', 'set', 'list', 'catalog', 'previews', 'search', 'new', 'current', 'update', 'remove', 'wallpaper', 'rotate', 'font', 'apply', 'fonts', 'help')]
+    [ValidateSet('install', 'set', 'list', 'catalog', 'marketplace', 'search', 'new', 'current', 'update', 'remove', 'wallpaper', 'rotate', 'font', 'apply', 'fonts', 'help')]
     [string]$Command = 'help',
 
     [Parameter(Position = 1)]
@@ -47,7 +48,7 @@ param(
     [switch]$NoSet,
     # set/apply: keep the current wallpaper.
     [switch]$NoWallpaper,
-    # list, catalog, wallpaper list: machine-readable output (the Nerdium menu reads it).
+    # list, catalog, marketplace, wallpaper list: machine-readable output (the Nerdium menu reads it).
     [switch]$Json,
     # rotate: only when the last rotation is at least -Minutes old.
     [switch]$IfDue,
@@ -597,20 +598,10 @@ function Install-FromLibrary($Entry, [string]$Dest) {
     }
 }
 
-# The author's preview picture of a library theme that is not shipped whole, as
-# @{ Url; Path }: the file at the pinned commit, and where its download is kept. $null: none.
-function Get-PreviewSource($Entry) {
-    $prop = $Entry.PSObject.Properties['preview']
-    if (-not $prop -or -not $prop.Value) { return $null }
-    $cache = Join-Path $env:LOCALAPPDATA 'Nerdium\cache\previews'
-    return @{
-        Url  = "https://raw.githubusercontent.com/$($Entry.repo)/$($Entry.commit)/$($prop.Value)"
-        Path = Join-Path $cache ("$($Entry.name)-$($Entry.commit.Substring(0, 12))" + [IO.Path]::GetExtension($prop.Value))
-    }
-}
-
 # What the menu's Install Theme cards show for each library theme.
 function Get-CatalogCards {
+    # Previews that 0.4.16 downloaded all at once.
+    Remove-Item -LiteralPath (Join-Path $env:LOCALAPPDATA 'Nerdium\cache\previews') -Recurse -Force -ErrorAction SilentlyContinue
     $installed = Get-ThemeNames
     $lib = Get-LibraryDir
     foreach ($t in Get-Library) {
@@ -625,8 +616,9 @@ function Get-CatalogCards {
             if ($walls.Count) { $wallpaper = $walls[0] }
             $p = try { Get-Palette $dir } catch { $null }
         }
-        $src = Get-PreviewSource $t
-        if ($src -and (Test-Path $src.Path)) { $preview = $src.Path }
+        # Not shipped whole: the author's picture, which the menu loads when its card is on screen.
+        $prop = $t.PSObject.Properties['preview']
+        if (-not $preview -and $prop -and $prop.Value) { $preview = "https://raw.githubusercontent.com/$($t.repo)/$($t.commit)/$($prop.Value)" }
         [ordered]@{
             name       = $t.name
             title      = $t.title
@@ -639,47 +631,98 @@ function Get-CatalogCards {
             accent     = if ($p) { Format-Color $p.Accent } else { '' }
             background = if ($p) { Format-Color $p.Background } else { '' }
             foreground = if ($p) { Format-Color $p.Foreground } else { '' }
+            mode       = if ($p) { "$($p.Mode)" } else { '' }
         }
     }
 }
 
-# Downloads the preview pictures that are not kept yet, a few at a time, and writes
-# "<name><tab><path>" as each one arrives. One that fails is skipped; the next run tries it again.
-function Save-Previews {
+# ---------------------------------------------------------------- Omarchy's catalogue
+
+# The themes of https://themes.omarchy.org: one JSON file (schema: omacom/omarchy-theme-registry)
+# with every theme's repository and the commit the registry checked.
+$MarketUrl = 'https://cdn.themes.omarchy.org/v1/catalog.min.json'
+$MarketFile = Join-Path $env:LOCALAPPDATA 'Nerdium\cache\omarchy-themes.json'
+$MarketMark = '.omarchy-catalogue.json'
+
+# The catalogue's text, downloaded again when the kept copy is over six hours old (it is rebuilt
+# that often). Without a network the kept copy serves; '' when there is none.
+function Get-MarketText {
+    $kept = Get-Item -LiteralPath $MarketFile -ErrorAction SilentlyContinue
+    if (-not $kept -or $kept.LastWriteTimeUtc -lt [DateTime]::UtcNow.AddHours(-6)) {
+        $part = "$MarketFile.$PID.part"
+        try {
+            [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+            New-Item -ItemType Directory -Force (Split-Path -Parent $MarketFile) | Out-Null
+            $ProgressPreference = 'SilentlyContinue'
+            Invoke-WebRequest -UseBasicParsing -TimeoutSec 20 -Uri $MarketUrl -OutFile $part
+            $new = [IO.File]::ReadAllText($part) | ConvertFrom-Json
+            if ($new.schema_version -ne 1 -or @($new.themes).Count -eq 0) { throw 'not a catalogue this version can read' }
+            Move-Item -Force -LiteralPath $part -Destination $MarketFile
+        } catch {
+            Write-Verbose "Omarchy's catalogue: $($_.Exception.Message)"
+            Remove-Item -Force -LiteralPath $part -ErrorAction SilentlyContinue
+        }
+    }
+    if (Test-Path -LiteralPath $MarketFile) { return [IO.File]::ReadAllText($MarketFile).Trim() }
+    return ''
+}
+
+# One theme of the catalogue, or $null. Only an entry whose fields are safe to build paths and
+# addresses from is returned.
+function Find-MarketTheme([string]$Slug) {
+    if ($Slug -notmatch '^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$') { return $null }
+    $text = Get-MarketText
+    if (-not $text) { return $null }
+    $t = @(($text | ConvertFrom-Json).themes) | Where-Object { $_.slug -ceq $Slug } | Select-Object -First 1
+    if (-not $t -or $t.repo -notmatch '^https://github\.com/[\w.-]+/[\w.-]+$' -or $t.commit -notmatch '^[0-9a-f]{40}$') { return $null }
+    return $t
+}
+
+# The theme at the commit the registry checked, and of it only what Nerdium reads: colours, bar
+# and popup settings, pictures, the material and the licence. Scripts, QML and other apps'
+# configuration stay out.
+function Install-FromMarket($Theme, [string]$Dest) {
+    $repo = $Theme.repo -replace '^https://github\.com/', ''
+    Write-Host "Downloading $($Theme.name) from $($Theme.repo) (the author's repository)."
+    $work = Join-Path ([IO.Path]::GetTempPath()) ('nerdium-theme-' + [Guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Force $work | Out-Null
+    try {
+        $archive = Join-Path $work 'src.tar.gz'
+        Save-Download "https://codeload.github.com/$repo/tar.gz/$($Theme.commit)" $archive
+        & (Join-Path $env:SystemRoot 'System32\tar.exe') -xzf $archive -C $work
+        if ($LASTEXITCODE -ne 0) { throw "Could not unpack $repo" }
+        $top = (Get-ChildItem -LiteralPath $work -Directory | Select-Object -First 1).FullName
+        $new = Join-Path $work 'theme'
+        New-Item -ItemType Directory $new | Out-Null
+        $wanted = '^(' + (@(
+                '(colors|alacritty|shell\.[\w-]+)\.toml', 'light\.mode'
+                'preview\.(png|jpe?g|webp)', 'backgrounds\\[^\\]+\.(png|jpe?g|webp|bmp)'
+                'backgrounds\\animated\\[^\\]+\.(png|jpe?g|webp|gif|mp4|m4v|mov|wmv|avi|mkv|webm)'
+                'nerdium\\material\.json', '(LICEN[CS]E|COPYING|CREDITS|README|NOTICE)[\w.-]*'
+            ) -join '|') + ')$'
+        foreach ($f in Get-ChildItem -LiteralPath $top -Recurse -File -Force) {
+            if ($f.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+            $rel = $f.FullName.Substring($top.Length + 1)
+            if ($rel -notmatch $wanted) { continue }
+            $to = Join-Path $new $rel
+            New-Item -ItemType Directory -Force (Split-Path -Parent $to) | Out-Null
+            Move-Item -LiteralPath $f.FullName -Destination $to
+        }
+        Get-Palette $new | Out-Null   # fails here, before anything is installed, if it is not a theme
+        Write-Utf8 (Join-Path $new $MarketMark) ([ordered]@{ slug = $Theme.slug; repo = $Theme.repo; commit = $Theme.commit } | ConvertTo-Json)
+        if (Test-Path -LiteralPath $Dest) { Remove-Item -LiteralPath $Dest -Recurse -Force }
+        Move-Item -LiteralPath $new -Destination $Dest
+    } finally {
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# For the menu: the catalogue as it is, and the names of the installed themes.
+function Write-Market {
     [Console]::OutputEncoding = New-Object Text.UTF8Encoding($false)
-    [Net.ServicePointManager]::DefaultConnectionLimit = 6
-    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $installed = Get-ThemeNames
-    $queue = New-Object System.Collections.Queue
-    foreach ($t in Get-Library) {
-        $src = Get-PreviewSource $t
-        if ($src -and $installed -notcontains $t.name -and -not (Test-Path $src.Path)) {
-            New-Item -ItemType Directory -Force (Split-Path -Parent $src.Path) | Out-Null
-            $queue.Enqueue(@{ Name = $t.name; Url = $src.Url; Path = $src.Path; Part = "$($src.Path).$PID.part" })
-        }
-    }
-    $active = @()
-    while ($queue.Count -or $active.Count) {
-        while ($queue.Count -and $active.Count -lt 6) {
-            $job = $queue.Dequeue()
-            $job.Client = New-Object Net.WebClient
-            $job.Task = $job.Client.DownloadFileTaskAsync($job.Url, $job.Part)
-            $active += $job
-        }
-        [Threading.Tasks.Task]::WaitAny([Threading.Tasks.Task[]]@($active | ForEach-Object { $_.Task })) | Out-Null
-        # Asked once: a task that ends while the others are handled waits for the next round.
-        $done = @($active | Where-Object { $_.Task.IsCompleted })
-        $active = @($active | Where-Object { $done -notcontains $_ })
-        foreach ($job in $done) {
-            $job.Client.Dispose()
-            if ($job.Task.Status -eq 'RanToCompletion') {
-                Move-Item -Force -LiteralPath $job.Part -Destination $job.Path
-                [Console]::Out.WriteLine("$($job.Name)`t$($job.Path)")
-            } else {
-                Remove-Item -Force -LiteralPath $job.Part -ErrorAction SilentlyContinue
-            }
-        }
-    }
+    $text = Get-MarketText
+    $names = (@(Get-ThemeNames) | ForEach-Object { ConvertTo-Json -Compress $_ }) -join ','
+    [Console]::Out.WriteLine('{"installed":[' + $names + '],"catalogue":' + $(if ($text) { $text } else { 'null' }) + '}')
 }
 
 function Show-Catalog {
@@ -783,6 +826,19 @@ function Invoke-Install([string]$Source) {
         return
     }
 
+    # "omarchy:<name>" (the menu), or a bare name the library does not have.
+    if ($Source -match '^omarchy:(.+)$' -or ($Source -match '^([\w.-]+)$' -and -not (Test-Path $Source))) {
+        $slug = $Matches[1]
+        $theme = Find-MarketTheme $slug
+        if (-not $theme) { throw "No theme '$slug' in Nerdium's library or Omarchy's catalogue (or the catalogue could not be downloaded)." }
+        $dest = Join-Path $ThemesDir $slug
+        if (Test-Path $dest) { throw "Theme '$slug' is already installed. Use: waku-theme set $slug" }
+        Install-FromMarket $theme $dest
+        Write-Host "Installed '$slug' in $dest"
+        if (-not $NoSet) { Invoke-Apply $slug }
+        return
+    }
+
     $name = ConvertTo-ThemeName $Source
     $dest = Join-Path $ThemesDir $name
     if (Test-Path $dest) { throw "Theme '$name' is already installed. Use: waku-theme update $name" }
@@ -807,6 +863,17 @@ function Invoke-Update([string]$Name) {
         if (Test-Path (Join-Path $dir '.git')) {
             & git -C $dir pull --quiet --ff-only
             Write-Host "Updated '$n'."
+            continue
+        }
+        # From Omarchy's catalogue: the commit it checked last.
+        $mark = Join-Path $dir $MarketMark
+        if (Test-Path -LiteralPath $mark) {
+            $was = [IO.File]::ReadAllText($mark) | ConvertFrom-Json
+            $theme = Find-MarketTheme $was.slug
+            if ($theme -and $theme.commit -ne $was.commit) {
+                try { Install-FromMarket $theme $dir; Write-Host "Updated '$n'." }
+                catch { Write-Warning "'$n' was not updated: $($_.Exception.Message)" }
+            }
         }
     }
     $current = Get-CurrentTheme
@@ -1147,7 +1214,13 @@ switch ($Command) {
             Write-Json @(Get-CatalogCards)
         } else { Show-Catalog }
     }
-    'previews' { Save-Previews }
+    'marketplace' {
+        if ($Json) { Write-Market } else {
+            $text = Get-MarketText
+            if (-not $text) { throw "Omarchy's catalogue could not be downloaded." }
+            foreach ($t in @(($text | ConvertFrom-Json).themes) | Sort-Object stars -Descending) { '{0,5} stars  {1,-36} {2}' -f $t.stars, $t.slug, $t.author }
+        }
+    }
     'search' { Find-Themes $Target }
     'new' { New-Theme $Target }
     'set' { Invoke-Apply $Target }

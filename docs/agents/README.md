@@ -84,7 +84,8 @@ height shrinks by the bar's thickness when `exclusive: true`).
 switches (`-NoSet` only installs); `nerdium theme set <name>` switches. It rewrites `theme.qml`,
 sets the wallpaper and reloads the bar. Verify: `nerdium theme current`.
 
-**Install an outside theme.** `nerdium theme install https://github.com/<owner>/<repo>`. It must
+**Install an outside theme.** `nerdium theme marketplace` lists Omarchy's catalogue (`-Json` for
+everything it knows); `nerdium theme install omarchy:<name>` installs from it. Any repository: `nerdium theme install https://github.com/<owner>/<repo>`. It must
 have `colors.toml` (Omarchy 4) or `alacritty.toml` (Omarchy 3), else it is refused.
 
 **Change the bar or dock.** Edit `nerdium.json` (read it first; keep it valid JSON; change only

@@ -29,6 +29,7 @@
 #include "features/workspaces/qml/virtual_desktops_service.h"
 #include "host/plugin_guard.h"
 #include "host/qml/control_handler.h"
+#include "host/qml/picture_network.h"
 #include "host/qml/shell_host.h"
 #include "host/run_log.h"
 #include "host/startup_trace.h"
@@ -331,7 +332,11 @@ int main(int argc, char* argv[]) {
     }
   }
 
+  // Pictures from the web (theme previews) are kept in <data folder>/pictures, at most 100 MB.
+  waku::host::PictureNetwork pictures(
+      QDir(waku::kernel::appDataDir()).filePath(QStringLiteral("pictures")));
   QQmlEngine engine;
+  engine.setNetworkAccessManagerFactory(&pictures);
   // User-built QML plugins. A folder whose plugin was built for another Qt, flavour or processor
   // is refused, with one log line, before the engine can load anything from it. --safe loads
   // none: it ignores the config home, and recovery must not depend on a plugin.

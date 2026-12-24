@@ -98,6 +98,8 @@ qt_add_qml_module(waku_host
     qml/panel_window.cpp
     qml/persistent_properties.h
     qml/persistent_properties.cpp
+    qml/picture_network.h
+    qml/picture_network.cpp
     qml/popup_placement_qml.h
     qml/qs_window.h
     qml/qs_window.cpp
@@ -133,7 +135,7 @@ qt_add_qml_module(waku_host
 target_include_directories(waku_host PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/qml)
 # QmlPrivate: ShellHost reads a compiled shell's root type without creating it (shell_host.cpp).
 target_link_libraries(waku_host
-  PUBLIC Qt6::Quick Qt6::Qml waku_host_base waku_control waku_kernel
+  PUBLIC Qt6::Quick Qt6::Qml Qt6::Network waku_host_base waku_control waku_kernel
   PRIVATE waku_options Qt6::QmlPrivate)
 waku_qt_generated_code(waku_host)
 
@@ -146,6 +148,7 @@ waku_contribute(
     tests/test_overlays.cpp
     tests/test_panel_geometry.cpp
     tests/test_mask_poller.cpp
+    tests/test_picture_network.cpp
     tests/test_popups.cpp
     tests/test_region_math.cpp
     tests/test_region_mask.cpp

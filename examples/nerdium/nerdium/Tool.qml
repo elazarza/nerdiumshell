@@ -7,7 +7,6 @@ import waku.services as S
 //                                 (setting a theme reloads it)
 //   json([...], cb)               waku-theme with -Json; cb gets the parsed result
 //   run([...], cb)                waku-theme; cb runs when it exits
-//   lines([...], line, cb)        waku-theme; line gets each line it prints, cb runs when it exits
 QtObject {
     id: root
 
@@ -48,34 +47,6 @@ QtObject {
             "parse": false,
             "callback": callback
         });
-    }
-
-    function lines(args, onLine, callback) {
-        reader.createObject(root, {
-            "command": ["powershell.exe"].concat(ps(themeScript, args)),
-            "onLine": onLine,
-            "callback": callback
-        });
-    }
-
-    property Component reader: Component {
-        Process {
-            id: lineProc
-
-            property var onLine: null
-            property var callback: null
-
-            Component.onCompleted: lineProc.running = true
-
-            stdout: SplitParser {
-                onRead: data => lineProc.onLine(data)
-            }
-            onExited: {
-                if (lineProc.callback)
-                    lineProc.callback();
-                lineProc.destroy();
-            }
-        }
     }
 
     // One process per call; it starts itself once its command is set and destroys itself after.
