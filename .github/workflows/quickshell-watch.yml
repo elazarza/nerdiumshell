@@ -35,7 +35,7 @@ jobs:
     outputs:
       issue: ${{ steps.issue.outputs.number }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
 
@@ -117,7 +117,7 @@ jobs:
           KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: echo "present=$([ -n "$KEY" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: steps.key.outputs.present == 'true'
         with:
           ref: main
