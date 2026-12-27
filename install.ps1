@@ -15,6 +15,9 @@
     4. Installs JetBrainsMono Nerd Font (-NoFonts skips it) and the -Theme (default: abstract-black).
     5. Adds Nerdium to the Start menu, starts it at sign-in (-NoAutostart skips it) and starts it
        now (-NoStart skips it).
+    6. After a first install, adds one to the install count at nerdium.ipw.nz: the word site or
+       github, for where this script came from, and nothing else. Updates are not counted.
+       -NoCount or NERDIUM_NO_COUNT=1 skips it.
 
     One line, from PowerShell:
         irm https://raw.githubusercontent.com/elazarza/nerdiumshell/main/install.ps1 | iex
@@ -32,12 +35,16 @@ param(
     [switch]$NoAutostart,
     [switch]$NoFonts,
     [switch]$NoStart,
+    [switch]$NoCount,
     [switch]$Update
 )
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $Repo = 'elazarza/nerdiumshell'
+# nerdium.ipw.nz/install.ps1 serves this script with 'site' here; keep the line as it is.
+$InstallSource = 'github'
+$CountUrl = 'https://nerdium.ipw.nz/api/v1/installs'
 $Dest = Join-Path $env:LOCALAPPDATA 'Programs\Nerdium'
 $ConfigHome = Join-Path $env:USERPROFILE '.config\nerdium'
 $OldConfig = Join-Path $env:USERPROFILE '.config\waku'
@@ -84,6 +91,20 @@ function Get-ReleasePackage {
         Write-Host "    SHA-256 verified"
     }
     return Expand-Package $zip
+}
+
+# A first install of a release (not an update, not a 'dev' build), unless the user said no.
+function Test-CountInstall([string]$InstallVersion) {
+    return (-not $Update -and -not $NoCount -and -not $env:NERDIUM_NO_COUNT -and
+        $InstallVersion -match '^\d+\.\d+\.\d+$' -and -not (Get-BarExe $Dest) -and
+        -not (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Programs\Nerdows')))
+}
+
+# Never fails or holds up an install.
+function Send-InstallCount {
+    try {
+        Invoke-WebRequest -UseBasicParsing -Method Post -Uri $CountUrl -ContentType 'text/plain' -Body $InstallSource -TimeoutSec 5 | Out-Null
+    } catch { }
 }
 
 function Test-VcRuntime {
@@ -135,6 +156,9 @@ try {
         if ($LASTEXITCODE -ne 0) { throw "The Nerdium $version installer failed ($LASTEXITCODE)." }
         return
     }
+
+    $count = Test-CountInstall $version
+    if ($count) { Write-Host '    Adds one to the anonymous install count when done ($env:NERDIUM_NO_COUNT=1 skips it)' }
 
     # 2. Stop a running shell (Nerdium or any waku), so its files can be replaced.
     $running = @(Get-Process nerdium, waku -ErrorAction SilentlyContinue)
@@ -271,6 +295,8 @@ try {
         Step 'Starting Nerdium'
         & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dest 'bin\nerdium.ps1') start
     }
+
+    if ($count) { Send-InstallCount }
 
     Write-Host ''
     Write-Host "Nerdium $version is installed." -ForegroundColor Green

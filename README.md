@@ -98,7 +98,9 @@ The installer:
    its author's repository);
 5. adds Nerdium to the Start menu, starts it at sign-in, and starts it now.
 
-Options: `-Theme <name>` picks another first theme, `-NoAutostart`, `-NoFonts`, `-NoStart`,
+A first install adds one to an anonymous count (`site` or `github`, nothing else); `-NoCount` skips it.
+
+Options: `-Theme <name>` picks another first theme, `-NoAutostart`, `-NoFonts`, `-NoStart`, `-NoCount`,
 `-Package <zip or folder>` installs from a file you already have, `-Version v0.1.0` a specific
 release. Full details: [docs/nerdium/install.md](docs/nerdium/install.md).
 

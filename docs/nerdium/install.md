@@ -32,6 +32,7 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 -Theme matrix -NoAutostar
 | `-NoAutostart` | off | do not start Nerdium at sign-in |
 | `-NoFonts` | off | do not install JetBrainsMono Nerd Font (some icons will show as boxes) |
 | `-NoStart` | off | do not start Nerdium when the install finishes |
+| `-NoCount` | off | do not add this install to the count; `$env:NERDIUM_NO_COUNT=1` does the same for the one-line install |
 | `-Package <zip or folder>` | none | install from this package instead of downloading |
 | `-Version <tag>` | `latest` | which release to download |
 | `-Update` | off | used by `nerdium update`: download even when run from a package, keep the autostart choice |
@@ -56,6 +57,12 @@ the first install, so a waku user keeps their bar.
 
 The release zip's SHA-256 is compared with the digest GitHub records for the release asset. The
 font is downloaded from a pinned Nerd Fonts release and checked against a fixed SHA-256.
+
+## Install count
+
+After a first install of a release, the installer posts one word, `site` or `github` (where the
+script came from), to `https://nerdium.ipw.nz/api/v1/installs`, which keeps a total per day and
+nothing else. Updates and development builds are not counted, and a failed post is ignored.
 
 ## Verify
 
