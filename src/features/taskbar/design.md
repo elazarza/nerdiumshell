@@ -27,7 +27,8 @@ a window with no id never groups.
 
 Options (Python names, camel case): `iconSize`, `tooltip`, `showOnlyVisible`, `strictFiltering`,
 `monitorExclusive`, `hideEmpty`, `grouping`, `showCount`, `ignoreTitles`, `ignoreClasses`,
-`ignoreProcesses`.
+`ignoreProcesses`. `strictFiltering` (only windows with a minimize box) is off by default, unlike
+in Python: the Windows taskbar shows those windows, and the Android Emulator's is one.
 
 ## What is reused and what is new
 

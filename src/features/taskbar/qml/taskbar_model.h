@@ -202,7 +202,7 @@ class TaskbarModel : public QAbstractListModel {
   bool grouping_ = false;
   QString groupBy_ = QStringLiteral("id");
   bool showOnlyVisible_ = false;
-  bool strictFiltering_ = true;
+  bool strictFiltering_ = false;
   bool monitorExclusive_ = false;
   QStringList ignoreTitles_;
   QStringList ignoreClasses_;

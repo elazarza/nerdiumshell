@@ -14,7 +14,8 @@ import waku.services as S
 //
 //     Taskbar { iconSize: 16; grouping: true; tooltip: true; hideEmpty: true }
 //
-// `strictFiltering` leaves out windows that cannot be minimised; `showOnlyVisible` leaves out
+// `strictFiltering` leaves out windows without a minimize box (off by default: the Windows taskbar
+// shows them, and the Android Emulator's window is one); `showOnlyVisible` leaves out
 // windows on another virtual desktop; `monitorExclusive` shows only the windows on the monitor
 // of this bar. `ignoreTitles`, `ignoreClasses` and `ignoreProcesses` hide windows by exact title,
 // window class and executable name. `showCount` draws the number of windows on a grouped button.
@@ -58,7 +59,7 @@ Item {
     property int iconSize: 16
     property bool tooltip: false
     property bool showOnlyVisible: false
-    property bool strictFiltering: true
+    property bool strictFiltering: false
     property bool monitorExclusive: false
     property bool hideEmpty: false
     property bool grouping: false

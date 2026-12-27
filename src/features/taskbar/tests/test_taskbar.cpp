@@ -505,6 +505,7 @@ TEST(TaskbarModel, FiltersWindowsLikeThePythonTaskbar) {
       false;
   f.system->add(kThird, QStringLiteral("Ignored"), QStringLiteral("c"), QStringLiteral("skip.exe"));
   f.start();
+  f.model.setStrictFiltering(true);
   EXPECT_EQ(f.keys(), (QStringList{QStringLiteral("w:101"), QStringLiteral("w:103")}));
 
   f.model.setStrictFiltering(false);
@@ -513,6 +514,14 @@ TEST(TaskbarModel, FiltersWindowsLikeThePythonTaskbar) {
   EXPECT_EQ(f.keys(), (QStringList{QStringLiteral("w:101"), QStringLiteral("w:102")}));
   f.model.setIgnoreTitles({QStringLiteral("Plain")});
   EXPECT_EQ(f.keys(), (QStringList{QStringLiteral("w:102")}));
+}
+
+// The Android Emulator's window has no minimize box; the Windows taskbar shows such windows too.
+TEST(TaskbarModel, AWindowWithoutAMinimizeBoxHasAButtonByDefault) {
+  Fixture f;
+  f.system->add(kFirst, QStringLiteral("Emulator"), QStringLiteral("a")).info.canMinimize = false;
+  f.start();
+  EXPECT_EQ(f.keys(), (QStringList{QStringLiteral("w:101")}));
 }
 
 TEST(TaskbarModel, MonitorExclusiveKeepsOnlyTheWindowsOfTheBarsMonitor) {
