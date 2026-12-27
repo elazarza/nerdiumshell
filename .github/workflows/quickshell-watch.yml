@@ -44,7 +44,8 @@ jobs:
         run: |
           last="${{ inputs.since }}"
           [ -z "$last" ] && last=$(tr -d '[:space:]' < .github/quickshell-upstream.txt)
-          git clone --quiet --filter=blob:none "$QS_URL" qs
+          # A full clone (about 8 MB): the server answers 500 when a partial one fetches its files.
+          git clone --quiet "$QS_URL" qs
           head=$(git -C qs rev-parse HEAD)
           echo "last=$last" >> "$GITHUB_OUTPUT"
           echo "head=$head" >> "$GITHUB_OUTPUT"
