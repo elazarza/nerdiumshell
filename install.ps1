@@ -158,7 +158,7 @@ try {
     }
 
     $count = Test-CountInstall $version
-    if ($count) { Write-Host '    Adds one to the anonymous install count when done ($env:NERDIUM_NO_COUNT=1 skips it)' }
+    if ($count) { Write-Host '    Counts this install anonymously (NERDIUM_NO_COUNT=1 skips it)' }
 
     # 2. Stop a running shell (Nerdium or any waku), so its files can be replaced.
     $running = @(Get-Process nerdium, waku -ErrorAction SilentlyContinue)
