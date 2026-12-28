@@ -217,6 +217,14 @@ int main(int argc, char* argv[]) {
   // process (docs/reviews/2026-10-31-memory-profile.md, "Atlas copies"). A caller that wants the
   // atlas sets QSG_ATLAS_SIZE_LIMIT itself.
   if (!qEnvironmentVariableIsSet("QSG_ATLAS_SIZE_LIMIT")) qputenv("QSG_ATLAS_SIZE_LIMIT", "1");
+  // Qt 6.12 delivers a window's "draw the next frame" request from a vsync thread per monitor
+  // (QDxgiVSyncService). When the displays change under a running shell (Remote Desktop to
+  // console), Qt stops those threads and looks the monitors up again; a window it finds no monitor
+  // for at that moment keeps a request that nothing delivers, and QWindow::requestUpdate() ignores
+  // every later one while that request is pending. The window then draws only when it is exposed.
+  // With the service off Qt delivers the requests from a timer, as it did before 6.9. A caller
+  // that wants the vsync threads sets QT_D3D_NO_VBLANK_THREAD=0.
+  if (!qEnvironmentVariableIsSet("QT_D3D_NO_VBLANK_THREAD")) qputenv("QT_D3D_NO_VBLANK_THREAD", "1");
   QGuiApplication app(argc, argv);
   waku::host::traceStep("application built");
 
