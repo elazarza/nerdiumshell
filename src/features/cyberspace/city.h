@@ -105,6 +105,18 @@ struct Hit {
 // What a ray from `origin` along `direction` (normalised) hits first.
 Hit pick(const City& city, const QVector3D& origin, const QVector3D& direction);
 
+// What Enter does in flight. A tower is a folder to go into, and its faces are covered with the
+// drawers of its files, so pointing at a folder mostly points at one of those: Enter goes into
+// the folder of the chosen tower (`targetTower`), else of the tower pointed at, drawer or not.
+// Only the core (tower 0) is the folder already shown: there Enter opens the chosen drawer
+// (`selectedDrawer`), or chooses the one pointed at.
+struct EnterAction {
+  enum Kind { Nothing, GoInto, Open, Choose };
+  Kind kind = Nothing;
+  int index = -1;  // the tower to go into, or the drawer to open or choose
+};
+EnterAction enterAction(int targetTower, int selectedDrawer, const Hit& pointed);
+
 // "12 KB", "3.4 MB".
 QString sizeText(qint64 bytes);
 

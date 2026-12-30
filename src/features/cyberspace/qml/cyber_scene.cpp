@@ -267,23 +267,25 @@ void CyberScene::open(int drawer) {
 }
 
 void CyberScene::activate() {
-  if (look_.selectedDrawer >= 0) {
-    open(look_.selectedDrawer);
-    return;
-  }
-  if (look_.targetTower > 0) {
-    enter(look_.targetTower);
-    return;
-  }
-  // Nothing is chosen: what the cursor points at, else what is in the middle of the view. A
-  // folder is gone into; a file is chosen first, as a click does.
   const QPointF point = hovering_ ? hover_ : QPointF(width() / 2, height() / 2);
-  const Hit hit = hitAt(point);
-  if (hit.drawer < 0 && hit.tower > 0) {
-    enter(hit.tower);
-  } else if (hit.drawer >= 0) {
-    click(point);
+  const EnterAction action = enterAction(look_.targetTower, look_.selectedDrawer, hitAt(point));
+  switch (action.kind) {
+    case EnterAction::GoInto:
+      enter(action.index);
+      break;
+    case EnterAction::Open:
+      open(action.index);
+      break;
+    case EnterAction::Choose:
+      click(point);
+      break;
+    case EnterAction::Nothing:
+      break;
   }
+}
+
+void CyberScene::openChosen() {
+  if (look_.selectedDrawer >= 0) open(look_.selectedDrawer);
 }
 
 // ---------------------------------------------------------------- each frame
@@ -425,6 +427,12 @@ void CyberScene::keyPressEvent(QKeyEvent* event) {
     event->ignore();
     return;
   }
+  // O by its place on the keyboard too, as the flight keys are (camera.h: HeldKeys).
+  if (event->nativeScanCode() == 0x18 && event->key() != Qt::Key_O) {
+    if (!event->isAutoRepeat()) openChosen();
+    event->accept();
+    return;
+  }
   switch (event->key()) {
     case Qt::Key_Escape:
       emit leaveRequested();
@@ -435,6 +443,9 @@ void CyberScene::keyPressEvent(QKeyEvent* event) {
       break;
     case Qt::Key_Backspace:
       if (!event->isAutoRepeat()) goUp();
+      break;
+    case Qt::Key_O:
+      if (!event->isAutoRepeat()) openChosen();
       break;
     case Qt::Key_Home:
       if (!event->isAutoRepeat()) goHome();

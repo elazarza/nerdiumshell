@@ -16,7 +16,7 @@ import waku.services as S
 //   cannot be steered there.
 // - Flight mode (fly(): Win+Alt+C, or Enter Cyberspace in the Nerdium menu) brings the same scene
 //   to the front in a window of its own, which has the keyboard and the mouse. Escape, or going to
-//   another window, puts it back on the desktop.
+//   another window, puts it back on the desktop; opening a file does not.
 Scope {
     id: root
 
@@ -71,7 +71,8 @@ Scope {
             accent2: colors.edge
             background: Qt.darker(Qt.tint("#02040a", Qt.alpha(colors.body, 0.25)), 1.6)
             onLeaveRequested: root.flying = false
-            onOpened: root.flying = false
+            // The file's program comes to the front; the flight stays, behind it.
+            onOpened: flight.keep = true
         }
     }
 
@@ -79,6 +80,8 @@ Scope {
         id: flight
 
         property bool wasActive: false
+        // A file was just opened: its program taking the front does not end the flight.
+        property bool keep: false
 
         screen: root.targetScreen
         x: root.targetScreen ? root.targetScreen.virtualX : 0
@@ -90,6 +93,7 @@ Scope {
         visible: root.enabled && root.flying
         onVisibleChanged: {
             flight.wasActive = false;
+            flight.keep = false;
             if (flight.visible) {
                 flight.raise();
                 flight.requestActivate();
@@ -99,12 +103,19 @@ Scope {
                 scene.forceActiveFocus();
             }
         }
-        // Another window came to the front (a file was opened, Alt+Tab): back to the desktop.
+        // Another window came to the front (Alt+Tab, a click elsewhere): back to the desktop.
+        // Not when it is the program of a file opened from here: then the flight waits behind
+        // it, and a click on it carries on.
         onActiveChanged: {
-            if (flight.active)
+            if (flight.active) {
                 flight.wasActive = true;
-            else if (flight.wasActive)
+                flight.keep = false;
+                scene.forceActiveFocus();
+            } else if (flight.keep) {
+                flight.keep = false;
+            } else if (flight.wasActive) {
                 root.flying = false;
+            }
         }
 
         // Where you are.
@@ -161,7 +172,7 @@ Scope {
                 }
                 Text {
                     visible: scene.selectionName !== ""
-                    text: scene.selectionDetail + "     Enter: open"
+                    text: scene.selectionDetail + (scene.selectionIsFile ? "     click again or O: open" : "     Enter: go in")
                     color: Qt.alpha(colors.accent, 0.95)
                     font.family: Theme.fontFamily
                     font.pixelSize: 13
@@ -175,7 +186,7 @@ Scope {
             anchors.bottom: parent.bottom
             anchors.margins: 28
             horizontalAlignment: Text.AlignRight
-            text: "W A S D  fly      drag  look      Shift  faster      Space / C  up / down\nclick  go to      Enter  go in / open      Backspace  folder above      Home  start      Esc  leave"
+            text: "W A S D  fly      drag  look      Shift  faster      Space / C  up / down\nclick  choose      Enter  go into folder      click twice / O  open file      Backspace  folder above      Home  start      Esc  leave"
             color: Qt.rgba(1, 1, 1, 0.55)
             font.family: Theme.fontFamily
             font.pixelSize: 12

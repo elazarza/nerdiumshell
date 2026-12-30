@@ -305,6 +305,14 @@ Hit pick(const City& city, const QVector3D& origin, const QVector3D& direction) 
   return best;
 }
 
+EnterAction enterAction(int targetTower, int selectedDrawer, const Hit& pointed) {
+  const int tower = targetTower > 0 ? targetTower : pointed.tower;
+  if (tower > 0) return {EnterAction::GoInto, tower};
+  if (selectedDrawer >= 0) return {EnterAction::Open, selectedDrawer};
+  if (pointed.drawer >= 0) return {EnterAction::Choose, pointed.drawer};
+  return {};
+}
+
 QString sizeText(qint64 bytes) {
   if (bytes < 1024) return QStringLiteral("%1 B").arg(bytes);
   static const char* units[] = {"KB", "MB", "GB", "TB"};

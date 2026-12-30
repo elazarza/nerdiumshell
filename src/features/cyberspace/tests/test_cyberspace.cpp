@@ -241,6 +241,33 @@ TEST(CyberspaceCamera, FliesToAPoseAndSteeringCancelsTheFlight) {
   EXPECT_LT(camera.pose().position.x(), 45.0F);
 }
 
+TEST(CyberspaceCity, EnterGoesIntoTheFolderEvenWhenAFileOnItIsPointedAt) {
+  // A tower's faces are covered with drawers: pointing at folder 3 hits one of its files.
+  EnterAction action = enterAction(-1, -1, Hit{3, 17, 10});
+  EXPECT_EQ(action.kind, EnterAction::GoInto);
+  EXPECT_EQ(action.index, 3);
+  // A file on folder 3 was chosen with a click: Enter still goes into the folder.
+  action = enterAction(3, 17, Hit{});
+  EXPECT_EQ(action.kind, EnterAction::GoInto);
+  EXPECT_EQ(action.index, 3);
+  // The chosen tower wins over the one pointed at.
+  EXPECT_EQ(enterAction(2, -1, Hit{5, -1, 10}).index, 2);
+}
+
+TEST(CyberspaceCity, EnterOnTheCoreOpensOrChoosesAFile) {
+  // The core (tower 0) is the folder shown: its chosen file is opened.
+  EnterAction action = enterAction(0, 4, Hit{});
+  EXPECT_EQ(action.kind, EnterAction::Open);
+  EXPECT_EQ(action.index, 4);
+  // Nothing chosen, a core file pointed at: it is chosen first.
+  action = enterAction(-1, -1, Hit{0, 6, 10});
+  EXPECT_EQ(action.kind, EnterAction::Choose);
+  EXPECT_EQ(action.index, 6);
+  // The core itself, or nothing at all.
+  EXPECT_EQ(enterAction(-1, -1, Hit{0, -1, 10}).kind, EnterAction::Nothing);
+  EXPECT_EQ(enterAction(-1, -1, Hit{}).kind, EnterAction::Nothing);
+}
+
 // The PC keyboard's codes for the places of W, A and D.
 constexpr quint32 kScanW = 0x11;
 constexpr quint32 kScanA = 0x1E;
