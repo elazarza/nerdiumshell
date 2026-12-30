@@ -53,6 +53,7 @@ their `win32/` or `qml/` C++ headers, and `testing/` only from tests. The graph 
 | `tiling` | `workspaces` (the shown virtual desktop and a window's desktop in `virtual_desktops.h`) |
 | `wallpapers` | `workspaces` (`setWallpaperForAllDesktops` in `virtual_desktops.h`) |
 | `livewall` | none (live wallpapers from WallRotate: the desktop layer, pausing, video through Media Foundation) |
+| `cyberspace` | none (a folder drawn as a city to fly through: folder listings, the layout, a Direct3D 11 renderer of its own) |
 | `apps`, `brightness`, `clock`, `color_scheme`, `desktop_state`, `keymap`, `media`, `notifications`, `quickshell_io`, `startup`, `system_stats`, `taskbar`, `tray`, `window_frames`, `workspaces` | no other feature |
 | `app`, `tests/` | everything |
 

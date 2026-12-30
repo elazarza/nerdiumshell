@@ -17,6 +17,8 @@ Scope {
 
     required property var settings
     required property string configHome
+    // A screen something else draws on (the cyberspace background): nothing plays there.
+    property string skipScreen: ""
 
     readonly property var rotation: settings.data.rotation
     // The screens, left to right then top to bottom, as the rotation numbers them.
@@ -70,7 +72,7 @@ Scope {
             readonly property string kind: file !== "" ? S.LiveWall.mediaKind(file) : ""
 
             screenName: root.orderedScreens[win.index].name
-            visible: win.kind === "gif" || win.kind === "video"
+            visible: (win.kind === "gif" || win.kind === "video") && (root.skipScreen === "" || win.screenName !== root.skipScreen)
 
             // Under the GIF or video: its poster (a picture of the same name beside it), else the
             // screen's still wallpaper. A video paused before its first frame (a window covered

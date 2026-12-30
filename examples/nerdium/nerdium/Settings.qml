@@ -89,6 +89,16 @@ QtObject {
                 "pauseOnBattery": false,
                 "videoFps": 60
             },
+            // The cyberspace background (Cyberspace.qml): your folders as a city of towers on the
+            // primary screen's desktop; the hotkey flies into it and back.
+            "cyberspace": {
+                "enabled": false,
+                // The folder it starts in ("": your home folder).
+                "root": "",
+                "fps": 30,
+                "hotkey": "win+alt+c",
+                "pauseOnBattery": true
+            },
             "menu": {
                 "hotkey": "win+alt+space"
             },

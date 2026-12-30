@@ -17,10 +17,12 @@ the menu open so you can change several.
 | **Appearance → Theme** | a carousel of your installed themes, plus a card that leads to all the others; Enter switches |
 | **Appearance → Background** | a carousel of the theme's backgrounds, plus a card to add your own |
 | **Appearance → Background Rotation** | rotate the backgrounds on a timer (below) |
+| **Appearance → Cyberspace Background** | your folders as a city of lit towers on the desktop, to fly through (below) |
 | **Appearance → Font** | any installed font for the bar and popups, or the theme's default |
 | **Appearance → Icons** | the icon pack (below) |
 | **Appearance → Menu Bar** | hide or show; position (top, bottom, left, right); background (opaque, glassy, clear); size; indicators (clock and its format, keyboard language, desktops, music, tray, Wi-Fi, Bluetooth, volume, battery, CPU, RAM, notifications, control center, a Nerdium button) |
 | **Appearance → Background Rotation** | on or off and how often; a different picture per screen; shuffle; **Next** and **Previous Backgrounds**; **Change One Screen**; **What Is on Screen**; **Animated Backgrounds** (off, mixed, only animated; GIFs; videos; only from an `animated` folder; pause when a window covers the screen; pause on battery); **Rotate Which Screens**; where pictures come from (the theme, or a folder of your own). Win+Ctrl+R (`rotation.hotkey`) rotates now |
+| **Appearance → Cyberspace Background** | on or off (off by default); **Enter Cyberspace** (flight mode, also Win+Alt+C); the frame rate (60, 30 or 15 a second); pause on battery |
 | **Appearance → Dock** | hide or show; **Dock Style**: in the bar (the Windows-taskbar layout: Start and app icons at the bar's start), a panel along an edge, or **floating** (macOS style: large icons on a rounded pill off the screen edge, magnified under the cursor, optional **auto-hide**: never, only while a window is maximised on that screen, or always), or **Dynamic Glass** (the floating dock in clear glass, in the colours of whatever theme is active, with light drifting through it and its border; neighbouring icons slide aside as one grows); position; icon size; **magnify icons** (in the bar and on the floating dock, each with its own setting); **group windows** (by app, by program, by app id, or not at all); the **window picker**; **window previews on hover** (live thumbnails, like the Windows taskbar); **dim apps not in front**; **open files dropped on icons** (a file held over a running app brings its window up; a file dragged to the edge brings an auto-hidden dock out); the Start button. A right click on an app shows its jump list (pinned and recent files, its own sections and tasks), starts it again, adds a **divider** after it (a right click on a divider removes it), pins or unpins it and closes it. Icons are all lit; a dot marks an open app and a short line the one in front (**dim apps not in front** to dim the rest) |
 | **Appearance → App Windows** | the theme outside Nerdium, one switch each: **Windows Dark/Light and Accent**, **Window Borders and Title Bars**, **Windows Terminal**, **VS Code** (off unless you turn it on). Off puts back what was there before ([more](themes.md#the-theme-in-windows-and-other-programs)) |
 | **Monitor** | the system monitor (below) |
@@ -81,6 +83,7 @@ to go back to all of them.
   },
   "icons": "fluent",
   "rotation": { "enabled": false, "minutes": 30, "perMonitor": true, "shuffle": true },
+  "cyberspace": { "enabled": false, "root": "", "fps": 30, "hotkey": "win+alt+c", "pauseOnBattery": true },
   "menu": { "hotkey": "win+alt+space" }
 }
 ```
@@ -98,6 +101,7 @@ to go back to all of them.
 | `dock.groupBy` | with `grouping` on: `app` (one button per app, every File Explorer window together), `process` (every window of one program, e.g. all Chrome profiles), `id` (Windows' app id: each Explorer folder apart) |
 | `dock.windowPicker` | `true`: clicking a button with several windows shows a live preview of each to pick from; `false`: the click goes to the next window |
 | `icons` | a pack in `%LOCALAPPDATA%\Programs\Nerdium\iconpacks`: `fluent`, `classic`, `nerd`, `text` |
+| `cyberspace.*` | the cyberspace background (below): `enabled`; `root`, the folder it starts in (`""`: your home folder); `fps`, the most frames a second (5 to 144); `hotkey`, into flight mode and out of it; `pauseOnBattery` |
 | `menu.hotkey` | e.g. `win+alt+space`, `alt+space`, `ctrl+shift+f5` |
 
 An indicator also hides itself when it has nothing to show (no battery, nothing playing).
@@ -134,6 +138,44 @@ nerdium theme wallpaper folder              # open the folder of your added back
 
 Your added backgrounds live in `%USERPROFILE%\.config\nerdium\backgrounds\<theme>`, so updating or
 reinstalling the theme keeps them.
+
+## Cyberspace background
+
+An optional live background in the style of a film's "cyberspace", off by default
+(**Appearance → Cyberspace Background**, or `cyberspace.enabled`). The desktop of the primary
+screen becomes a dark city built from your folders; other screens keep their background.
+
+- **The city is one folder**, at first your home folder (`cyberspace.root` for another).
+- **Each folder in it is a tower** with its name at the top; a folder that holds more is taller.
+- **Each file is a lit drawer** on its folder's tower, coloured by kind (documents, pictures,
+  music, video, code, archives, programs) and brighter the more recently it changed. The files
+  of the city's own folder are on the wider tower in the middle. The names on the drawers appear
+  when you are near a tower.
+
+On the desktop the camera drifts through the city by itself. The desktop icons are in front of a
+background and take the mouse, so to steer you enter **flight mode**: Win+Alt+C
+(`cyberspace.hotkey`), **Enter Cyberspace** in the menu, or `nerdiumctl call nerdium cyberspace`. The
+city then comes to the front and has the keyboard and the mouse:
+
+| Input | Does |
+| --- | --- |
+| W A S D, or the arrow keys | fly forwards, back and sideways (the left and right arrows turn) |
+| Space, C | up, down |
+| Shift | faster |
+| drag with the mouse | look around |
+| mouse wheel | forwards and back |
+| click a tower | fly to it; a second click, a double click or Enter goes into that folder, which becomes the city |
+| Backspace, Home | the folder above; the folder it started in |
+| click a drawer | pull it out and show the file's name, size and date; a second click, a double click or Enter opens it with its program |
+| Esc | back to the desktop (so does opening a file, or going to another window) |
+
+It is kept light: at most `cyberspace.fps` frames a second (30), and nothing is drawn while a
+window covers the screen, the session is locked, the display is off, a fullscreen app runs, or
+the PC is on battery (`cyberspace.pauseOnBattery`). Only names, sizes and dates are read, never
+what is in a file, and nothing is sent anywhere. A folder shows at most 64 towers and 200 drawers
+a tower (a `+N` after a tower's name counts the files left out); hidden and system files and names
+that start with a dot are left out. Needs Direct3D 11. File names are readable on your desktop
+while it is on.
 
 ## Icon packs
 

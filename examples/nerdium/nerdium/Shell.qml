@@ -135,6 +135,7 @@ ShellRoot {
         onInstallThemesRequested: pickerWindow.open("install")
         onBackgroundsRequested: pickerWindow.open("backgrounds")
         onMonitorRequested: monitorWindow.open()
+        onCyberspaceRequested: shell.flyCyberspace()
     }
 
     Carousel {
@@ -181,7 +182,20 @@ ShellRoot {
     // Started while they are on, quit when they go off; a second start of a running one does
     // nothing (one waku per config home).
     readonly property string desktopHome: shell.configHome + "\\nerdium\\desktop"
-    readonly property bool desktopLayerWanted: ((shell.rotation.animated || {}).mode || "off") !== "off" || shell.pinnedAnimated
+    readonly property bool cyberspaceOn: (shell.settings.data.cyberspace || {}).enabled === true
+    readonly property bool desktopLayerWanted: ((shell.rotation.animated || {}).mode || "off") !== "off" || shell.pinnedAnimated || shell.cyberspaceOn
+
+    // Into the cyberspace background's flight mode, or out of it (Cyberspace.qml, which runs in
+    // the desktop layer's process).
+    function flyCyberspace() {
+        if (shell.cyberspaceOn)
+            S.Shell.start(shell.home + "\\nerdiumctl.exe", ["--config-home", shell.desktopHome, "call", "cyberspace", "fly"]);
+    }
+    GlobalShortcut {
+        name: "nerdium-cyberspace"
+        keys: shell.cyberspaceOn ? (shell.settings.data.cyberspace.hotkey || "") : ""
+        onPressed: shell.flyCyberspace()
+    }
 
     // An animated background picked by hand in the background picker (waku-theme writes it to
     // themes\.rotate.json as `pinned`): it plays even while the rotation's animated mode is off.
@@ -286,6 +300,9 @@ ShellRoot {
         }
         function monitor(): void {
             monitorWindow.toggle();
+        }
+        function cyberspace(): void {
+            shell.flyCyberspace();
         }
         // nerdium background next | previous | screen N (the rotation, with the settings).
         function backgroundNext(): void {
