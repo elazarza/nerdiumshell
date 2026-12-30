@@ -25,6 +25,8 @@ Item {
     // How strong the two sets of bands are.
     property real strength: 0.62
     property real strengthFar: 0.4
+    // How much of the body colour is in the glass (less: clearer).
+    property real bodyOpacity: 0.62
     // Room the shadow needs around the slab.
     readonly property int shadowRoom: 44
 
@@ -254,7 +256,7 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            color: Qt.alpha(glass.body, 0.62)
+            color: Qt.alpha(glass.body, glass.bodyOpacity)
         }
         Rectangle {
             anchors.fill: parent

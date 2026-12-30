@@ -416,6 +416,12 @@ TEST(AppsIconProvider, IndexResolvesEncodedIds) {
   EXPECT_EQ(index.sourceFor(s("Dev Tools/Beta")), s("x"));
   EXPECT_EQ(index.sourceFor(s("Dev%20Tools%2FBeta")), s("x"));
   EXPECT_EQ(index.sourceFor(s("nope")), QString());
+  // A full path is its own source: the icon of any file or folder.
+  EXPECT_EQ(index.sourceFor(s("C:\\Tools\\run me.exe")), s("C:\\Tools\\run me.exe"));
+  EXPECT_EQ(index.sourceFor(s("C%3A%2FTools%2Frun%20me.exe")), s("C:\\Tools\\run me.exe"));
+  EXPECT_EQ(index.sourceFor(s("%5C%5Cserver%5Cshare%5Ca.txt")), s("\\\\server\\share\\a.txt"));
+  EXPECT_EQ(index.sourceFor(s("relative\\a.txt")), QString());
+  EXPECT_EQ(index.sourceFor(s("C:")), QString());
   EXPECT_EQ(appIconUrl(s("A B/c!d")), s("image://appicon/A%20B%2Fc%21d"));
 }
 

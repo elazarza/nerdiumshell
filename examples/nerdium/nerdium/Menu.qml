@@ -240,6 +240,7 @@ Window {
         const floatingDock = !dock.merged && dock.style === "floating";
         const dockHide = dockFloat.autoHide === true || dockFloat.autoHide === "maximized" ? "maximized" : dockFloat.autoHide === "always" ? "always" : "never";
         const rot = s.data.rotation;
+        const shortcuts = s.data.shortcuts || ({});
         return {
             "main": {
                 "title": "Go",
@@ -268,6 +269,7 @@ Window {
                     { "label": "Icons", "glyph": g("icons"), "page": "icons" },
                     { "label": "Menu Bar", "glyph": g("bar"), "page": "bar" },
                     { "label": "Dock", "glyph": g("dock"), "page": "dock" },
+                    { "label": "Shortcut Dock", "glyph": g("dock"), "page": "shortcuts", "checked": shortcuts.enabled === true },
                     { "label": "Glass Motion", "glyph": g("appearance"), "page": "glassMotion" },
                     { "label": "App Windows", "glyph": g("screens"), "page": "appWindows" }
                 ]
@@ -290,6 +292,43 @@ Window {
                     choice("Always Moving", g("appearance"), "glass.motion", "always"),
                     choice("Only on Hover", g("appearance"), "glass.motion", "hover"),
                     choice("Still", g("hide"), "glass.motion", "off")
+                ]
+            },
+            // A second, hidden dock of your own apps, files and folders (ShortcutDock.qml).
+            "shortcuts": {
+                "title": "Shortcut Dock",
+                "items": [
+                    toggleItem("Show the Shortcut Dock", g("dock"), "shortcuts.enabled"),
+                    { "label": "Screen Edge", "glyph": g("dock"), "page": "shortcutsEdge" },
+                    { "label": "Place Along the Edge", "glyph": g("dock"), "page": "shortcutsPlace" },
+                    { "label": "Icon Size", "glyph": g("size"), "page": "shortcutsSize" },
+                    { "label": "Hide Until Touched", "glyph": g("hide"), "checked": shortcuts.autoHide !== false, "run": () => { root.setting("shortcuts.autoHide", shortcuts.autoHide === false); return true; } }
+                ]
+            },
+            "shortcutsEdge": {
+                "title": "Screen Edge",
+                "items": [
+                    choice("Left", g("left"), "shortcuts.edge", "left"),
+                    choice("Right", g("right"), "shortcuts.edge", "right"),
+                    choice("Top", g("up"), "shortcuts.edge", "top"),
+                    choice("Bottom", g("down"), "shortcuts.edge", "bottom")
+                ]
+            },
+            "shortcutsPlace": {
+                "title": "Place Along the Edge",
+                "items": [
+                    choice("Start (Top or Left Corner)", g("up"), "shortcuts.place", "start"),
+                    choice("Middle", g("dock"), "shortcuts.place", "middle"),
+                    choice("End (Bottom or Right Corner)", g("down"), "shortcuts.place", "end")
+                ]
+            },
+            "shortcutsSize": {
+                "title": "Icon Size",
+                "items": [
+                    choice("Small", g("size"), "shortcuts.iconSize", 28),
+                    choice("Medium", g("size"), "shortcuts.iconSize", 36),
+                    choice("Large", g("size"), "shortcuts.iconSize", 44),
+                    choice("Huge", g("size"), "shortcuts.iconSize", 56)
                 ]
             },
             "cyberspace": {
@@ -859,15 +898,28 @@ Window {
                     source: row.modelData.image !== undefined ? row.modelData.image : ""
                 }
 
+                // The label, and its check mark right after it. A label too long for the row is cut
+                // short; the mark is not, so it always shows.
                 Text {
+                    id: label
                     anchors.verticalCenter: parent.verticalCenter
                     x: 50
-                    width: parent.width - x - 40
+                    width: Math.min(implicitWidth, parent.width - x - 40 - (mark.visible ? mark.width : 0))
                     elide: Text.ElideRight
                     color: row.selected ? Theme.accent : Theme.text
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.fontSize + 1
-                    text: row.modelData.label + (row.modelData.checked === true ? "  ✓" : "")
+                    text: row.modelData.label
+                }
+
+                Text {
+                    id: mark
+                    visible: row.modelData.checked === true
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: label.x + label.width
+                    color: label.color
+                    font: label.font
+                    text: "  ✓"
                 }
 
                 Text {

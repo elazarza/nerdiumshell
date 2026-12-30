@@ -196,7 +196,7 @@ default (`-DWAKU_DIST_DIR=...` changes it; `dist/` is not tracked):
 dist/waku/
   waku.exe, wakuc.exe, wakukeys.exe
   <Qt runtime>                  from windeployqt, scanning src/ and cmake/deploy_imports/ for QML imports
-                                (the latter lists QtQuick.Layouts, QtQuick.Effects, Qt.labs.folderlistmodel,
+                                (the latter lists QtQuick.Layouts, QtQuick.Effects, QtQuick.Dialogs, Qt.labs.folderlistmodel,
                                 QtQuick.Templates and QtQuick.Controls.Basic, which shells written for
                                 Quickshell import. Controls.Basic is the only Controls style deployed;
                                 a release build adds about 4.2 MB of DLLs and 0.6 MB of QML)

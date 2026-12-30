@@ -63,6 +63,21 @@ QtObject {
                     "gap": 8
                 }
             },
+            // The shortcut dock (ShortcutDock.qml): a second, hidden dock of your own apps, files
+            // and folders, which slides out when the cursor touches its edge.
+            "shortcuts": {
+                "enabled": false,
+                "edge": "right",
+                // Where along the edge: "start" (the top, or the left), "middle" or "end".
+                "place": "middle",
+                "iconSize": 36,
+                // false: it stays in view.
+                "autoHide": true,
+                "hideDelay": 700,
+                // What is on it: { "path": "C:\\...", "name": "optional" }. The plus on the
+                // dock adds to it.
+                "items": []
+            },
             "icons": "fluent",
             "rotation": {
                 "enabled": false,

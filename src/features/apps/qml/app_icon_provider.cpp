@@ -101,8 +101,16 @@ QString IconIndex::sourceFor(const QString& id) const {
   QMutexLocker lock(&mutex_);
   auto it = sources_.constFind(id);
   if (it != sources_.constEnd()) return it.value();
-  it = sources_.constFind(QUrl::fromPercentEncoding(id.toUtf8()));
-  return it == sources_.constEnd() ? QString() : it.value();
+  const QString decoded = QUrl::fromPercentEncoding(id.toUtf8());
+  it = sources_.constFind(decoded);
+  if (it != sources_.constEnd()) return it.value();
+  // Not an app: a file or folder by its full path (C:\..., \\server\...) is its own source.
+  QString path = decoded;
+  path.replace(QLatin1Char('/'), QLatin1Char('\\'));
+  const bool drive = path.size() > 2 && path.at(0).isLetter() && path.at(1) == QLatin1Char(':') &&
+                     path.at(2) == QLatin1Char('\\');
+  const bool share = path.size() > 2 && path.startsWith(QLatin1String("\\\\"));
+  return drive || share ? path : QString();
 }
 
 AppIconProvider::AppIconProvider(std::shared_ptr<IconIndex> index, IconLoader loader)

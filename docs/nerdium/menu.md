@@ -22,6 +22,7 @@ the menu open so you can change several.
 | **Appearance → Icons** | the icon pack (below) |
 | **Appearance → Menu Bar** | hide or show; position (top, bottom, left, right); background (opaque, glassy, clear); size; indicators (clock and its format, keyboard language, desktops, music, tray, Wi-Fi, Bluetooth, volume, battery, CPU, RAM, notifications, control center, a Nerdium button) |
 | **Appearance → Background Rotation** | on or off and how often; a different picture per screen; shuffle; **Next** and **Previous Backgrounds**; **Change One Screen**; **What Is on Screen**; **Animated Backgrounds** (off, mixed, only animated; GIFs; videos; only from an `animated` folder; pause when a window covers the screen; pause on battery); **Rotate Which Screens**; where pictures come from (the theme, or a folder of your own). Win+Ctrl+R (`rotation.hotkey`) rotates now |
+| **Appearance → Shortcut Dock** | a second, hidden dock of your own apps, files and folders (below): on or off (off by default); its screen edge; where along the edge (start, middle or end); icon size; whether it hides until the cursor touches the edge |
 | **Appearance → Cyberspace Background** | on or off (off by default); **Enter Cyberspace** (flight mode, also Win+Alt+C); the frame rate (60, 30 or 15 a second); pause on battery |
 | **Appearance → Dock** | hide or show; **Dock Style**: in the bar (the Windows-taskbar layout: Start and app icons at the bar's start), a panel along an edge, or **floating** (macOS style: large icons on a rounded pill off the screen edge, magnified under the cursor, optional **auto-hide**: never, only while a window is maximised on that screen, or always), or **Dynamic Glass** (the floating dock in clear glass, in the colours of whatever theme is active, with light drifting through it and its border; neighbouring icons slide aside as one grows); position; icon size; **magnify icons** (in the bar and on the floating dock, each with its own setting); **group windows** (by app, by program, by app id, or not at all); the **window picker**; **window previews on hover** (live thumbnails, like the Windows taskbar); **dim apps not in front**; **open files dropped on icons** (a file held over a running app brings its window up; a file dragged to the edge brings an auto-hidden dock out); the Start button. A right click on an app shows its jump list (pinned and recent files, its own sections and tasks), starts it again, adds a **divider** after it (a right click on a divider removes it), pins or unpins it and closes it. Icons are all lit; a dot marks an open app and a short line the one in front (**dim apps not in front** to dim the rest) |
 | **Appearance → App Windows** | the theme outside Nerdium, one switch each: **Windows Dark/Light and Accent**, **Window Borders and Title Bars**, **Windows Terminal**, **VS Code** (off unless you turn it on). Off puts back what was there before ([more](themes.md#the-theme-in-windows-and-other-programs)) |
@@ -81,6 +82,7 @@ to go back to all of them.
     "style": "panel",
     "floating": { "iconSize": 40, "magnify": true, "autoHide": false, "border": true, "hideDelay": 700, "gap": 8 }
   },
+  "shortcuts": { "enabled": false, "edge": "right", "place": "middle", "iconSize": 36, "autoHide": true, "hideDelay": 700, "items": [] },
   "icons": "fluent",
   "rotation": { "enabled": false, "minutes": 30, "perMonitor": true, "shuffle": true },
   "cyberspace": { "enabled": false, "root": "", "fps": 30, "hotkey": "win+alt+c", "pauseOnBattery": true },
@@ -101,6 +103,7 @@ to go back to all of them.
 | `dock.groupBy` | with `grouping` on: `app` (one button per app, every File Explorer window together), `process` (every window of one program, e.g. all Chrome profiles), `id` (Windows' app id: each Explorer folder apart) |
 | `dock.windowPicker` | `true`: clicking a button with several windows shows a live preview of each to pick from; `false`: the click goes to the next window |
 | `icons` | a pack in `%LOCALAPPDATA%\Programs\Nerdium\iconpacks`: `fluent`, `classic`, `nerd`, `text` |
+| `shortcuts.*` | the shortcut dock (below): `enabled`; `edge` (`left`, `right`, `top`, `bottom`); `place`, where along the edge (`start`: the top or the left corner, `middle`, `end`); `iconSize` (16 to 96); `autoHide` (`false`: it stays in view); `hideDelay` (milliseconds it stays after the cursor leaves it); `items`, what is on it: `{ "path": "C:\\Tools\\app.exe" }`, with an optional `"name"` for its tooltip |
 | `cyberspace.*` | the cyberspace background (below): `enabled`; `root`, the folder it starts in (`""`: your home folder); `fps`, the most frames a second (5 to 144); `hotkey`, into flight mode and out of it; `pauseOnBattery` |
 | `menu.hotkey` | e.g. `win+alt+space`, `alt+space`, `ctrl+shift+f5` |
 
@@ -138,6 +141,26 @@ nerdium theme wallpaper folder              # open the folder of your added back
 
 Your added backgrounds live in `%USERPROFILE%\.config\nerdium\backgrounds\<theme>`, so updating or
 reinstalling the theme keeps them.
+
+## Shortcut dock
+
+A second dock for the apps, files and folders you want close at hand, off by default
+(**Appearance → Shortcut Dock**, or `shortcuts.enabled`). It waits out of sight at a screen edge
+(the right one unless you choose another) and slides out when the cursor touches that edge where
+the dock is: in the middle of the edge, or at one of its corners (`shortcuts.place`). Its glass is
+clearer and lighter than the main dock's.
+
+- **The plus** at its end adds apps or files: the file window opens on the Start menu's
+  programs, and a shortcut picked there is added as the program it points to. A right click on the
+  plus adds a folder.
+- **Files and folders dropped on the dock** are added too; a file dragged to the edge brings the
+  dock out.
+- **A click** on a shortcut opens it, as File Explorer would.
+- **The small cross** on the shortcut under the cursor removes it from the dock (the file stays).
+
+With several screens it shows on those where its edge is an outer edge of the desktop, so that
+moving the cursor from one screen to the next does not bring it out. It never takes room from
+windows. The list is `shortcuts.items` in `nerdium.json`, in the order shown.
 
 ## Cyberspace background
 

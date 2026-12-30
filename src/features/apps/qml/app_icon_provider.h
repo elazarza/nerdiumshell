@@ -26,7 +26,9 @@ IconLoader realIconLoader();
 class IconIndex {
  public:
   void replace(QHash<QString, QString> sources);
-  // The icon source of `id`, also tried percent-decoded. "" when unknown.
+  // The icon source of `id`, also tried percent-decoded. An id that is no app but a full path
+  // (C:\folder\file.txt, \\server\share\x; forward slashes too) is the source itself, so
+  // image://appicon/<path> is the icon of any file or folder. "" when unknown.
   QString sourceFor(const QString& id) const;
 
  private:
@@ -34,10 +36,10 @@ class IconIndex {
   QHash<QString, QString> sources_;
 };
 
-// image://appicon/<id>?: one app icon, scaled down to the request's size (the QML sourceSize,
-// 64 by default). Loads run on the provider's own pool of at most four threads, so a slow shell
-// never blocks Qt's image-reader thread or the GUI. An unknown id or an app without an icon fails
-// the request (the Image shows its error state).
+// image://appicon/<id>?: one app icon (or, for a full path, that file's or folder's icon), scaled
+// down to the request's size (the QML sourceSize, 64 by default). Loads run on the provider's own
+// pool of at most four threads, so a slow shell never blocks Qt's image-reader thread or the GUI.
+// An unknown id or an app without an icon fails the request (the Image shows its error state).
 //
 // Threads: Qt calls requestImageResponse on its image-reader thread; each load runs on one of the
 // provider's pool threads and touches only the IconIndex (mutex) and the loader. The destructor

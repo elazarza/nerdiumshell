@@ -5,7 +5,7 @@ import waku
 import waku.services as S
 import Quickshell.Io
 
-// Nerdium: the bar, the dock, the Nerdium menu, the theme and background pickers, the monitor and
+// Nerdium: the bar, the dock, the shortcut dock, the Nerdium menu, the theme and background pickers, the monitor and
 // the background rotator. Everything you can change is in <config home>\nerdium.json (the menu
 // writes it). This folder is Nerdium's and is replaced on update; your shell.qml uses it:
 //
@@ -121,6 +121,13 @@ ShellRoot {
         glassColors: shell.glassColors
         rebuilding: shell.rebuilding
         onMenuRequested: shell.openMenu()
+    }
+
+    ShortcutDock {
+        settings: shell.settings
+        material: shell.material
+        glassColors: shell.glassColors
+        rebuilding: shell.rebuilding
     }
 
     Menu {
