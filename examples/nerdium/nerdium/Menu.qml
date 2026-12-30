@@ -241,7 +241,7 @@ Window {
         const dockHide = dockFloat.autoHide === true || dockFloat.autoHide === "maximized" ? "maximized" : dockFloat.autoHide === "always" ? "always" : "never";
         const rot = s.data.rotation;
         const shortcuts = s.data.shortcuts || ({});
-        return {
+        const all = {
             "main": {
                 "title": "Go",
                 "items": [
@@ -269,7 +269,7 @@ Window {
                     { "label": "Icons", "glyph": g("icons"), "page": "icons" },
                     { "label": "Menu Bar", "glyph": g("bar"), "page": "bar" },
                     { "label": "Dock", "glyph": g("dock"), "page": "dock" },
-                    { "label": "Shortcut Dock", "glyph": g("dock"), "page": "shortcuts", "checked": shortcuts.enabled === true },
+                    { "label": "Shortcut Docks", "glyph": g("dock"), "page": "shortcuts", "checked": shortcuts.enabled === true },
                     { "label": "Glass Motion", "glyph": g("appearance"), "page": "glassMotion" },
                     { "label": "App Windows", "glyph": g("screens"), "page": "appWindows" }
                 ]
@@ -292,43 +292,6 @@ Window {
                     choice("Always Moving", g("appearance"), "glass.motion", "always"),
                     choice("Only on Hover", g("appearance"), "glass.motion", "hover"),
                     choice("Still", g("hide"), "glass.motion", "off")
-                ]
-            },
-            // A second, hidden dock of your own apps, files and folders (ShortcutDock.qml).
-            "shortcuts": {
-                "title": "Shortcut Dock",
-                "items": [
-                    toggleItem("Show the Shortcut Dock", g("dock"), "shortcuts.enabled"),
-                    { "label": "Screen Edge", "glyph": g("dock"), "page": "shortcutsEdge" },
-                    { "label": "Place Along the Edge", "glyph": g("dock"), "page": "shortcutsPlace" },
-                    { "label": "Icon Size", "glyph": g("size"), "page": "shortcutsSize" },
-                    { "label": "Hide Until Touched", "glyph": g("hide"), "checked": shortcuts.autoHide !== false, "run": () => { root.setting("shortcuts.autoHide", shortcuts.autoHide === false); return true; } }
-                ]
-            },
-            "shortcutsEdge": {
-                "title": "Screen Edge",
-                "items": [
-                    choice("Left", g("left"), "shortcuts.edge", "left"),
-                    choice("Right", g("right"), "shortcuts.edge", "right"),
-                    choice("Top", g("up"), "shortcuts.edge", "top"),
-                    choice("Bottom", g("down"), "shortcuts.edge", "bottom")
-                ]
-            },
-            "shortcutsPlace": {
-                "title": "Place Along the Edge",
-                "items": [
-                    choice("Start (Top or Left Corner)", g("up"), "shortcuts.place", "start"),
-                    choice("Middle", g("dock"), "shortcuts.place", "middle"),
-                    choice("End (Bottom or Right Corner)", g("down"), "shortcuts.place", "end")
-                ]
-            },
-            "shortcutsSize": {
-                "title": "Icon Size",
-                "items": [
-                    choice("Small", g("size"), "shortcuts.iconSize", 28),
-                    choice("Medium", g("size"), "shortcuts.iconSize", 36),
-                    choice("Large", g("size"), "shortcuts.iconSize", 44),
-                    choice("Huge", g("size"), "shortcuts.iconSize", 56)
                 ]
             },
             "cyberspace": {
@@ -736,6 +699,76 @@ Window {
                 ]
             }
         };
+        // The shortcut docks (ShortcutDock.qml): hidden docks of your own apps, files and folders.
+        // A page for the list, and for each dock one page and its three pages of choices.
+        const docks = s.shortcutDocks();
+        const edges = { "left": "Left", "right": "Right", "top": "Top", "bottom": "Bottom" };
+        const places = { "start": "Start", "middle": "Middle", "end": "End" };
+        const sizes = { "28": "Small", "36": "Medium", "44": "Large", "56": "Huge" };
+        const pick = (label, glyph, index, key, value) => ({
+                "label": label,
+                "glyph": glyph,
+                "checked": docks[index][key] === value,
+                "run": () => {
+                    s.setShortcutDock(index, key, value);
+                    return true;
+                }
+            });
+        all["shortcuts"] = {
+            "title": "Shortcut Docks",
+            "items": [toggleItem("Show the Shortcut Docks", g("dock"), "shortcuts.enabled")].concat(docks.map((d, i) => ({
+                        "label": "Dock " + (i + 1) + ": " + edges[d.edge] + ", " + places[d.place],
+                        "glyph": g(d.edge === "top" ? "up" : d.edge === "bottom" ? "down" : d.edge),
+                        "page": "shortcutDock" + i
+                    }))).concat([
+                {
+                    "label": "Add a Dock",
+                    "glyph": g("dock"),
+                    "disabled": docks.length >= 12,
+                    "run": () => {
+                        s.addShortcutDock();
+                        if (shortcuts.enabled !== true)
+                            root.setting("shortcuts.enabled", true);
+                        return true;
+                    }
+                }
+            ])
+        };
+        docks.forEach((d, i) => {
+            const name = "shortcutDock" + i;
+            all[name] = {
+                "title": "Dock " + (i + 1),
+                "items": [
+                    { "label": "Screen Edge: " + edges[d.edge], "glyph": g("dock"), "page": name + "Edge" },
+                    { "label": "Place: " + places[d.place], "glyph": g("dock"), "page": name + "Place" },
+                    { "label": "Icon Size" + (sizes[d.iconSize] ? ": " + sizes[d.iconSize] : ""), "glyph": g("size"), "page": name + "Size" },
+                    { "label": "Hide Until Touched", "glyph": g("hide"), "checked": d.autoHide, "run": () => { s.setShortcutDock(i, "autoHide", !d.autoHide); return true; } },
+                    {
+                        "label": "Remove This Dock",
+                        "glyph": g("remove"),
+                        "run": () => {
+                            // Its page goes with it: back to the list first.
+                            root.stack = root.stack.slice(0, -1);
+                            s.removeShortcutDock(i);
+                            return true;
+                        }
+                    }
+                ]
+            };
+            all[name + "Edge"] = {
+                "title": "Dock " + (i + 1) + " Edge",
+                "items": [pick("Left", g("left"), i, "edge", "left"), pick("Right", g("right"), i, "edge", "right"), pick("Top", g("up"), i, "edge", "top"), pick("Bottom", g("down"), i, "edge", "bottom")]
+            };
+            all[name + "Place"] = {
+                "title": "Dock " + (i + 1) + " Place",
+                "items": [pick("Start (Top or Left Corner)", g("up"), i, "place", "start"), pick("Middle", g("dock"), i, "place", "middle"), pick("End (Bottom or Right Corner)", g("down"), i, "place", "end")]
+            };
+            all[name + "Size"] = {
+                "title": "Dock " + (i + 1) + " Icon Size",
+                "items": [pick("Small", g("size"), i, "iconSize", 28), pick("Medium", g("size"), i, "iconSize", 36), pick("Large", g("size"), i, "iconSize", 44), pick("Huge", g("size"), i, "iconSize", 56)]
+            };
+        });
+        return all;
     }
 
     // The icon packs installed beside Nerdium (iconpacks\*.json).
@@ -867,6 +900,8 @@ Window {
                 required property int index
                 readonly property bool selected: ListView.isCurrentItem
                 readonly property bool off: modelData.disabled === true
+                // The label does not fit the row.
+                readonly property bool cut: label.truncated
 
                 width: list.width
                 height: root.rowHeight
@@ -945,6 +980,7 @@ Window {
         }
 
         Text {
+            id: emptyNote
             visible: root.shown.length === 0
             anchors.horizontalCenter: list.horizontalCenter
             y: list.y + (root.rowHeight - height) / 2
@@ -952,6 +988,36 @@ Window {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
             text: root.waiting ? "Loading…" : "Nothing here"
+        }
+    }
+
+    // The whole label of the row under the cursor (or chosen with the keys) when the row cut it
+    // short, beside the card.
+    Rectangle {
+        id: fullLabel
+
+        readonly property Item row: list.currentItem
+        readonly property bool wanted: root.visible && row !== null && row.cut === true
+
+        visible: wanted
+        x: card.x + card.width + 10
+        y: card.y + list.y + (row ? row.y - list.contentY : 0) + (root.rowHeight - height) / 2
+        width: Math.min(fullText.implicitWidth + 24, Math.max(120, root.width - x - 16))
+        height: fullText.height + 14
+        radius: Math.max(0, Theme.popupRadius - 6)
+        color: Qt.alpha(Theme.popupSurface, 1)
+        border.width: 1
+        border.color: Qt.alpha(Theme.accent, 0.7)
+
+        Text {
+            id: fullText
+            anchors.centerIn: parent
+            width: parent.width - 24
+            wrapMode: Text.Wrap
+            color: Theme.text
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.fontSize + 1
+            text: fullLabel.row && fullLabel.row.modelData ? fullLabel.row.modelData.label + (fullLabel.row.modelData.checked === true ? "  ✓" : "") : ""
         }
     }
 }

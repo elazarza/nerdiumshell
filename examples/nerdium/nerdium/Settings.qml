@@ -63,20 +63,18 @@ QtObject {
                     "gap": 8
                 }
             },
-            // The shortcut dock (ShortcutDock.qml): a second, hidden dock of your own apps, files
-            // and folders, which slides out when the cursor touches its edge.
+            // The shortcut docks (ShortcutDock.qml): hidden docks of your own apps, files and
+            // folders, each of which slides out when the cursor touches its edge. `docks` is the
+            // list of them (shortcutDocks() below reads it), each:
+            //   "edge": "left", "right", "top" or "bottom"
+            //   "place": where along the edge: "start" (the top, or the left), "middle" or "end"
+            //   "iconSize": 36, "autoHide": true (false: it stays in view), "hideDelay": 700
+            //   "items": what is on it: { "path": "C:\\...", "name": "optional" }; the plus on
+            //            the dock adds to it
+            // Without `docks` there is one dock, on the right edge (and a file written by 0.4.25,
+            // which had one dock's keys here, keeps that dock).
             "shortcuts": {
-                "enabled": false,
-                "edge": "right",
-                // Where along the edge: "start" (the top, or the left), "middle" or "end".
-                "place": "middle",
-                "iconSize": 36,
-                // false: it stays in view.
-                "autoHide": true,
-                "hideDelay": 700,
-                // What is on it: { "path": "C:\\...", "name": "optional" }. The plus on the
-                // dock adds to it.
-                "items": []
+                "enabled": false
             },
             "icons": "fluent",
             "rotation": {
@@ -180,6 +178,67 @@ QtObject {
         o[keys[keys.length - 1]] = value;
         data = copy;
         store.setText(JSON.stringify(copy, null, 2) + "\n");
+    }
+
+    // The shortcut docks, every key filled in: settings.shortcuts.docks, or the one dock that
+    // 0.4.25 kept in settings.shortcuts itself.
+    function shortcutDocks() {
+        const conf = data.shortcuts || ({});
+        const list = Array.isArray(conf.docks) ? conf.docks : [conf];
+        return list.filter(d => d !== null && typeof d === "object").map(d => ({
+                    "edge": ["left", "right", "top", "bottom"].indexOf(d.edge) >= 0 ? d.edge : "right",
+                    "place": d.place === "start" || d.place === "end" ? d.place : "middle",
+                    "iconSize": Math.max(16, Math.min(96, d.iconSize || 36)),
+                    "autoHide": d.autoHide !== false,
+                    "hideDelay": typeof d.hideDelay === "number" ? Math.max(0, d.hideDelay) : 700,
+                    "items": Array.isArray(d.items) ? d.items : []
+                }));
+    }
+
+    // Writes the list of shortcut docks after `change(list)` has altered it.
+    function changeShortcutDocks(change) {
+        const list = JSON.parse(JSON.stringify(shortcutDocks()));
+        change(list);
+        set("shortcuts.docks", list);
+    }
+
+    function setShortcutDock(index, key, value) {
+        changeShortcutDocks(list => {
+            if (index >= 0 && index < list.length)
+                list[index][key] = value;
+        });
+    }
+
+    // A new, empty dock on the first edge and place no dock has yet.
+    function addShortcutDock() {
+        changeShortcutDocks(list => {
+            let spot = {
+                "edge": "right",
+                "place": "middle"
+            };
+            for (const place of ["middle", "start", "end"]) {
+                const edge = ["right", "left", "top", "bottom"].find(e => !list.some(d => d.edge === e && d.place === place));
+                if (edge !== undefined) {
+                    spot = {
+                        "edge": edge,
+                        "place": place
+                    };
+                    break;
+                }
+            }
+            list.push({
+                "edge": spot.edge,
+                "place": spot.place,
+                "iconSize": 36,
+                "autoHide": true,
+                "hideDelay": 700,
+                "items": []
+            });
+        });
+    }
+
+    function removeShortcutDock(index) {
+        changeShortcutDocks(list => list.splice(index, 1));
     }
 
     function toggle(keyPath) {

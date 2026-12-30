@@ -4,10 +4,10 @@ import QtQuick.Dialogs
 import waku
 import waku.services as S
 
-// The shortcut dock (settings.shortcuts): a second, hidden dock for the apps, files and folders
-// you want close at hand. It waits out of sight at a screen edge (shortcuts.edge; shortcuts.place
-// is where along it: "start", "middle" or "end", so "start" on the left edge is the top left
-// corner) and slides out when the cursor touches that edge there. The plus at its end adds apps
+// A shortcut dock (one of settings.shortcuts.docks, number `slot`; Settings.qml lists their
+// keys): a hidden dock for the apps, files and folders you want close at hand. There can be
+// several, each at its own edge. It waits out of sight at a screen edge (`edge`; `place` is where
+// along it: "start", "middle" or "end", so "start" on the left edge is the top left corner) and slides out when the cursor touches that edge there. The plus at its end adds apps
 // or files (a right click on it: a folder), files dropped on the dock are added too, and the
 // small cross on a shortcut under the cursor removes it. A click opens the shortcut as File
 // Explorer would.
@@ -23,14 +23,19 @@ Variants {
     required property Material material
     required property GlassPalette glassColors
 
-    readonly property var conf: settings.data.shortcuts || ({})
-    readonly property var items: Array.isArray(conf.items) ? conf.items : []
-    readonly property string edgeName: ["left", "right", "top", "bottom"].indexOf(conf.edge) >= 0 ? conf.edge : "right"
+    // Which of the docks this is.
+    required property int slot
+
+    readonly property var docks: settings.shortcutDocks()
+    readonly property bool present: (settings.data.shortcuts || {}).enabled === true && slot < docks.length
+    readonly property var conf: slot < docks.length ? docks[slot] : ({})
+    readonly property var items: conf.items || []
+    readonly property string edgeName: conf.edge || "right"
     readonly property bool vertical: edgeName === "left" || edgeName === "right"
-    readonly property string place: conf.place === "start" || conf.place === "end" ? conf.place : "middle"
+    readonly property string place: conf.place || "middle"
     readonly property bool autoHide: conf.autoHide !== false
-    readonly property int hideDelay: typeof conf.hideDelay === "number" ? Math.max(0, conf.hideDelay) : 700
-    readonly property int iconSize: Math.max(16, Math.min(96, conf.iconSize || 36))
+    readonly property int hideDelay: conf.hideDelay !== undefined ? conf.hideDelay : 700
+    readonly property int iconSize: conf.iconSize || 36
     readonly property int gap: 8
     readonly property int pad: 7
     readonly property int buttonSize: iconSize + 10
@@ -74,13 +79,13 @@ Variants {
             changed = true;
         }
         if (changed)
-            dock.settings.set("shortcuts.items", list);
+            dock.settings.setShortcutDock(dock.slot, "items", list);
     }
 
     function remove(index) {
         const list = dock.items.slice();
         list.splice(index, 1);
-        dock.settings.set("shortcuts.items", list);
+        dock.settings.setShortcutDock(dock.slot, "items", list);
     }
 
     // The screens on which the dock's edge has no other screen beyond it.
@@ -93,7 +98,7 @@ Variants {
         });
     }
 
-    model: conf.enabled === true && !rebuilding ? outerScreens() : []
+    model: present && !rebuilding ? outerScreens() : []
 
     delegate: PanelWindow {
         id: win
