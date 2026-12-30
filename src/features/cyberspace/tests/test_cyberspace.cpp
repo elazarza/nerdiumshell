@@ -241,6 +241,61 @@ TEST(CyberspaceCamera, FliesToAPoseAndSteeringCancelsTheFlight) {
   EXPECT_LT(camera.pose().position.x(), 45.0F);
 }
 
+// The PC keyboard's codes for the places of W, A and D.
+constexpr quint32 kScanW = 0x11;
+constexpr quint32 kScanA = 0x1E;
+constexpr quint32 kScanD = 0x20;
+
+TEST(CyberspaceKeys, TheLetterKeysSteerByTheirPlaceInAnyKeyboardLayout) {
+  HeldKeys keys;
+  // A Hebrew layout: the key where W is types an apostrophe, the key where D is types Gimel.
+  keys.press(Qt::Key_Apostrophe, kScanW);
+  keys.press(0x05D2, kScanD);
+  EXPECT_FLOAT_EQ(keys.steering().forward, 1);
+  EXPECT_FLOAT_EQ(keys.steering().right, 1);
+  keys.release(Qt::Key_Apostrophe, kScanW);
+  keys.release(0x05D2, kScanD);
+  EXPECT_FALSE(keys.steering().any());
+}
+
+TEST(CyberspaceKeys, AKeyLetGoAfterShiftIsNoLongerHeld) {
+  HeldKeys keys;
+  // With Shift the same key types another character, so its release names another key.
+  keys.press(Qt::Key_Shift, 0x2A);
+  keys.press(Qt::Key_W, kScanW);
+  EXPECT_TRUE(keys.steering().boost);
+  keys.release(Qt::Key_Shift, 0x2A);
+  keys.release(Qt::Key_Apostrophe, kScanW);
+  EXPECT_FALSE(keys.steering().any());
+  EXPECT_FALSE(keys.steering().boost);
+}
+
+TEST(CyberspaceKeys, WithoutAPlaceTheKeyItselfSteers) {
+  HeldKeys keys;
+  keys.press(Qt::Key_W, 0);
+  keys.press(Qt::Key_A, 0);
+  keys.press(Qt::Key_Space, 0);
+  keys.press(Qt::Key_Right, 0);
+  const Steering steering = keys.steering();
+  EXPECT_FLOAT_EQ(steering.forward, 1);
+  EXPECT_FLOAT_EQ(steering.right, -1);
+  EXPECT_FLOAT_EQ(steering.up, 1);
+  EXPECT_FLOAT_EQ(steering.turn, 1);
+  keys.clear();
+  EXPECT_FALSE(keys.steering().any());
+}
+
+TEST(CyberspaceKeys, TwoKeysForOneDirectionAndOppositeKeys) {
+  HeldKeys keys;
+  keys.press(Qt::Key_W, kScanW);
+  keys.press(Qt::Key_Up, 0x148);
+  keys.release(Qt::Key_Up, 0x148);
+  EXPECT_FLOAT_EQ(keys.steering().forward, 1);  // W is still down
+  keys.press(Qt::Key_A, kScanA);
+  keys.press(Qt::Key_D, kScanD);
+  EXPECT_FLOAT_EQ(keys.steering().right, 0);
+}
+
 TEST(CyberspaceCamera, StaysAboveTheFloorAndNearTheCity) {
   Camera camera;
   camera.setBounds(100, 40);

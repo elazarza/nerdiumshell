@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QHash>
 #include <QMatrix4x4>
 #include <QVector3D>
 
@@ -46,6 +47,22 @@ struct Steering {
   bool boost = false;
 
   bool any() const { return forward != 0 || right != 0 || up != 0 || turn != 0 || tilt != 0; }
+};
+
+// The flight keys that are down. A key is known by its place on the keyboard (`scanCode`, the PC
+// keyboard's code; 0 when it is not known), so that W A S D fly in any keyboard layout and a key
+// let go with or without Shift is the key that was pressed; without a place, by `key` (Qt::Key).
+// W/S or Up/Down move along the view, A/D sideways, Space and C or Ctrl up and down, Q/E or
+// Left/Right turn, Page Up/Down tilt, Shift is faster.
+class HeldKeys {
+ public:
+  void press(int key, quint32 scanCode);
+  void release(int key, quint32 scanCode);
+  void clear() { held_.clear(); }
+  Steering steering() const;
+
+ private:
+  QHash<quint64, int> held_;  // the key's identity -> its control
 };
 
 // The camera's motion. It drifts (follows driftPose, easing into it from wherever it is) until

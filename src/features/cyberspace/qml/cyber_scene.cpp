@@ -269,8 +269,20 @@ void CyberScene::open(int drawer) {
 void CyberScene::activate() {
   if (look_.selectedDrawer >= 0) {
     open(look_.selectedDrawer);
-  } else {
+    return;
+  }
+  if (look_.targetTower > 0) {
     enter(look_.targetTower);
+    return;
+  }
+  // Nothing is chosen: what the cursor points at, else what is in the middle of the view. A
+  // folder is gone into; a file is chosen first, as a click does.
+  const QPointF point = hovering_ ? hover_ : QPointF(width() / 2, height() / 2);
+  const Hit hit = hitAt(point);
+  if (hit.drawer < 0 && hit.tower > 0) {
+    enter(hit.tower);
+  } else if (hit.drawer >= 0) {
+    click(point);
   }
 }
 
@@ -310,7 +322,7 @@ void CyberScene::tick() {
     apply(listing, false);
   }
 
-  camera_.advance(dt, flying_ ? steering() : Steering{}, flying_);
+  camera_.advance(dt, flying_ ? keys_.steering() : Steering{}, flying_);
   if (atlas_.idle()) wantLabels();
   if (atlas_.work(24, &atlasUpdates_)) geometryDirty_ = true;
   if (atlasUpdates_.size() > 600) {
@@ -408,21 +420,6 @@ QSGNode* CyberScene::updatePaintNode(QSGNode* old, UpdatePaintNodeData*) {
 
 // ---------------------------------------------------------------- input
 
-Steering CyberScene::steering() const {
-  const auto down = [this](int key) { return keys_.contains(key); };
-  const auto axis = [](bool plus, bool minus) {
-    return (plus ? 1.0F : 0.0F) - (minus ? 1.0F : 0.0F);
-  };
-  Steering s;
-  s.forward = axis(down(Qt::Key_W) || down(Qt::Key_Up), down(Qt::Key_S) || down(Qt::Key_Down));
-  s.right = axis(down(Qt::Key_D), down(Qt::Key_A));
-  s.up = axis(down(Qt::Key_Space), down(Qt::Key_C) || down(Qt::Key_Control));
-  s.turn = axis(down(Qt::Key_Right) || down(Qt::Key_E), down(Qt::Key_Left) || down(Qt::Key_Q));
-  s.tilt = axis(down(Qt::Key_PageUp), down(Qt::Key_PageDown));
-  s.boost = down(Qt::Key_Shift);
-  return s;
-}
-
 void CyberScene::keyPressEvent(QKeyEvent* event) {
   if (!flying_) {
     event->ignore();
@@ -443,14 +440,14 @@ void CyberScene::keyPressEvent(QKeyEvent* event) {
       if (!event->isAutoRepeat()) goHome();
       break;
     default:
-      if (!event->isAutoRepeat()) keys_.insert(event->key());
+      if (!event->isAutoRepeat()) keys_.press(event->key(), event->nativeScanCode());
       break;
   }
   event->accept();
 }
 
 void CyberScene::keyReleaseEvent(QKeyEvent* event) {
-  if (!event->isAutoRepeat()) keys_.remove(event->key());
+  if (!event->isAutoRepeat()) keys_.release(event->key(), event->nativeScanCode());
   event->accept();
 }
 
@@ -571,6 +568,8 @@ void CyberScene::mouseDoubleClickEvent(QMouseEvent* event) {
 
 void CyberScene::hoverMoveEvent(QHoverEvent* event) {
   if (!flying_) return;
+  hover_ = event->position();
+  hovering_ = true;
   const Hit hit = hitAt(event->position());
   const int tower = hit.drawer >= 0 ? -1 : hit.tower;
   if (hit.drawer == look_.hoverDrawer && tower == look_.hoverTower) return;
@@ -581,6 +580,7 @@ void CyberScene::hoverMoveEvent(QHoverEvent* event) {
 }
 
 void CyberScene::hoverLeaveEvent(QHoverEvent*) {
+  hovering_ = false;
   if (look_.hoverDrawer < 0 && look_.hoverTower < 0) return;
   look_.hoverDrawer = look_.hoverTower = -1;
   geometryDirty_ = true;

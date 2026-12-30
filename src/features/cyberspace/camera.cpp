@@ -124,6 +124,113 @@ Pose arrivalPose(float radius, float height) {
                    QVector3D(0, height * 0.4F, 0));
 }
 
+namespace {
+
+enum Control {
+  kNone,
+  kForward,
+  kBack,
+  kLeft,
+  kRight,
+  kUp,
+  kDown,
+  kTurnLeft,
+  kTurnRight,
+  kTiltUp,
+  kTiltDown,
+  kFaster
+};
+
+// The letter keys by their place (the PC keyboard's scan codes, the same in every layout).
+Control controlAt(quint32 scanCode) {
+  switch (scanCode) {
+    case 0x11:  // W
+      return kForward;
+    case 0x1F:  // S
+      return kBack;
+    case 0x1E:  // A
+      return kLeft;
+    case 0x20:  // D
+      return kRight;
+    case 0x10:  // Q
+      return kTurnLeft;
+    case 0x12:  // E
+      return kTurnRight;
+    case 0x2E:  // C
+      return kDown;
+    default:
+      return kNone;
+  }
+}
+
+Control controlOf(int key) {
+  switch (key) {
+    case Qt::Key_W:
+    case Qt::Key_Up:
+      return kForward;
+    case Qt::Key_S:
+    case Qt::Key_Down:
+      return kBack;
+    case Qt::Key_A:
+      return kLeft;
+    case Qt::Key_D:
+      return kRight;
+    case Qt::Key_Space:
+      return kUp;
+    case Qt::Key_C:
+    case Qt::Key_Control:
+      return kDown;
+    case Qt::Key_Q:
+    case Qt::Key_Left:
+      return kTurnLeft;
+    case Qt::Key_E:
+    case Qt::Key_Right:
+      return kTurnRight;
+    case Qt::Key_PageUp:
+      return kTiltUp;
+    case Qt::Key_PageDown:
+      return kTiltDown;
+    case Qt::Key_Shift:
+      return kFaster;
+    default:
+      return kNone;
+  }
+}
+
+// A key with a place is that place, whatever it types; one without is its Qt key.
+quint64 identityOf(int key, quint32 scanCode) {
+  return scanCode != 0 ? scanCode : (quint64{1} << 32) | static_cast<quint32>(key);
+}
+
+}  // namespace
+
+void HeldKeys::press(int key, quint32 scanCode) {
+  Control control = controlAt(scanCode);
+  // A letter of another place (a layout that moves the letters) does not steer as well.
+  if (control == kNone && (scanCode == 0 || key < Qt::Key_A || key > Qt::Key_Z)) {
+    control = controlOf(key);
+  }
+  if (control != kNone) held_.insert(identityOf(key, scanCode), control);
+}
+
+void HeldKeys::release(int key, quint32 scanCode) { held_.remove(identityOf(key, scanCode)); }
+
+Steering HeldKeys::steering() const {
+  bool down[kFaster + 1] = {};
+  for (const int control : held_) down[control] = true;
+  const auto axis = [&down](Control plus, Control minus) {
+    return (down[plus] ? 1.0F : 0.0F) - (down[minus] ? 1.0F : 0.0F);
+  };
+  Steering s;
+  s.forward = axis(kForward, kBack);
+  s.right = axis(kRight, kLeft);
+  s.up = axis(kUp, kDown);
+  s.turn = axis(kTurnRight, kTurnLeft);
+  s.tilt = axis(kTiltUp, kTiltDown);
+  s.boost = down[kFaster];
+  return s;
+}
+
 void Camera::setBounds(float radius, float height) {
   radius_ = radius;
   height_ = height;

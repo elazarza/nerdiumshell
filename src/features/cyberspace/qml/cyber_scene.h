@@ -6,7 +6,6 @@
 #include <QElapsedTimer>
 #include <QFileSystemWatcher>
 #include <QQuickItem>
-#include <QSet>
 #include <QTimer>
 #include <atomic>
 #include <memory>
@@ -86,8 +85,9 @@ class CyberScene : public QQuickItem {
   QString selectionName() const { return selectionName_; }
   QString selectionDetail() const { return selectionDetail_; }
 
-  // The folder above, the `home` folder, and what Enter does (open the chosen file, else go into
-  // the chosen tower).
+  // The folder above, the `home` folder, and what Enter does: open the chosen file, else go into
+  // the chosen tower; with nothing chosen, go into the tower the cursor points at (or the one in
+  // the middle of the view), or choose the file there.
   Q_INVOKABLE void goUp();
   Q_INVOKABLE void goHome();
   Q_INVOKABLE void activate();
@@ -137,7 +137,6 @@ class CyberScene : public QQuickItem {
   void click(const QPointF& point);
   void open(int drawer);
   void enter(int tower);
-  Steering steering() const;
   float aspect() const;
   void wantLabels();
   bool needStill() const;
@@ -181,7 +180,9 @@ class CyberScene : public QQuickItem {
   quint64 scanId_ = 0;
   std::optional<Listing> pending_;
 
-  QSet<int> keys_;
+  HeldKeys keys_;
+  QPointF hover_;  // where the cursor is, while hovering_
+  bool hovering_ = false;
   QPointF pressed_;
   QPointF last_;
   bool dragging_ = false;

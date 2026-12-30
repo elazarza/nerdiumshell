@@ -175,7 +175,7 @@ Scope {
             anchors.bottom: parent.bottom
             anchors.margins: 28
             horizontalAlignment: Text.AlignRight
-            text: "W A S D  fly      drag  look      Shift  faster      Space / C  up / down\nclick  go to      Enter  open      Backspace  folder above      Home  start      Esc  leave"
+            text: "W A S D  fly      drag  look      Shift  faster      Space / C  up / down\nclick  go to      Enter  go in / open      Backspace  folder above      Home  start      Esc  leave"
             color: Qt.rgba(1, 1, 1, 0.55)
             font.family: Theme.fontFamily
             font.pixelSize: 12
