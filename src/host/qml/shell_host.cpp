@@ -5,10 +5,12 @@
 #include <private/qv4executablecompilationunit_p.h>
 
 #include <QCoreApplication>
+#include <QDateTime>
 #include <QDebug>
 #include <QDir>
 #include <QDirIterator>
 #include <QEvent>
+#include <QFile>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QLoggingCategory>
@@ -41,6 +43,8 @@ constexpr auto kDefaultUrl = "qrc:/qt/qml/waku/widgets/DefaultShell.qml";
 // Loaded once so the waku types are registered before the host asks for its singletons.
 constexpr auto kChromeUrl = "qrc:/qt/qml/waku/WindowChrome.qml";
 constexpr auto kHostProperty = "ShellHost";
+// The cause of a reload that repeats one that failed after a screen change.
+constexpr auto kRetryCause = "retry-after-screens";
 
 // "file:line:col: message", with the file name only.
 QString describe(const QQmlError& error) {
@@ -298,6 +302,11 @@ ShellHost::ShellHost(QQmlEngine* engine, Options options, QObject* parent)
     fullscreenTimer_.start();
   }
   watchScreens();
+  retryTimer_.setSingleShot(true);
+  connect(&retryTimer_, &QTimer::timeout, this, [this] {
+    ++retriesDone_;
+    reload(kRetryCause);
+  });
   connect(&watcher_, &QFileSystemWatcher::directoryChanged, this, [this] { configHomeChanged(); });
   connect(&watcher_, &QFileSystemWatcher::fileChanged, this,
           [this](const QString& file) { configHomeChanged(file); });
@@ -359,7 +368,14 @@ QList<QQuickWindow*> ShellHost::windows() const {
 
 ShellRoot* ShellHost::shell() const { return loaded_ ? loaded_->shell : nullptr; }
 
-void ShellHost::setError(const QString& error) {
+void ShellHost::setError(const QString& error, const QStringList& lines) {
+  if (error.isEmpty()) {
+    errorDetails_.clear();
+  } else if (lines.value(0) == error) {
+    errorDetails_ = lines;
+  } else {
+    errorDetails_ = QStringList{error};
+  }
   if (error == error_) return;
   error_ = error;
   emit errorChanged();
@@ -384,6 +400,7 @@ bool ShellHost::applyTheme(QString* error, bool defaultsOnly) {
   if (component.isError() || !root) {
     const QStringList lines = describeAll(component.errors());
     qWarning().noquote() << "waku: config errors:\n" << lines.join('\n');
+    failureLines_ = lines;
     *error = lines.value(0, QStringLiteral("theme.qml could not be created"));
   } else {
     *error = QStringLiteral("theme.qml must declare a ThemeSpec at its root");
@@ -439,7 +456,8 @@ bool ShellHost::reloadBuiltIn(const QUrl& url) {
   applyTheme(&error, true);
   std::unique_ptr<Loaded> next = build(url, &error);
   if (!next) {
-    setError(error);
+    setError(error, failureLines_);
+    appendErrorLog("built-in");
     buildFallback();
     emit reloaded(false);
     return false;
@@ -486,6 +504,10 @@ bool ShellHost::reload(const char* cause) {
        {QStringLiteral("hadShell"), loaded_ != nullptr},
        {QStringLiteral("screenCount"), static_cast<int>(QGuiApplication::screens().size())}});
   traceStep("reload started");
+  // Whatever starts a reload replaces the attempt that was waiting; only that attempt counts on.
+  retryTimer_.stop();
+  if (qstrcmp(cause, kRetryCause) != 0) retriesDone_ = 0;
+  failureLines_.clear();
   if (options_.safe) return reloadSafe();
   QString error;
   std::unique_ptr<Loaded> next;
@@ -586,10 +608,40 @@ bool ShellHost::reload(const char* cause) {
   }
 
   dumpImports(error);
-  setError(error);
-  if (!loaded_) buildFallback();  // nothing to keep: show the error
-  emit reloaded(false);
+  reloadFailed(cause, error);
   return false;
+}
+
+void ShellHost::reloadFailed(const char* cause, const QString& error) {
+  setError(error, failureLines_);
+  appendErrorLog(cause);
+  RunLog::event(QStringLiteral("reload.failed"),
+                {{QStringLiteral("cause"), QString::fromLatin1(cause)},
+                 {QStringLiteral("lines"), errorDetails_}});
+  if (!loaded_) buildFallback();  // nothing to keep: show the error
+  // The files are the ones that loaded before the screens changed, so this failure belongs to the
+  // moment and not to an edit: try again, a few times.
+  const bool afterScreens =
+      qstrcmp(cause, "screens-settled") == 0 || qstrcmp(cause, kRetryCause) == 0;
+  if (afterScreens && retriesDone_ < options_.reloadRetryMs.size()) {
+    retryTimer_.start(options_.reloadRetryMs.at(retriesDone_));
+  }
+  emit reloaded(false);
+}
+
+void ShellHost::appendErrorLog(const char* cause) const {
+  if (options_.errorLogPath.isEmpty() || errorDetails_.isEmpty()) return;
+  QDir().mkpath(QFileInfo(options_.errorLogPath).absolutePath());
+  QFile file(options_.errorLogPath);
+  const bool tooBig = file.size() > 256 * 1024;
+  if (!file.open(QIODevice::WriteOnly | (tooBig ? QIODevice::Truncate : QIODevice::Append))) return;
+  QString record =
+      QStringLiteral("%1 cause=%2 screens=%3\n")
+          .arg(QDateTime::currentDateTime().toString(Qt::ISODate), QString::fromLatin1(cause))
+          .arg(QGuiApplication::screens().size());
+  for (const QString& line : errorDetails_)
+    record += QStringLiteral("  ") + line + QLatin1Char('\n');
+  file.write(record.toUtf8());
 }
 
 void ShellHost::resetEngine() {
@@ -625,6 +677,7 @@ std::unique_ptr<ShellHost::Loaded> ShellHost::build(const QUrl& url, QString* er
   if (loaded->component->isError()) {
     const QStringList lines = describeAll(loaded->component->errors());
     qWarning().noquote() << "waku: config errors:\n" << lines.join('\n');
+    failureLines_ = lines;
     *error = lines.value(0);
     return nullptr;
   }
@@ -650,6 +703,7 @@ std::unique_ptr<ShellHost::Loaded> ShellHost::build(const QUrl& url, QString* er
   if (!loaded->root) {
     const QStringList lines = describeAll(loaded->component->errors());
     qWarning().noquote() << "waku: config errors:\n" << lines.join('\n');
+    failureLines_ = lines;
     *error = lines.value(0, QStringLiteral("the shell could not be created"));
     return nullptr;
   }

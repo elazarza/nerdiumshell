@@ -191,6 +191,8 @@ struct Harness {
   QString configHomeOverride;  // when set, the config home instead of `dir`
   int screenSettleMs = ShellHost::Options().screenSettleMs;
   int trimDelayMs = ShellHost::Options().trimDelayMs;
+  QList<int> reloadRetryMs = ShellHost::Options().reloadRetryMs;
+  QString errorLogPath;
 
   QString shellFile() const { return dir.filePath(QStringLiteral("shell.qml")); }
 
@@ -211,6 +213,8 @@ struct Harness {
     options.safeUrl = safeUrl;
     options.screenSettleMs = screenSettleMs;
     options.trimDelayMs = trimDelayMs;
+    options.reloadRetryMs = reloadRetryMs;
+    options.errorLogPath = errorLogPath;
     options.hooks = native.hooks();
     const int count = screenCount;
     options.screens = [count] {

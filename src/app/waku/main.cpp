@@ -224,7 +224,8 @@ int main(int argc, char* argv[]) {
   // every later one while that request is pending. The window then draws only when it is exposed.
   // With the service off Qt delivers the requests from a timer, as it did before 6.9. A caller
   // that wants the vsync threads sets QT_D3D_NO_VBLANK_THREAD=0.
-  if (!qEnvironmentVariableIsSet("QT_D3D_NO_VBLANK_THREAD")) qputenv("QT_D3D_NO_VBLANK_THREAD", "1");
+  if (!qEnvironmentVariableIsSet("QT_D3D_NO_VBLANK_THREAD"))
+    qputenv("QT_D3D_NO_VBLANK_THREAD", "1");
   QGuiApplication app(argc, argv);
   waku::host::traceStep("application built");
 
@@ -365,6 +366,11 @@ int main(int argc, char* argv[]) {
     return tiling && tiling->active();
   };
   options.safe = parser.isSet(safeOpt);
+  // Beside supervisor.log: a reload that failed while nobody looked is still there afterwards.
+  if (waku::kernel::liveDesktop()) {
+    options.errorLogPath =
+        QDir(waku::kernel::appDataDir()).filePath(QStringLiteral("reload-errors.log"));
+  }
   options.hooks = waku::host::ShellHost::NativeHooks::win32();
   waku::host::ShellHost host(&engine, std::move(options));
   waku::app::connectQuickshell(&engine, &host, configHome);

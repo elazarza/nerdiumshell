@@ -8,7 +8,10 @@ the instance. See [wakuc](wakuc#choose-an-instance).
 
 ## A shell or theme fails to load
 
-Read the error shown by the bar or reported by `wakuc status`. Check `shell.qml`, imports and any
+Read the error shown by the bar or reported by `wakuc status`. The bar shows the first line only;
+`wakuc errors` prints all of them, and every failed reload is kept with its cause in
+`%LOCALAPPDATA%\waku\reload-errors.log`. A reload that fails after a screen change (a dock, a
+Remote Desktop session) is tried again after 2, 10 and 30 seconds. Check `shell.qml`, imports and any
 files you just edited. Start the built-in shell to isolate the configuration:
 
 ```powershell

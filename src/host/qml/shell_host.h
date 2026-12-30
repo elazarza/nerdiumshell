@@ -132,6 +132,14 @@ class ShellHost : public QObject {
     // How long the number of windows on screen must stop growing, counted from install(), before
     // the working set is trimmed (hooks.trimWorkingSet). Tests shorten it.
     int trimDelayMs = 5000;
+    // A reload that fails after a screen change is tried again after each of these waits, and
+    // then no more. The files did not change, so a failure there comes from the moment (a session
+    // moving between Remote Desktop and the console), and the user did nothing they could undo.
+    QList<int> reloadRetryMs = {2000, 10000, 30000};
+    // Every failed reload is appended here with its cause and all of its error lines (the file is
+    // cut back to empty past 256 KB). Empty: no file. The run log is off by default, and `error`
+    // holds one line.
+    QString errorLogPath;
   };
 
   // The built-in shell of safe mode: Clock, Workspaces, Volume, Battery, Cpu and Memory.
@@ -148,7 +156,7 @@ class ShellHost : public QObject {
   // leaves the previous shell in place when the files failed the check, and shows the fallback
   // when the new shell could not be created or there was no shell.
   // `cause` goes to the run log (`reload.start`): "startup", "config-files-changed",
-  // "screens-settled", "wakuc", "quickshell-reload" or "api".
+  // "screens-settled", "retry-after-screens", "wakuc", "quickshell-reload" or "api".
   bool reload(const char* cause = "api");
   // Reloads whenever a file in the config home changes. Does nothing in safe mode.
   void watch();
@@ -166,6 +174,9 @@ class ShellHost : public QObject {
   // The one timer behind every window mask; null when there is no cursor source.
   MaskPollerHub* maskHub() const { return maskHub_.get(); }
   QString error() const { return error_; }
+  // Every line of the failure behind `error`, the first one included: for "Type X unavailable"
+  // the lines after it name the file and the reason. Empty when there is no error.
+  QStringList errorDetails() const { return errorDetails_; }
   // The backing windows on screen, in the order they registered.
   QList<QQuickWindow*> windows() const;
   ShellRoot* shell() const;
@@ -180,6 +191,8 @@ class ShellHost : public QObject {
   bool configReloadPending() const { return debounce_.isActive(); }
   bool screenReloadPending() const { return screenDebounce_.isActive(); }
   int screenReloadRemainingMs() const { return screenDebounce_.remainingTime(); }
+  // Another attempt at a reload that failed after a screen change is coming.
+  bool reloadRetryPending() const { return retryTimer_.isActive(); }
   int configChangeCount() const { return configChanges_; }
   // How many times the config home was walked (scan and watch included).
   int configWalkCount() const { return configWalks_; }
@@ -267,7 +280,12 @@ class ShellHost : public QObject {
   void updateFullscreenPanels();
   void updateFullscreenPanel(Entry& entry);
   void updateFullscreenReveal();
-  void setError(const QString& error);
+  // `lines`: every line of the failure when its first one is `error`.
+  void setError(const QString& error, const QStringList& lines = {});
+  // Ends a reload that failed: keeps the error and its lines, writes them to the error log, shows
+  // the fallback shell when nothing is left, and plans the next attempt for a screen change.
+  void reloadFailed(const char* cause, const QString& error);
+  void appendErrorLog(const char* cause) const;
   void trimIfSettled();
   // Walks the config home again and watches what it finds.
   void refreshWatches();
@@ -298,6 +316,12 @@ class ShellHost : public QObject {
   // The shell being built: windows that complete now are added here, shown by install().
   Loaded* building_ = nullptr;
   QString error_;
+  QStringList errorDetails_;
+  // What applyTheme() and build() last reported, all lines; reload() moves it to errorDetails_.
+  QStringList failureLines_;
+  // Single shot: the next attempt after a failed screen-change reload, and how many were made.
+  QTimer retryTimer_;
+  int retriesDone_ = 0;
   // name -> shown, for named windows toggled at run time: a reload gives the new windows of that
   // name the same state, so an open launcher stays open while the user edits the config.
   QHash<QString, bool> visibility_;

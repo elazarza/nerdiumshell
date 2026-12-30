@@ -772,6 +772,99 @@ TEST(ShellHostTest, ABrokenReloadShowsTheFallbackWithTheError) {
   EXPECT_TRUE(pill->isVisible());
 }
 
+// A shell whose root type is a file beside it that names a type that does not exist: Qt reports
+// "Type Inner unavailable" for shell.qml first and the cause, in Inner.qml, on the next line.
+QString nestedBrokenShell(const Harness& h) {
+  write(h.dir.filePath(QStringLiteral("Inner.qml")),
+        QStringLiteral("import QtQuick\nimport waku\nShellRoot {\n    NoSuchType {}\n}\n"));
+  return QStringLiteral("import QtQuick\nimport waku\nInner {}\n");
+}
+
+TEST(ShellHostTest, AFailedReloadKeepsEveryErrorLine) {
+  Harness h;
+  h.start(shellConfig(QStringLiteral("good")));
+  ASSERT_TRUE(h.host->reload());
+  EXPECT_TRUE(h.host->errorDetails().isEmpty());
+
+  write(h.shellFile(), nestedBrokenShell(h));
+  EXPECT_FALSE(h.host->reload());
+  const QStringList lines = h.host->errorDetails();
+  ASSERT_GE(lines.size(), 2) << qPrintable(lines.join('\n'));
+  EXPECT_EQ(lines.first(), h.host->error());  // the pill still shows the first line
+  EXPECT_TRUE(lines.join('\n').contains(QStringLiteral("NoSuchType")))
+      << qPrintable(lines.join('\n'));
+
+  write(h.shellFile(), shellConfig(QStringLiteral("fixed")));
+  ASSERT_TRUE(h.host->reload());
+  EXPECT_TRUE(h.host->errorDetails().isEmpty());
+}
+
+TEST(ShellHostTest, AFailedReloadIsWrittenToTheErrorLogWithItsCause) {
+  Harness h;
+  h.errorLogPath = h.dir.filePath(QStringLiteral("logs/reload-errors.log"));
+  h.start(shellConfig(QStringLiteral("good")));
+  ASSERT_TRUE(h.host->reload());
+  EXPECT_FALSE(QFileInfo::exists(h.errorLogPath));  // nothing failed yet
+
+  write(h.shellFile(), nestedBrokenShell(h));
+  EXPECT_FALSE(h.host->reload("wakuc"));
+  QFile log(h.errorLogPath);
+  ASSERT_TRUE(log.open(QIODevice::ReadOnly));
+  const QString text = QString::fromUtf8(log.readAll());
+  EXPECT_TRUE(text.contains(QStringLiteral("cause=wakuc"))) << qPrintable(text);
+  EXPECT_TRUE(text.contains(QStringLiteral("NoSuchType"))) << qPrintable(text);
+}
+
+TEST(ShellHostTest, AReloadThatFailsAfterAScreenChangeIsTriedAgain) {
+  Harness h;
+  h.screenSettleMs = 100;
+  h.reloadRetryMs = {150, 150};
+  h.start(shellConfig(QStringLiteral("good")));
+  ASSERT_TRUE(h.host->reload());
+  QList<bool> results;
+  QObject::connect(h.host.get(), &ShellHost::reloaded, [&results](bool ok) { results << ok; });
+
+  // The files are broken at the moment the screens settle, and whole again right after: nothing
+  // watches the config home here, so only the retry can bring the shell back.
+  const QString good = shellConfig(QStringLiteral("back"));
+  write(h.shellFile(), QStringLiteral("not qml {{{"));
+  emit qGuiApp->screenAdded(QGuiApplication::primaryScreen());
+  ASSERT_TRUE(QTest::qWaitFor([&] { return results.size() == 1; }, 5000));
+  EXPECT_FALSE(results.first());
+  EXPECT_TRUE(h.host->reloadRetryPending());
+  write(h.shellFile(), good);
+  ASSERT_TRUE(QTest::qWaitFor([&] { return results.size() == 2; }, 5000));
+  EXPECT_TRUE(results.last());
+  EXPECT_TRUE(h.host->error().isEmpty());
+  EXPECT_EQ(h.text(QStringLiteral("a")), QStringLiteral("back"));
+  EXPECT_FALSE(h.host->reloadRetryPending());  // it worked: no further attempt
+}
+
+TEST(ShellHostTest, TheRetriesAfterAScreenChangeEnd) {
+  Harness h;
+  h.screenSettleMs = 100;
+  h.reloadRetryMs = {100, 100};
+  h.start(shellConfig(QStringLiteral("good")));
+  ASSERT_TRUE(h.host->reload());
+  int failed = 0;
+  QObject::connect(h.host.get(), &ShellHost::reloaded, [&failed](bool ok) { failed += !ok; });
+  write(h.shellFile(), QStringLiteral("not qml {{{"));
+  emit qGuiApp->screenAdded(QGuiApplication::primaryScreen());
+  ASSERT_TRUE(QTest::qWaitFor([&] { return failed == 3; }, 5000));  // the reload and two retries
+  EXPECT_FALSE(h.host->reloadRetryPending());
+  EXPECT_EQ(h.host->windows().size(), 1);  // the fallback shell with the error
+}
+
+TEST(ShellHostTest, AReloadThatFailsForAnotherReasonIsNotTriedAgain) {
+  Harness h;
+  h.reloadRetryMs = {100};
+  h.start(shellConfig(QStringLiteral("good")));
+  ASSERT_TRUE(h.host->reload());
+  write(h.shellFile(), QStringLiteral("not qml {{{"));
+  EXPECT_FALSE(h.host->reload("wakuc"));  // the user's own edit: they see the error and fix it
+  EXPECT_FALSE(h.host->reloadRetryPending());
+}
+
 TEST(ShellHostTest, AMismatchedPluginBesideTheShellRefusesTheReload) {
   Harness h;
   h.start(shellConfig());

@@ -95,6 +95,23 @@ TEST(ControlHandlerTest, StatusReportsBarsModeAndError) {
   EXPECT_TRUE(safeHandler(QStringLiteral("status")).contains(QStringLiteral("safe=yes")));
 }
 
+TEST(ControlHandlerTest, ErrorsAnswersEveryLineOfTheLastFailure) {
+  Harness h;
+  h.start(shellConfig());
+  ASSERT_TRUE(h.host->reload());
+  const ControlHandler handler = makeControlHandler(*h.host, false);
+  EXPECT_EQ(handler(QStringLiteral("errors")), QStringLiteral("ok: none"));
+
+  write(h.dir.filePath(QStringLiteral("Inner.qml")),
+        QStringLiteral("import QtQuick\nimport waku\nShellRoot {\n    NoSuchType {}\n}\n"));
+  write(h.shellFile(), QStringLiteral("import QtQuick\nimport waku\nInner {}\n"));
+  h.host->reload();
+  const QString answer = handler(QStringLiteral("errors"));
+  EXPECT_TRUE(answer.startsWith(QStringLiteral("error: shell.qml:"))) << qPrintable(answer);
+  EXPECT_TRUE(answer.contains(QStringLiteral(" | "))) << qPrintable(answer);
+  EXPECT_TRUE(answer.contains(QStringLiteral("NoSuchType"))) << qPrintable(answer);
+}
+
 TEST(ControlHandlerTest, QuitAnswersFirstThenRunsTheQuitFunction) {
   Harness h;
   h.start(shellConfig());

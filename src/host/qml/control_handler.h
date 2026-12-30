@@ -38,8 +38,10 @@ using ControlCommands = std::map<QString, ControlCommand>;
 //           a verb of `commands`, which gets the words after it (waku.exe adds `wallpaper`,
 //           `tile`);
 //           a built-in verb above wins over a command of the same name
-//   other   "error: unknown command '...' (try: reload, status, quit, shortcut, surface, taskbar,
-//           call, <the verbs of commands>)"
+//   errors  every line of the failure behind the error of `status`, joined by " | ":
+//           "error: <line> | <line>", or "ok: none"
+//   other   "error: unknown command '...' (try: reload, status, errors, quit, shortcut, surface,
+//           taskbar, call, <the verbs of commands>)"
 // `quit` defaults to QCoreApplication::quit. A command runs only when its verb arrives, so a
 // service it asks for (the wallpapers) can be created then.
 // `taskbar` answers the `taskbar` verbs; null (the offscreen platform) answers an error.

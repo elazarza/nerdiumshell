@@ -37,6 +37,8 @@ wakuc quit
 ```
 
 - `status` reports the process ID, window count, safe-mode state and any shell error.
+- `errors` prints every line of that error. `Type X unavailable` is only the first line; the
+  lines after it name the file and the reason.
 - `reload` reloads the shell configuration and waits for the result.
 - `quit` stops the instance.
 
