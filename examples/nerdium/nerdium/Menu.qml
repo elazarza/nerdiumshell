@@ -30,6 +30,7 @@ Window {
     signal installThemesRequested
     signal backgroundsRequested
     signal monitorRequested
+    signal cyberspaceRequested
 
     property var stack: []
     property string pageTitle: ""
@@ -262,6 +263,7 @@ Window {
                     { "label": "Theme", "glyph": g("theme"), "run": () => { root.themesRequested(); } },
                     { "label": "Background", "glyph": g("background"), "run": () => { root.backgroundsRequested(); } },
                     { "label": "Background Rotation", "glyph": g("rotate"), "page": "rotation" },
+                    { "label": "Cyberspace Background", "glyph": g("background"), "page": "cyberspace", "checked": (root.settings.data.cyberspace || {}).enabled === true },
                     { "label": "Font", "glyph": g("font"), "page": "font" },
                     { "label": "Icons", "glyph": g("icons"), "page": "icons" },
                     { "label": "Menu Bar", "glyph": g("bar"), "page": "bar" },
@@ -288,6 +290,17 @@ Window {
                     choice("Always Moving", g("appearance"), "glass.motion", "always"),
                     choice("Only on Hover", g("appearance"), "glass.motion", "hover"),
                     choice("Still", g("hide"), "glass.motion", "off")
+                ]
+            },
+            "cyberspace": {
+                "title": "Cyberspace Background",
+                "items": [
+                    toggleItem("Folders as a City on the Desktop", g("background"), "cyberspace.enabled"),
+                    { "label": "Enter Cyberspace", "glyph": g("trigger"), "run": () => { root.cyberspaceRequested(); } },
+                    choice("Smooth: 60 Frames a Second", g("timer"), "cyberspace.fps", 60),
+                    choice("Normal: 30 Frames a Second", g("timer"), "cyberspace.fps", 30),
+                    choice("Light: 15 Frames a Second", g("timer"), "cyberspace.fps", 15),
+                    toggleItem("Pause on Battery", g("hide"), "cyberspace.pauseOnBattery")
                 ]
             },
             "rotation": {

@@ -1,10 +1,11 @@
 import QtQuick
 import Quickshell as Q
+import Quickshell.Io
 import waku
 import ".." as Nerdium
 
-// Nerdium's desktop layer: a second waku process that draws only the live wallpapers (and, later,
-// the dashboards) in the desktop layer, above the wallpaper and below the desktop icons. The bar
+// Nerdium's desktop layer: a second waku process that draws only the live wallpapers and the
+// cyberspace background (and, later, the dashboards) in the desktop layer, above the wallpaper and below the desktop icons. The bar
 // starts it when they are on (Shell.qml) and quits it when they are off:
 //
 //     nerdium.exe --config-home <config home>\nerdium\desktop --keep-taskbar --no-app-bar --no-tray --no-keys --no-tiling
@@ -26,5 +27,21 @@ ShellRoot {
     Nerdium.LiveWallpaper {
         settings: prefs
         configHome: desk.configHome
+        skipScreen: cyber.screenName
+    }
+
+    Nerdium.Cyberspace {
+        id: cyber
+        settings: prefs
+        configHome: desk.configHome
+    }
+
+    // nerdiumctl --config-home <this folder> call cyberspace fly: into flight mode, or out of it.
+    IpcHandler {
+        target: "cyberspace"
+
+        function fly(): void {
+            cyber.fly();
+        }
     }
 }
