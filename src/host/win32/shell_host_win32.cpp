@@ -85,6 +85,31 @@ BOOL CALLBACK findFullscreenWindow(HWND window, LPARAM parameter) {
   return FALSE;
 }
 
+// "<program>/<window class>" of a top-level window, with what tells a covering window apart.
+QString describeWindow(HWND window) {
+  if (!window) return QStringLiteral("none");
+  wchar_t name[64] = {};
+  GetClassNameW(window, name, 64);
+  DWORD pid = 0;
+  GetWindowThreadProcessId(window, &pid);
+  const LONG_PTR exStyle = GetWindowLongPtrW(window, GWL_EXSTYLE);
+  QString text = (pid == GetCurrentProcessId() ? QStringLiteral("self") : executableName(pid)) +
+                 QLatin1Char('/') + QString::fromWCharArray(name);
+  if (exStyle & WS_EX_TOPMOST) text += QStringLiteral("(topmost)");
+  return text;
+}
+
+// What is in front at the middle of `panel`, and which window has the keyboard.
+QString windowsOver(HWND panel) {
+  RECT rect{};
+  QString front = QStringLiteral("unknown");
+  if (GetWindowRect(panel, &rect)) {
+    const POINT middle{(rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2};
+    front = describeWindow(GetAncestor(WindowFromPoint(middle), GA_ROOT));
+  }
+  return QStringLiteral("front=%1 keyboard=%2").arg(front, describeWindow(GetForegroundWindow()));
+}
+
 ShellHost::ScreenOccupancyInfo screenOccupancy(HWND panel) {
   const HMONITOR monitor = MonitorFromWindow(panel, MONITOR_DEFAULTTONULL);
   MONITORINFO info{};
@@ -130,6 +155,9 @@ ShellHost::NativeHooks ShellHost::NativeHooks::win32() {
     };
     hooks.screenOccupancyOnMonitor = [](quintptr hwnd) {
       return screenOccupancy(reinterpret_cast<HWND>(hwnd));
+    };
+    hooks.describeWindowsOver = [](quintptr hwnd) {
+      return windowsOver(reinterpret_cast<HWND>(hwnd));
     };
   }
   hooks.raiseTopmost = [](quintptr hwnd) {

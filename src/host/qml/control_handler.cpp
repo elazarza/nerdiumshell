@@ -52,6 +52,11 @@ control::ControlHandler makeControlHandler(ShellHost& host, bool safe, std::func
       return lines.isEmpty() ? QStringLiteral("ok: none")
                              : QStringLiteral("error: ") + lines.join(QStringLiteral(" | "));
     }
+    if (command == QLatin1String("panels")) {
+      const QStringList lines = guard->panelReport();
+      return QStringLiteral("ok: ") +
+             (lines.isEmpty() ? QStringLiteral("none") : lines.join(QStringLiteral(" | ")));
+    }
     if (command == QLatin1String("quit")) {
       // After the answer has been written.
       QTimer::singleShot(100, [quit] { quit(); });
@@ -94,10 +99,10 @@ control::ControlHandler makeControlHandler(ShellHost& host, bool safe, std::func
       words.removeFirst();
       return added->second(words);
     }
-    QStringList verbs{QStringLiteral("reload"),   QStringLiteral("status"),
-                      QStringLiteral("errors"),   QStringLiteral("quit"),
-                      QStringLiteral("shortcut"), QStringLiteral("surface"),
-                      QStringLiteral("taskbar"),  QStringLiteral("call")};
+    QStringList verbs{
+        QStringLiteral("reload"),  QStringLiteral("status"),  QStringLiteral("errors"),
+        QStringLiteral("panels"),  QStringLiteral("quit"),    QStringLiteral("shortcut"),
+        QStringLiteral("surface"), QStringLiteral("taskbar"), QStringLiteral("call")};
     for (const auto& entry : commands) {
       if (!verbs.contains(entry.first)) verbs << entry.first;
     }

@@ -84,6 +84,9 @@ class ShellHost : public QObject {
     // The fullscreen or maximized application using this panel's monitor. Empty offscreen, so
     // tests never inspect the live desktop.
     std::function<ScreenOccupancyInfo(quintptr hwnd)> screenOccupancyOnMonitor;
+    // For panelReport(): the window in front at the middle of this one and the window that has
+    // the keyboard, each as "<program>/<window class>", in one line. Null: left out.
+    std::function<QString(quintptr hwnd)> describeWindowsOver;
     // Sets or clears WS_EX_NOACTIVATE: clicks on a window with `keyboardFocus: None` never take
     // the focus. Called each time a window is shown or its layer or keyboard focus changes.
     std::function<void(quintptr hwnd, bool noActivate)> setNoActivate;
@@ -177,6 +180,10 @@ class ShellHost : public QObject {
   // Every line of the failure behind `error`, the first one included: for "Type X unavailable"
   // the lines after it name the file and the reason. Empty when there is no error.
   QStringList errorDetails() const { return errorDetails_; }
+  // One line per panel window, for `wakuc panels`: whether it shows, where it is, what the host
+  // found using its screen (occupancy: none, maximized or fullscreen, and the program), whether
+  // that hides it, and what is in front of it. To find out why a bar is not seen.
+  QStringList panelReport() const;
   // The backing windows on screen, in the order they registered.
   QList<QQuickWindow*> windows() const;
   ShellRoot* shell() const;

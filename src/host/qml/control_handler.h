@@ -40,7 +40,10 @@ using ControlCommands = std::map<QString, ControlCommand>;
 //           a built-in verb above wins over a command of the same name
 //   errors  every line of the failure behind the error of `status`, joined by " | ":
 //           "error: <line> | <line>", or "ok: none"
-//   other   "error: unknown command '...' (try: reload, status, errors, quit, shortcut, surface,
+//   panels  one line per panel window, joined by " | " (ShellHost::panelReport): whether it
+//           shows, where, what uses its screen and what is in front of it; "ok: none" without one
+//   other   "error: unknown command '...' (try: reload, status, errors, panels, quit, shortcut,
+//   surface,
 //           taskbar, call, <the verbs of commands>)"
 // `quit` defaults to QCoreApplication::quit. A command runs only when its verb arrives, so a
 // service it asks for (the wallpapers) can be created then.

@@ -112,6 +112,17 @@ TEST(ControlHandlerTest, ErrorsAnswersEveryLineOfTheLastFailure) {
   EXPECT_TRUE(answer.contains(QStringLiteral("NoSuchType"))) << qPrintable(answer);
 }
 
+TEST(ControlHandlerTest, PanelsAnswersALinePerPanelWithWhatUsesItsScreen) {
+  Harness h;
+  h.start(shellConfig());
+  ASSERT_TRUE(h.host->reload());
+  const ControlHandler handler = makeControlHandler(*h.host, false);
+  const QString answer = handler(QStringLiteral("panels"));
+  EXPECT_TRUE(answer.startsWith(QStringLiteral("ok: visible="))) << qPrintable(answer);
+  EXPECT_TRUE(answer.contains(QStringLiteral("occupancy=none by=- hidden=no")))
+      << qPrintable(answer);
+}
+
 TEST(ControlHandlerTest, QuitAnswersFirstThenRunsTheQuitFunction) {
   Harness h;
   h.start(shellConfig());

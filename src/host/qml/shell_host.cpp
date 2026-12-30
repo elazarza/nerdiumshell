@@ -888,6 +888,37 @@ void ShellHost::updateFullscreenPanels() {
   }
 }
 
+QStringList ShellHost::panelReport() const {
+  QStringList lines;
+  if (!loaded_) return lines;
+  for (const Entry& entry : loaded_->entries) {
+    auto* panel = qobject_cast<PanelWindow*>(entry.window.data());
+    if (!entry.live() || !panel) continue;
+    const QWindow* window = panel->backingWindow();
+    const QRect g = window ? window->geometry() : QRect();
+    const char* occupancy = entry.occupancy == ScreenOccupancy::Fullscreen  ? "fullscreen"
+                            : entry.occupancy == ScreenOccupancy::Maximized ? "maximized"
+                                                                            : "none";
+    QString line =
+        QStringLiteral("visible=%1 at=%2,%3 %4x%5 occupancy=%6 by=%7 hidden=%8")
+            .arg(panel->visible() ? QStringLiteral("yes") : QStringLiteral("no"))
+            .arg(g.x())
+            .arg(g.y())
+            .arg(g.width())
+            .arg(g.height())
+            .arg(QLatin1String(occupancy))
+            .arg(entry.executableName.isEmpty() ? QStringLiteral("-") : entry.executableName)
+            .arg(entry.autoHideActive && !entry.fullscreenRevealed ? QStringLiteral("yes")
+                                                                   : QStringLiteral("no"));
+    if (options_.hooks.describeWindowsOver && window) {
+      line += QLatin1Char(' ') +
+              options_.hooks.describeWindowsOver(static_cast<quintptr>(window->winId()));
+    }
+    lines << line;
+  }
+  return lines;
+}
+
 void ShellHost::updateFullscreenPanel(Entry& entry) {
   auto* panel = qobject_cast<PanelWindow*>(entry.window.data());
   if (!entry.live() || !panel || !entry.presented) return;

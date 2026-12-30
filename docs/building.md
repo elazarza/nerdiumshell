@@ -82,6 +82,7 @@ build\arm64-debug\wakuc.exe --config-home examples\config status
 | `wakuc reload` | Reload the config of the running bar. |
 | `wakuc status` | Print what the shell is doing: `running; pid=P; windows=N; safe=yes|no; error=...`. |
 | `wakuc errors` | Print every line of the failure behind that error, joined by ` | `: for `Type X unavailable` the later lines name the file and the reason. `ok: none` when there is no error. Each failed reload is also appended to `%LOCALAPPDATA%\waku\reload-errors.log` with its cause. |
+| `wakuc panels` | Print one line per bar or dock window, joined by ` | `: whether it shows, where it is, what the shell found using its screen (`occupancy`: none, maximized or fullscreen, and `by` which program), whether that hides it, the window in front of its middle and the window that has the keyboard. For a bar that is not seen. |
 | `wakuc surface list` | List the windows that have a `name`: `ok: launcher=hidden, osd=shown`. |
 | `wakuc surface show`, `hide`, `toggle`, `status <name>` | Show, hide, flip or report the windows with that `name` (all screens). `show` and `toggle` first allow the bar to take the keyboard focus (`AllowSetForegroundWindow`). Example: `examples/launcher`. |
 | `wakuc call` | List the `IpcHandler` targets and their functions. |

@@ -39,6 +39,9 @@ wakuc quit
 - `status` reports the process ID, window count, safe-mode state and any shell error.
 - `errors` prints every line of that error. `Type X unavailable` is only the first line; the
   lines after it name the file and the reason.
+- `panels` prints a line for each bar or dock window: whether it shows, where, what uses its
+  screen (a maximised or fullscreen program hides a bar) and what is in front of it. Run it while
+  a bar is missing.
 - `reload` reloads the shell configuration and waits for the result.
 - `quit` stops the instance.
 
