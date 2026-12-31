@@ -95,7 +95,11 @@ Variants {
         // moment after. `revealed` is set only from here and the timer, never from a binding on
         // `hovering`: a hover that drops for a frame (a tooltip window, the mask catching up) must
         // not start the slide away, or the dock dips and comes back under the cursor.
-        readonly property bool hovering: hover.hovered || taskbar.holding || dragOver.containsDrag
+        readonly property bool hovering: (hover.hovered && !hoverStale) || taskbar.holding || dragOver.containsDrag
+        // The hover says the cursor is on the dock, and the cursor is not: Windows does not always
+        // tell a masked window that the cursor left (off the dock's end, or fast), and the hover
+        // would then stay on and the dock never hide.
+        property bool hoverStale: false
         property bool revealed: false
         // screenFullscreen: a maximised or fullscreen window in front on this screen (the host checks
         // every half second).
@@ -135,12 +139,23 @@ Variants {
             const along = Math.max(0, Math.min(pill.length, (dock.vertical ? p.y : p.x) - start));
             win.spreadCursor = pill.startEdge + along;
         }
-        property real spreadStrength: dock.spreads && hover.hovered ? 1 : 0
+        property real spreadStrength: dock.spreads && hover.hovered && !win.hoverStale ? 1 : 0
         Behavior on spreadStrength {
             NumberAnimation {
                 duration: 110
                 easing.type: Easing.OutQuad
             }
+        }
+
+        Timer {
+            interval: 150
+            repeat: true
+            running: hover.hovered && win.visible
+            onRunningChanged: {
+                if (!running)
+                    win.hoverStale = false;
+            }
+            onTriggered: win.hoverStale = !win.cursorIn(inputArea, 6)
         }
 
         Timer {

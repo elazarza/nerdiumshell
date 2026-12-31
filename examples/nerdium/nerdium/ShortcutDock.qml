@@ -108,7 +108,9 @@ Variants {
         // While the cursor is on the dock, a file is dragged over it or one of its dialogs is open;
         // it stays out for a moment after. `revealed` is set from here and the timer only, as in
         // FloatingDock.qml.
-        readonly property bool hovering: hover.hovered || dragOver.containsDrag || fileDialog.visible || folderDialog.visible
+        readonly property bool hovering: (hover.hovered && !hoverStale) || dragOver.containsDrag || fileDialog.visible || folderDialog.visible
+        // The hover says the cursor is on the dock, and the cursor is not (FloatingDock.qml).
+        property bool hoverStale: false
         property bool revealed: false
         readonly property bool shown: !dock.autoHide || revealed
         onHoveringChanged: {
@@ -139,6 +141,24 @@ Variants {
             id: linger
             interval: Math.max(1, dock.hideDelay)
             onTriggered: win.revealed = win.hovering
+        }
+
+        // Whether the cursor is on the dock, read from the system rather than from hover events.
+        function cursorOnDock(): bool {
+            const c = S.Shell.cursorPos();
+            const p = inputArea.mapToGlobal(0, 0);
+            const pad = 6;
+            return c.x >= p.x - pad && c.x <= p.x + inputArea.width + pad && c.y >= p.y - pad && c.y <= p.y + inputArea.height + pad;
+        }
+        Timer {
+            interval: 150
+            repeat: true
+            running: hover.hovered && win.visible
+            onRunningChanged: {
+                if (!running)
+                    win.hoverStale = false;
+            }
+            onTriggered: win.hoverStale = !win.cursorOnDock()
         }
 
         FileDialog {

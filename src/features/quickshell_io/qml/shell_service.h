@@ -3,6 +3,7 @@
 #include <QtQml/qqmlregistration.h>
 
 #include <QObject>
+#include <QPointF>
 #include <QString>
 #include <QStringList>
 #include <functional>
@@ -51,6 +52,9 @@ class Shell : public QObject {
   Q_INVOKABLE bool openStartMenu();
   // The value of an environment variable, "" when it is not set.
   Q_INVOKABLE QString env(const QString& name) const;
+  // Where the cursor is on the desktop, read from the system: for a check that does not depend on
+  // hover events, which a masked window does not always get when the cursor leaves it.
+  Q_INVOKABLE QPointF cursorPos() const;
 
  private:
   Launcher launcher_;

@@ -1,5 +1,6 @@
 #include "features/quickshell_io/qml/shell_service.h"
 
+#include <QCursor>
 #include <QDir>
 #include <QProcess>
 
@@ -55,5 +56,7 @@ void Shell::open(const QString& target) {
 bool Shell::openStartMenu() { return launcher_.startMenu ? launcher_.startMenu() : false; }
 
 QString Shell::env(const QString& name) const { return qEnvironmentVariable(qPrintable(name)); }
+
+QPointF Shell::cursorPos() const { return QCursor::pos(); }
 
 }  // namespace waku::quickshell_io
