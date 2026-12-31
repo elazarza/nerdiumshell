@@ -8,9 +8,10 @@
 namespace waku::cyberspace {
 
 // A folder as a city (the "cyberspace" live wallpaper): the folder's own files are the drawers of
-// a core tower in the middle, each subfolder is a tower around it, and a subfolder's files are the
-// drawers on its faces. Only names, sizes and dates are read, never a file's contents, and every
-// count is bounded (Limits), so a huge folder costs no more than a small one.
+// a core tower in the middle, each subfolder is a tower around it, and what a subfolder holds
+// (its own folders first, then its files) are the drawers on its faces. Only names, sizes and dates
+// are read, never a file's contents, and every count is bounded (Limits), so a huge folder costs no
+// more than a small one.
 
 struct Limits {
   int maxTowers = 64;      // subfolders drawn; the rest are counted in Listing::moreFolders
@@ -27,9 +28,10 @@ struct FileInfo {
 struct FolderInfo {
   QString name;
   QString path;
-  std::vector<FileInfo> files;  // at most Limits::maxDrawers, by name
-  int moreFiles = 0;            // files beyond those (a lower bound once maxExamined was reached)
-  int itemCount = 0;            // files and folders seen in it
+  std::vector<QString> folders;  // the folders in it, by name; with `files` at most maxDrawers
+  std::vector<FileInfo> files;   // by name
+  int moreFiles = 0;  // folders and files beyond those (a lower bound once maxExamined was reached)
+  int itemCount = 0;  // files and folders seen in it
 };
 
 struct Listing {
@@ -51,7 +53,7 @@ Listing scanFolder(const QString& path, const Limits& limits = {},
 // The folder above `path`, or an empty string at a drive's root.
 QString parentFolder(const QString& path);
 
-enum class FileKind { Other, Document, Image, Audio, Video, Code, Archive, Program };
+enum class FileKind { Other, Document, Image, Audio, Video, Code, Archive, Program, Folder };
 FileKind fileKind(const QString& name);
 
 struct Box {
@@ -64,7 +66,8 @@ struct Drawer {
   Box box;
   QVector3D normal;  // out of the tower's face
   FileKind kind = FileKind::Other;
-  float heat = 0;  // 1: changed now, falling towards 0 over the months
+  bool folder = false;  // a folder inside the tower's folder, not a file
+  float heat = 0;       // 1: changed now, falling towards 0 over the months
   QString name;
   QString path;
   qint64 size = 0;
@@ -104,6 +107,11 @@ struct Hit {
 
 // What a ray from `origin` along `direction` (normalised) hits first.
 Hit pick(const City& city, const QVector3D& origin, const QVector3D& direction);
+
+// The tower `point` is inside of, or -1: flying into a tower goes into its folder.
+int towerAround(const City& city, const QVector3D& point);
+// The tower nearest to `point` on the ground, no further than `reach` from its wall, or -1.
+int towerNear(const City& city, const QVector3D& point, float reach);
 
 // What Enter does in flight. A tower is a folder to go into, and its faces are covered with the
 // drawers of its files, so pointing at a folder mostly points at one of those: Enter goes into

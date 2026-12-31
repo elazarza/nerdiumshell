@@ -29,6 +29,8 @@ QVector3D kindColour(FileKind kind, const Palette& palette) {
       return {1.0F, 0.85F, 0.3F};
     case FileKind::Program:
       return {1.0F, 0.3F, 0.3F};
+    case FileKind::Folder:
+      return {1.0F, 1.0F, 1.0F};
     case FileKind::Other:
       break;
   }

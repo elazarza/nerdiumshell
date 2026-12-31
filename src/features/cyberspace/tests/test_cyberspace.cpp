@@ -75,6 +75,35 @@ TEST(CyberspaceScan, ReadsNamesOneLevelDownAndSkipsDotNames) {
   ASSERT_EQ(listing.folders[0].files.size(), 1U);  // not what is in music/deep
   EXPECT_EQ(listing.folders[0].files[0].name, QStringLiteral("song.mp3"));
   EXPECT_EQ(listing.folders[0].itemCount, 2);
+  // The folders in a folder are on its tower too.
+  ASSERT_EQ(listing.folders[0].folders.size(), 1U);
+  EXPECT_EQ(listing.folders[0].folders[0], QStringLiteral("deep"));
+}
+
+TEST(CyberspaceCity, AFoldersOwnFoldersAreDrawersBeforeItsFiles) {
+  Listing listing = listingOf(1, 2, 0);
+  listing.folders[0].folders = {QStringLiteral("inner")};
+  const City city = buildCity(listing, 0);
+  const Tower& tower = city.towers[1];
+  ASSERT_EQ(tower.drawerCount, 3);
+  const Drawer& first = city.drawers[static_cast<size_t>(tower.firstDrawer)];
+  EXPECT_TRUE(first.folder);
+  EXPECT_EQ(first.kind, FileKind::Folder);
+  EXPECT_EQ(first.path, QStringLiteral("C:/mock/folder0/inner"));
+  EXPECT_FALSE(city.drawers[static_cast<size_t>(tower.firstDrawer) + 1].folder);
+}
+
+TEST(CyberspaceCity, TheTowerAPointIsInsideOfAndTheOneNearIt) {
+  const City city = buildCity(listingOf(4, 1, 1), 0);
+  const Box& box = city.towers[2].box;
+  EXPECT_EQ(towerAround(city, box.centre), 2);
+  EXPECT_EQ(towerAround(city, box.centre + QVector3D(box.half.x() - 0.1F, 0, 0)), 2);
+  // Beside it, and above its roof, is outside.
+  const QVector3D beside = box.centre + QVector3D(box.half.x() + 3.0F, 0, 0);
+  EXPECT_EQ(towerAround(city, beside), -1);
+  EXPECT_EQ(towerAround(city, box.centre + QVector3D(0, box.half.y() + 1.0F, 0)), -1);
+  EXPECT_EQ(towerNear(city, beside, 5.0F), 2);
+  EXPECT_EQ(towerNear(city, beside, 1.0F), -1);
 }
 
 TEST(CyberspaceScan, IsBoundedInFilesAndFolders) {

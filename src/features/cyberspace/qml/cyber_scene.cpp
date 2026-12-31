@@ -3,6 +3,7 @@
 #include <QtQuick/qsgtexture_platform.h>
 
 #include <QCoreApplication>
+#include <QCursor>
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDir>
@@ -104,12 +105,59 @@ void CyberScene::setFlying(bool flying) {
   flying_ = flying;
   setAcceptedMouseButtons(flying_ ? Qt::AllButtons : Qt::NoButton);
   keys_.clear();
+  anchored_ = false;
+  inside_ = -1;
+  updateCursor();
   if (!flying_) {
     look_ = {};
     geometryDirty_ = true;
     updateInfo();
   }
   emit flyingChanged();
+}
+
+void CyberScene::setMouseLook(bool on) {
+  if (on == mouseLook_) return;
+  mouseLook_ = on;
+  anchored_ = false;
+  updateCursor();
+  emit mouseLookChanged();
+}
+
+// Steered by the mouse, the cursor is held in the middle of the view and not shown: the crosshair
+// there is what points.
+void CyberScene::updateCursor() {
+  if (steeredByMouse()) {
+    setCursor(Qt::BlankCursor);
+  } else {
+    unsetCursor();
+  }
+}
+
+QPointF CyberScene::aim(const QPointF& cursor) const {
+  return steeredByMouse() ? QPointF(width() / 2, height() / 2) : cursor;
+}
+
+void CyberScene::steerWithMouse() {
+  QQuickWindow* win = window();
+  if (!win || !win->isActive()) {
+    anchored_ = false;
+    return;
+  }
+  const QPoint now = QCursor::pos();
+  if (anchored_) {
+    const QPoint delta = now - anchor_;
+    if (delta.isNull()) return;
+    // Not while it flies to what was clicked: the smallest move would stop that.
+    if (!camera_.travelling()) {
+      camera_.turn(static_cast<float>(delta.x()) * 0.0028F,
+                   static_cast<float>(-delta.y()) * 0.0028F);
+    }
+  }
+  QCursor::setPos(win->mapToGlobal(QPoint(win->width() / 2, win->height() / 2)));
+  // Where it really went (scaling rounds it), so that holding it there turns nothing.
+  anchor_ = QCursor::pos();
+  anchored_ = true;
 }
 
 void CyberScene::setMaxFps(int fps) {
@@ -242,6 +290,7 @@ void CyberScene::apply(const Listing& listing, bool refresh) {
   look_ = {};
   camera_.setBounds(city_.radius, city_.height);
   if (!refresh) camera_.jump(arrivalPose(city_.radius, city_.height));
+  inside_ = -1;
   geometryDirty_ = true;
   fadeTarget_ = 0;
   stillFrames_ = 0;
@@ -263,11 +312,22 @@ void CyberScene::enter(int tower) {
 void CyberScene::open(int drawer) {
   if (drawer < 0 || drawer >= static_cast<int>(city_.drawers.size())) return;
   const QString path = city_.drawers[static_cast<size_t>(drawer)].path;
+  if (city_.drawers[static_cast<size_t>(drawer)].folder) {
+    navigate(path);
+    return;
+  }
   if (QDesktopServices::openUrl(QUrl::fromLocalFile(path))) emit opened(path);
 }
 
 void CyberScene::activate() {
-  const QPointF point = hovering_ ? hover_ : QPointF(width() / 2, height() / 2);
+  // A chosen folder drawer is the folder to go into.
+  if (look_.selectedDrawer >= 0 &&
+      city_.drawers[static_cast<size_t>(look_.selectedDrawer)].folder) {
+    open(look_.selectedDrawer);
+    return;
+  }
+  const QPointF centre(width() / 2, height() / 2);
+  const QPointF point = aim(hovering_ ? hover_ : centre);
   const EnterAction action = enterAction(look_.targetTower, look_.selectedDrawer, hitAt(point));
   switch (action.kind) {
     case EnterAction::GoInto:
@@ -279,8 +339,12 @@ void CyberScene::activate() {
     case EnterAction::Choose:
       click(point);
       break;
-    case EnterAction::Nothing:
+    case EnterAction::Nothing: {
+      // Nothing chosen or pointed at: the folder of the tower the camera is at.
+      const int near = towerNear(city_, camera_.pose().position, 16.0F);
+      if (near > 0) enter(near);
       break;
+    }
   }
 }
 
@@ -325,6 +389,17 @@ void CyberScene::tick() {
   }
 
   camera_.advance(dt, flying_ ? keys_.steering() : Steering{}, flying_);
+  if (flying_ && !camera_.travelling() && !pending_ && !busy_) {
+    // Flown into a tower: into its folder. Once for each time it is flown into, so a folder that
+    // cannot be read is not asked for again and again.
+    const int inside = towerAround(city_, camera_.pose().position);
+    if (inside != inside_) {
+      inside_ = inside;
+      if (inside > 0) enter(inside);
+    }
+  }
+  // The crosshair points at something else as the view moves, not only as the mouse does.
+  if (steeredByMouse()) pointAt(QPointF(width() / 2, height() / 2));
   if (atlas_.idle()) wantLabels();
   if (atlas_.work(24, &atlasUpdates_)) geometryDirty_ = true;
   if (atlasUpdates_.size() > 600) {
@@ -433,6 +508,13 @@ void CyberScene::keyPressEvent(QKeyEvent* event) {
     event->accept();
     return;
   }
+  // Enter by its place as well (the main one, 0x1C; the number pad's has the same code).
+  if ((event->nativeScanCode() & 0xFF) == 0x1C && event->key() != Qt::Key_Return &&
+      event->key() != Qt::Key_Enter) {
+    if (!event->isAutoRepeat()) activate();
+    event->accept();
+    return;
+  }
   switch (event->key()) {
     case Qt::Key_Escape:
       emit leaveRequested();
@@ -464,6 +546,7 @@ void CyberScene::keyReleaseEvent(QKeyEvent* event) {
 
 void CyberScene::focusOutEvent(QFocusEvent* event) {
   keys_.clear();
+  anchored_ = false;
   QQuickItem::focusOutEvent(event);
 }
 
@@ -491,15 +574,17 @@ void CyberScene::updateInfo() {
   if (look_.selectedDrawer >= 0) {
     const Drawer& drawer = city_.drawers[static_cast<size_t>(look_.selectedDrawer)];
     name = drawer.name;
-    detail =
-        sizeText(drawer.size) + QStringLiteral("  ·  ") +
-        QLocale().toString(QDateTime::fromMSecsSinceEpoch(drawer.modifiedMs), QLocale::ShortFormat);
+    detail = drawer.folder
+                 ? QStringLiteral("folder")
+                 : sizeText(drawer.size) + QStringLiteral("  ·  ") +
+                       QLocale().toString(QDateTime::fromMSecsSinceEpoch(drawer.modifiedMs),
+                                          QLocale::ShortFormat);
   } else if (look_.targetTower >= 0) {
     const Tower& tower = city_.towers[static_cast<size_t>(look_.targetTower)];
     name = tower.name;
     detail = tower.core ? QStringLiteral("%1 files here").arg(tower.drawerCount + tower.more)
                         : QStringLiteral("%1 items").arg(tower.itemCount);
-    if (tower.more > 0) detail += QStringLiteral("  ·  %1 files not shown").arg(tower.more);
+    if (tower.more > 0) detail += QStringLiteral("  ·  %1 not shown").arg(tower.more);
   }
   if (hover == hoverName_ && name == selectionName_ && detail == selectionDetail_) return;
   hoverName_ = hover;
@@ -544,6 +629,11 @@ void CyberScene::mousePressEvent(QMouseEvent* event) {
 }
 
 void CyberScene::mouseMoveEvent(QMouseEvent* event) {
+  if (steeredByMouse()) {
+    steerWithMouse();
+    event->accept();
+    return;
+  }
   const QPointF point = event->position();
   if (!dragging_ && (point - pressed_).manhattanLength() > 5) dragging_ = true;
   if (dragging_) {
@@ -555,7 +645,7 @@ void CyberScene::mouseMoveEvent(QMouseEvent* event) {
 }
 
 void CyberScene::mouseReleaseEvent(QMouseEvent* event) {
-  if (!dragging_ && !skipClick_ && event->button() == Qt::LeftButton) click(event->position());
+  if (!dragging_ && !skipClick_ && event->button() == Qt::LeftButton) click(aim(event->position()));
   dragging_ = false;
   skipClick_ = false;
   event->accept();
@@ -566,7 +656,7 @@ void CyberScene::mouseDoubleClickEvent(QMouseEvent* event) {
   skipClick_ = true;
   dragging_ = false;
   pressed_ = last_ = event->position();
-  const Hit hit = hitAt(event->position());
+  const Hit hit = hitAt(aim(event->position()));
   if (event->button() == Qt::LeftButton) {
     if (hit.drawer >= 0) {
       open(hit.drawer);
@@ -577,11 +667,8 @@ void CyberScene::mouseDoubleClickEvent(QMouseEvent* event) {
   event->accept();
 }
 
-void CyberScene::hoverMoveEvent(QHoverEvent* event) {
-  if (!flying_) return;
-  hover_ = event->position();
-  hovering_ = true;
-  const Hit hit = hitAt(event->position());
+void CyberScene::pointAt(const QPointF& point) {
+  const Hit hit = hitAt(point);
   const int tower = hit.drawer >= 0 ? -1 : hit.tower;
   if (hit.drawer == look_.hoverDrawer && tower == look_.hoverTower) return;
   look_.hoverDrawer = hit.drawer;
@@ -590,8 +677,20 @@ void CyberScene::hoverMoveEvent(QHoverEvent* event) {
   updateInfo();
 }
 
+void CyberScene::hoverMoveEvent(QHoverEvent* event) {
+  if (!flying_) return;
+  if (steeredByMouse()) {
+    steerWithMouse();
+    return;
+  }
+  hover_ = event->position();
+  hovering_ = true;
+  pointAt(event->position());
+}
+
 void CyberScene::hoverLeaveEvent(QHoverEvent*) {
   hovering_ = false;
+  if (steeredByMouse()) return;
   if (look_.hoverDrawer < 0 && look_.hoverTower < 0) return;
   look_.hoverDrawer = look_.hoverTower = -1;
   geometryDirty_ = true;

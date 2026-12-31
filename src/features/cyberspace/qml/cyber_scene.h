@@ -27,8 +27,9 @@ namespace waku::cyberspace {
 //
 // While `flying` is false the camera drifts around the city by itself and the item takes no
 // input. While it is true the item is flown with the keyboard and the mouse (give it the focus):
-// W A S D or the arrows move and turn, Space and C go up and down, Shift is faster, a drag looks
-// around, the wheel moves along the view. A click on a tower flies to it and a second click goes
+// W A S D or the arrows move and turn, Space and C go up and down, Shift is faster, the mouse
+// looks around (`mouseLook`; a drag when that is off), the wheel moves along the view. Flying into
+// a tower goes into its folder. A click on a tower flies to it and a second click goes
 // into its folder, which becomes the city; Enter goes into the folder of the tower chosen or
 // pointed at (also when the cursor is on one of its drawers); Backspace goes to the folder above
 // and Home to `home`. A click on a drawer pulls it out and a second click (or a double click, or
@@ -47,6 +48,9 @@ class CyberScene : public QQuickItem {
   Q_PROPERTY(QString home READ home WRITE setHome NOTIFY homeChanged FINAL)
   Q_PROPERTY(bool playing READ playing WRITE setPlaying NOTIFY playingChanged FINAL)
   Q_PROPERTY(bool flying READ flying WRITE setFlying NOTIFY flyingChanged FINAL)
+  // In flight the mouse turns the view without a button held, and a crosshair in the middle of
+  // the view (drawn by whoever shows the scene) is what points and clicks. False: a drag turns.
+  Q_PROPERTY(bool mouseLook READ mouseLook WRITE setMouseLook NOTIFY mouseLookChanged FINAL)
   Q_PROPERTY(int maxFps READ maxFps WRITE setMaxFps NOTIFY maxFpsChanged FINAL)
   Q_PROPERTY(QColor accent READ accent WRITE setAccent NOTIFY paletteChanged FINAL)
   Q_PROPERTY(QColor accent2 READ accent2 WRITE setAccent2 NOTIFY paletteChanged FINAL)
@@ -73,6 +77,8 @@ class CyberScene : public QQuickItem {
   void setPlaying(bool playing);
   bool flying() const { return flying_; }
   void setFlying(bool flying);
+  bool mouseLook() const { return mouseLook_; }
+  void setMouseLook(bool on);
   int maxFps() const { return maxFps_; }
   void setMaxFps(int fps);
   QColor accent() const { return accent_; }
@@ -87,7 +93,10 @@ class CyberScene : public QQuickItem {
   QString hoverName() const { return hoverName_; }
   QString selectionName() const { return selectionName_; }
   QString selectionDetail() const { return selectionDetail_; }
-  bool selectionIsFile() const { return look_.selectedDrawer >= 0; }
+  bool selectionIsFile() const {
+    return look_.selectedDrawer >= 0 &&
+           !city_.drawers[static_cast<size_t>(look_.selectedDrawer)].folder;
+  }
 
   // The folder above, the `home` folder, and what Enter does (city.h: enterAction): go into the
   // folder of the chosen tower, else of the tower the cursor points at (or the one in the middle
@@ -103,6 +112,7 @@ class CyberScene : public QQuickItem {
   void playingChanged();
   void flyingChanged();
   void maxFpsChanged();
+  void mouseLookChanged();
   void paletteChanged();
   void pathChanged();
   void busyChanged();
@@ -141,6 +151,12 @@ class CyberScene : public QQuickItem {
   void updateInfo();
   Hit hitAt(const QPointF& point) const;
   void click(const QPointF& point);
+  void pointAt(const QPointF& point);
+  bool steeredByMouse() const { return flying_ && mouseLook_; }
+  // The point that points: the middle of the view when the mouse steers, else `cursor`.
+  QPointF aim(const QPointF& cursor) const;
+  void steerWithMouse();
+  void updateCursor();
   void open(int drawer);
   void enter(int tower);
   float aspect() const;
@@ -150,6 +166,7 @@ class CyberScene : public QQuickItem {
   QString home_;
   bool playing_ = true;
   bool flying_ = false;
+  bool mouseLook_ = true;
   int maxFps_ = 30;
   QColor accent_{51, 230, 255};
   QColor accent2_{255, 77, 204};
@@ -193,6 +210,9 @@ class CyberScene : public QQuickItem {
   QPointF last_;
   bool dragging_ = false;
   bool skipClick_ = false;
+  QPoint anchor_;          // where the cursor is held while the mouse steers (global)
+  bool anchored_ = false;  // it is held there
+  int inside_ = -1;        // the tower the camera was last seen inside of
 
   // Render thread.
   std::unique_ptr<SceneRenderer> renderer_;

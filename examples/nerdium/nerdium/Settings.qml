@@ -110,7 +110,9 @@ QtObject {
                 "root": "",
                 "fps": 30,
                 "hotkey": "win+alt+c",
-                "pauseOnBattery": true
+                "pauseOnBattery": true,
+                // In flight the mouse looks around without a button held, and a crosshair points.
+                "mouseLook": true
             },
             "menu": {
                 "hotkey": "win+alt+space"

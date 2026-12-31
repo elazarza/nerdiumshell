@@ -302,7 +302,8 @@ Window {
                     choice("Smooth: 60 Frames a Second", g("timer"), "cyberspace.fps", 60),
                     choice("Normal: 30 Frames a Second", g("timer"), "cyberspace.fps", 30),
                     choice("Light: 15 Frames a Second", g("timer"), "cyberspace.fps", 15),
-                    toggleItem("Pause on Battery", g("hide"), "cyberspace.pauseOnBattery")
+                    toggleItem("Pause on Battery", g("hide"), "cyberspace.pauseOnBattery"),
+                    toggleItem("Mouse Looks Around Without a Click", g("trigger"), "cyberspace.mouseLook")
                 ]
             },
             "rotation": {

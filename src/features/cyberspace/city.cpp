@@ -109,16 +109,20 @@ std::vector<QPoint> cells(int count) {
 }
 
 void addDrawers(City& city, int towerIndex, const QString& folder,
-                const std::vector<FileInfo>& files, qint64 nowMs) {
+                const std::vector<QString>& folders, const std::vector<FileInfo>& files,
+                qint64 nowMs) {
   Tower& tower = city.towers[static_cast<size_t>(towerIndex)];
   tower.firstDrawer = static_cast<int>(city.drawers.size());
-  tower.drawerCount = static_cast<int>(files.size());
+  const int folderCount = static_cast<int>(folders.size());
+  tower.drawerCount = folderCount + static_cast<int>(files.size());
   const float half = tower.box.half.x();
   const float bottom = tower.box.centre.y() - tower.box.half.y();
   const float width = half / static_cast<float>(kColumns) - 0.5F;  // half a drawer's width
   static const QVector3D normals[4] = {{0, 0, 1}, {1, 0, 0}, {0, 0, -1}, {-1, 0, 0}};
   for (int i = 0; i < tower.drawerCount; ++i) {
-    const FileInfo& file = files[static_cast<size_t>(i)];
+    const bool isFolder = i < folderCount;
+    const FileInfo file = isFolder ? FileInfo{folders[static_cast<size_t>(i)], 0, 0}
+                                   : files[static_cast<size_t>(i - folderCount)];
     const int perRow = kColumns * 4;
     const int row = i / perRow;
     const int face = (i % perRow) / kColumns;
@@ -136,8 +140,9 @@ void addDrawers(City& city, int towerIndex, const QString& folder,
     const QVector3D across(std::abs(right.x()), 0, std::abs(right.z()));
     const QVector3D out(std::abs(n.x()), 0, std::abs(n.z()));
     d.box.half = across * width + out * kDrawerDepth + QVector3D(0, kDrawerHeight, 0);
-    d.kind = fileKind(file.name);
-    d.heat = heatOf(file.modifiedMs, nowMs);
+    d.folder = isFolder;
+    d.kind = isFolder ? FileKind::Folder : fileKind(file.name);
+    d.heat = isFolder ? 1.0F : heatOf(file.modifiedMs, nowMs);
     d.name = file.name;
     d.path = joinPath(folder, file.name);
     d.size = file.size;
@@ -175,7 +180,12 @@ Listing scanFolder(const QString& path, const Limits& limits, const std::atomic_
     Raw inner = readFolder(folder.path, limits.maxExamined, cancel);
     if (cancel && cancel->load()) return out;
     folder.itemCount = inner.examined;
-    folder.moreFiles = trimFiles(inner.files, limits.maxDrawers);
+    std::sort(inner.folders.begin(), inner.folders.end(), byName);
+    const int keptFolders = std::min(static_cast<int>(inner.folders.size()), limits.maxDrawers);
+    folder.moreFiles = static_cast<int>(inner.folders.size()) - keptFolders +
+                       trimFiles(inner.files, limits.maxDrawers - keptFolders);
+    inner.folders.resize(static_cast<size_t>(keptFolders));
+    folder.folders = std::move(inner.folders);
     folder.files = std::move(inner.files);
     out.folders.push_back(std::move(folder));
   }
@@ -231,7 +241,7 @@ City buildCity(const Listing& listing, qint64 nowMs) {
   core.itemCount = static_cast<int>(listing.files.size() + listing.folders.size());
   core.box = towerBox(0, 0, kCoreHalf, static_cast<int>(listing.files.size()), core.itemCount);
   city.towers.push_back(core);
-  addDrawers(city, 0, listing.path, listing.files, nowMs);
+  addDrawers(city, 0, listing.path, {}, listing.files, nowMs);
 
   const std::vector<QPoint> grid = cells(static_cast<int>(listing.folders.size()));
   for (size_t i = 0; i < listing.folders.size(); ++i) {
@@ -243,9 +253,11 @@ City buildCity(const Listing& listing, qint64 nowMs) {
     tower.itemCount = folder.itemCount;
     tower.box =
         towerBox(static_cast<float>(grid[i].x()) * kPitch, static_cast<float>(grid[i].y()) * kPitch,
-                 kTowerHalf, static_cast<int>(folder.files.size()), folder.itemCount);
+                 kTowerHalf, static_cast<int>(folder.folders.size() + folder.files.size()),
+                 folder.itemCount);
     city.towers.push_back(tower);
-    addDrawers(city, static_cast<int>(city.towers.size()) - 1, folder.path, folder.files, nowMs);
+    addDrawers(city, static_cast<int>(city.towers.size()) - 1, folder.path, folder.folders,
+               folder.files, nowMs);
   }
 
   for (const Tower& tower : city.towers) {
@@ -300,6 +312,34 @@ Hit pick(const City& city, const QVector3D& origin, const QVector3D& direction) 
     if (t >= 0 && t < nearest) {
       nearest = t;
       best = {city.drawers[i].tower, static_cast<int>(i), t};
+    }
+  }
+  return best;
+}
+
+int towerAround(const City& city, const QVector3D& point) {
+  for (size_t i = 0; i < city.towers.size(); ++i) {
+    const Box& box = city.towers[i].box;
+    if (std::abs(point.x() - box.centre.x()) < box.half.x() &&
+        std::abs(point.z() - box.centre.z()) < box.half.z() &&
+        point.y() < box.centre.y() + box.half.y()) {
+      return static_cast<int>(i);
+    }
+  }
+  return -1;
+}
+
+int towerNear(const City& city, const QVector3D& point, float reach) {
+  int best = -1;
+  float nearest = reach;
+  for (size_t i = 0; i < city.towers.size(); ++i) {
+    const Box& box = city.towers[i].box;
+    const float dx = std::max(0.0F, std::abs(point.x() - box.centre.x()) - box.half.x());
+    const float dz = std::max(0.0F, std::abs(point.z() - box.centre.z()) - box.half.z());
+    const float distance = std::hypot(dx, dz);
+    if (distance <= nearest) {
+      nearest = distance;
+      best = static_cast<int>(i);
     }
   }
   return best;

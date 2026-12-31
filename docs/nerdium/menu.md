@@ -85,7 +85,7 @@ to go back to all of them.
   "shortcuts": { "enabled": false, "docks": [ { "edge": "right", "place": "middle", "iconSize": 36, "autoHide": true, "hideDelay": 700, "items": [] } ] },
   "icons": "fluent",
   "rotation": { "enabled": false, "minutes": 30, "perMonitor": true, "shuffle": true },
-  "cyberspace": { "enabled": false, "root": "", "fps": 30, "hotkey": "win+alt+c", "pauseOnBattery": true },
+  "cyberspace": { "enabled": false, "root": "", "fps": 30, "hotkey": "win+alt+c", "pauseOnBattery": true, "mouseLook": true },
   "menu": { "hotkey": "win+alt+space" }
 }
 ```
@@ -104,7 +104,7 @@ to go back to all of them.
 | `dock.windowPicker` | `true`: clicking a button with several windows shows a live preview of each to pick from; `false`: the click goes to the next window |
 | `icons` | a pack in `%LOCALAPPDATA%\Programs\Nerdium\iconpacks`: `fluent`, `classic`, `nerd`, `text` |
 | `shortcuts.*` | the shortcut docks (below): `enabled`, and `docks`, a list with one entry per dock: `edge` (`left`, `right`, `top`, `bottom`); `place`, where along the edge (`start`: the top or the left corner, `middle`, `end`); `iconSize` (16 to 96); `autoHide` (`false`: it stays in view); `hideDelay` (milliseconds it stays after the cursor leaves it); `items`, what is on it: `{ "path": "C:\\Tools\\app.exe" }`, with an optional `"name"` for its tooltip. Without `docks` there is one dock on the right edge |
-| `cyberspace.*` | the cyberspace background (below): `enabled`; `root`, the folder it starts in (`""`: your home folder); `fps`, the most frames a second (5 to 144); `hotkey`, into flight mode and out of it; `pauseOnBattery` |
+| `cyberspace.*` | the cyberspace background (below): `enabled`; `root`, the folder it starts in (`""`: your home folder); `fps`, the most frames a second (5 to 144); `hotkey`, into flight mode and out of it; `pauseOnBattery`; `mouseLook`, the mouse looks around in flight without a button held (off: drag to look) |
 | `menu.hotkey` | e.g. `win+alt+space`, `alt+space`, `ctrl+shift+f5` |
 
 An indicator also hides itself when it has nothing to show (no battery, nothing playing).
@@ -173,6 +173,8 @@ screen becomes a dark city built from your folders; other screens keep their bac
 
 - **The city is one folder**, at first your home folder (`cyberspace.root` for another).
 - **Each folder in it is a tower** with its name at the top; a folder that holds more is taller.
+- **What a folder holds is on its tower** as lit drawers: its own folders first, in white, then
+  its files. A folder with few files and many folders is still a full tower.
 - **Each file is a lit drawer** on its folder's tower, coloured by kind (documents, pictures,
   music, video, code, archives, programs) and brighter the more recently it changed. The files
   of the city's own folder are on the wider tower in the middle. The names on the drawers appear
@@ -188,10 +190,11 @@ city then comes to the front and has the keyboard and the mouse:
 | W A S D, or the arrow keys | fly forwards, back and sideways (the left and right arrows turn) |
 | Space, C | up, down |
 | Shift | faster |
-| drag with the mouse | look around |
+| move the mouse | look around; the crosshair in the middle is what points, and a click acts on what it is on. With `cyberspace.mouseLook` off (**Mouse Looks Around Without a Click**) the cursor points and a drag looks around |
 | mouse wheel | forwards and back |
 | click a tower | fly to it; a second click or a double click goes into that folder, which becomes the city |
-| Enter | go into the folder of the tower you chose or point at (pointing at one of its files counts) |
+| fly into a tower | go into that folder |
+| Enter | go into the folder of the tower you chose or point at (pointing at one of its files counts), else of the tower you are beside; a chosen white folder drawer is gone into instead |
 | Backspace, Home | the folder above; the folder it started in |
 | click a drawer | pull it out and show the file's name, size and date; a second click, a double click or O opens it with its program; the flight stays open behind the program, and a click on it carries on. On the middle tower, the folder you are in, Enter opens the chosen file too |
 | Esc | back to the desktop (so does going to another window) |

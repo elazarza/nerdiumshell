@@ -66,6 +66,7 @@ Scope {
             home: root.options.root || ""
             maxFps: root.options.fps || 30
             flying: root.flying
+            mouseLook: root.options.mouseLook !== false
             playing: root.enabled && (root.flying || !(desk.paused || (S.LiveWall.onBattery && root.options.pauseOnBattery !== false)))
             accent: colors.accent
             accent2: colors.edge
@@ -180,13 +181,123 @@ Scope {
             }
         }
 
+        // The crosshair: what it is on is what a click chooses and Enter goes into. It closes in
+        // and brightens on a folder or a file.
+        Item {
+            id: crosshair
+
+            readonly property bool onTarget: scene.hoverName !== ""
+            readonly property color tint: onTarget ? "#ffffff" : colors.accent
+            property real gap: onTarget ? 7 : 12
+
+            z: 1
+            anchors.centerIn: parent
+            width: 72
+            height: 72
+            visible: scene.mouseLook && !scene.failed
+            opacity: 0.9
+
+            Behavior on gap {
+                NumberAnimation {
+                    duration: 120
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: 3
+                height: 3
+                radius: 1.5
+                color: crosshair.tint
+            }
+            // Four ticks around the middle.
+            Repeater {
+                model: 4
+
+                Item {
+                    id: tick
+
+                    required property int index
+
+                    anchors.centerIn: parent
+                    width: 1
+                    height: 1
+                    rotation: tick.index * 90
+
+                    Rectangle {
+                        x: crosshair.gap
+                        y: -1
+                        width: 10
+                        height: 2
+                        color: crosshair.tint
+                    }
+                }
+            }
+            // Corner brackets, slowly turning.
+            Item {
+                anchors.fill: parent
+
+                RotationAnimation on rotation {
+                    from: 0
+                    to: 360
+                    duration: 14000
+                    loops: Animation.Infinite
+                    running: crosshair.visible && flight.visible
+                }
+
+                Repeater {
+                    model: 4
+
+                    Item {
+                        id: corner
+
+                        required property int index
+
+                        anchors.centerIn: parent
+                        width: 1
+                        height: 1
+                        rotation: corner.index * 90 + 45
+
+                        Rectangle {
+                            x: crosshair.onTarget ? 22 : 28
+                            y: -7
+                            width: 2
+                            height: 14
+                            color: Qt.alpha(crosshair.onTarget ? colors.edge : colors.accent, 0.85)
+
+                            Behavior on x {
+                                NumberAnimation {
+                                    duration: 160
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            // What it is on.
+            Text {
+                anchors.top: parent.bottom
+                anchors.topMargin: 2
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: crosshair.onTarget
+                text: scene.hoverName
+                color: "#ffffff"
+                style: Text.Outline
+                styleColor: Qt.rgba(0, 0, 0, 0.8)
+                font.family: Theme.fontFamily
+                font.pixelSize: 13
+            }
+        }
+
         Text {
             z: 1
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             anchors.margins: 28
             horizontalAlignment: Text.AlignRight
-            text: "W A S D  fly      drag  look      Shift  faster      Space / C  up / down\nclick  choose      Enter  go into folder      click twice / O  open file      Backspace  folder above      Home  start      Esc  leave"
+            text: "W A S D  fly      " + (scene.mouseLook ? "mouse" : "drag") + "  look      Shift  faster      Space / C  up / down\nclick  choose      Enter or fly in  go into folder      click twice / O  open file      Backspace  folder above      Home  start      Esc  leave"
             color: Qt.rgba(1, 1, 1, 0.55)
             font.family: Theme.fontFamily
             font.pixelSize: 12
