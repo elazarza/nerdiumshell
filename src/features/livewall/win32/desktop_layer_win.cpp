@@ -86,6 +86,16 @@ HWND desktopParent() {
   return workers.empty() ? nullptr : workers.front();
 }
 
+// Windows 11 24H2 and later: Progman holds the icon host (SHELLDLL_DefView, a layered child drawn
+// with transparency over its siblings) and, below it, the wallpaper painter when there is one.
+// Returns that icon host, or null in the older arrangement.
+HWND layeredIconHost(HWND progman) {
+  if (!progman || !usableParent(progman)) return nullptr;
+  HWND view = FindWindowExW(progman, nullptr, L"SHELLDLL_DefView", nullptr);
+  if (!view || !(GetWindowLongPtrW(view, GWL_EXSTYLE) & WS_EX_LAYERED)) return nullptr;
+  return view;
+}
+
 // The shell's own windows span the whole desktop; counting them as covering gets it backwards
 // (clicking the desktop would pause every screen).
 bool isDesktopWindow(HWND hwnd) {
@@ -141,19 +151,25 @@ class Win32DesktopLayer final : public DesktopLayer {
     MONITORINFO info{};
     info.cbSize = sizeof(info);
     if (!GetMonitorInfoW(reinterpret_cast<HMONITOR>(monitor), &info)) return false;
-    HWND parent = desktopParent();
+    // Where Progman holds the icon host itself, the window goes right below that: above the
+    // wallpaper painter, which Explorer creates, hides and destroys as it likes (it took a window
+    // parented into it along), and in the same place when there is no painter at all.
+    HWND progman = FindWindowW(L"Progman", nullptr);
+    HWND iconHost = layeredIconHost(progman);
+    HWND parent = iconHost ? progman : desktopParent();
     if (!parent) {
       qWarning() << "livewall: no usable WorkerW; the live wallpaper cannot be shown";
       return false;
     }
-    // A child of the WorkerW, at the monitor's place in its client area.
+    // A child of the parent, at the monitor's place in its client area.
     LONG_PTR style = GetWindowLongPtrW(child, GWL_STYLE);
     style = (style & ~static_cast<LONG_PTR>(WS_POPUP | WS_CAPTION | WS_THICKFRAME)) | WS_CHILD;
     SetWindowLongPtrW(child, GWL_STYLE, style);
     SetParent(child, parent);
     POINT origin{info.rcMonitor.left, info.rcMonitor.top};
     ScreenToClient(parent, &origin);
-    SetWindowPos(child, HWND_TOP, origin.x, origin.y, info.rcMonitor.right - info.rcMonitor.left,
+    SetWindowPos(child, iconHost ? iconHost : HWND_TOP, origin.x, origin.y,
+                 info.rcMonitor.right - info.rcMonitor.left,
                  info.rcMonitor.bottom - info.rcMonitor.top,
                  SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_FRAMECHANGED);
     parents_[window] = parent;
@@ -174,8 +190,27 @@ class Win32DesktopLayer final : public DesktopLayer {
     const auto found = parents_.find(window);
     if (found == parents_.end()) return false;
     HWND parent = found->second;
-    return IsWindow(parent) && GetParent(toHwnd(window)) == parent && usableParent(parent);
+    HWND child = toHwnd(window);
+    if (!IsWindow(child) || !IsWindow(parent) || GetParent(child) != parent ||
+        !usableParent(parent) || !IsWindowVisible(child)) {
+      return false;
+    }
+    wchar_t name[16] = {};
+    GetClassNameW(parent, name, 16);
+    if (wcscmp(name, L"Progman") != 0) return true;
+    // In Progman: still below the icon host, with no painter (or anything else of Explorer's)
+    // put between them, which would cover it. Our own windows for other screens may be there.
+    HWND iconHost = layeredIconHost(parent);
+    if (!iconHost) return false;
+    for (HWND above = GetWindow(child, GW_HWNDPREV); above; above = GetWindow(above, GW_HWNDPREV)) {
+      if (above == iconHost) return true;
+      if (parents_.count(reinterpret_cast<std::uintptr_t>(above)) == 0 && IsWindowVisible(above))
+        return false;
+    }
+    return false;
   }
+
+  bool exists(std::uintptr_t window) const override { return IsWindow(toHwnd(window)) != FALSE; }
 
   std::uintptr_t monitorOf(std::uintptr_t window) const override {
     return reinterpret_cast<std::uintptr_t>(

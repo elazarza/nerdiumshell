@@ -1,6 +1,7 @@
 #include "features/livewall/qml/live_wall_service.h"
 
 #include <QDebug>
+#include <QPointer>
 #include <QQmlEngine>
 #include <QWindow>
 
@@ -112,11 +113,29 @@ QString LiveWall::mediaKind(const QString& path) const { return waku::livewall::
 
 void LiveWall::reattachAll() {
   if (!layer_) return;
+  std::vector<QPointer<QWindow>> gone;
   for (auto& [window, entry] : entries_) {
     if (!entry.window) continue;
+    if (!layer_->exists(static_cast<std::uintptr_t>(entry.window->winId()))) {
+      gone.push_back(entry.window);
+      continue;
+    }
     entry.monitor = monitorOf(entry.window);
     if (entry.monitor)
       layer_->attach(static_cast<std::uintptr_t>(entry.window->winId()), entry.monitor);
+  }
+  // Explorer destroyed these along with the WorkerW they were in. Hidden and shown again they get
+  // a new native window, and whoever shows them (DesktopWindow) attaches that. Not from here:
+  // hiding one takes it out of entries_.
+  for (const QPointer<QWindow>& window : gone) {
+    QMetaObject::invokeMethod(
+        this,
+        [window] {
+          if (!window) return;
+          window->destroy();
+          window->setVisible(true);
+        },
+        Qt::QueuedConnection);
   }
   bump();
 }

@@ -15,21 +15,28 @@ namespace waku::livewall {
 // splits the desktop into a wallpaper painter (a WorkerW) and the icon host (SHELLDLL_DefView). A
 // window parented into that WorkerW draws above the wallpaper and below the desktop icons. Of the
 // WorkerW windows alive only one paints; the others are hidden leftovers that take child windows
-// which never draw, so a parent must be visible and span the whole virtual screen. Progman itself
-// is no parent: the icon host spans the desktop above anything parented there.
+// which never draw, so a parent must be visible and span the whole virtual screen.
+//
+// Windows 11 24H2 and later keep the icon host in Progman itself, as a layered child drawn over
+// its siblings, with the painter WorkerW (when there is one: Explorer makes and destroys it as it
+// likes, a window parented into it included) below. There the window is parented into Progman,
+// right below the icon host.
 class DesktopLayer {
  public:
   virtual ~DesktopLayer() = default;
 
-  // Parents a top-level window (its native handle) into the painting WorkerW over the monitor
-  // `monitor` (an HMONITOR) and shows it there, in the monitor's full bounds. False when no usable
-  // WorkerW was found.
+  // Parents a top-level window (its native handle) into the desktop layer over the monitor
+  // `monitor` (an HMONITOR) and shows it there, in the monitor's full bounds. False when the
+  // desktop has no place for it.
   virtual bool attach(std::uintptr_t window, std::uintptr_t monitor) = 0;
   // Gives the window back to the desktop (top level again, hidden).
   virtual void detach(std::uintptr_t window) = 0;
   // The WorkerW a window is in still exists (Explorer restarting destroys it with its children's
   // placement); false asks for attach() again.
   virtual bool attached(std::uintptr_t window) const = 0;
+  // The native window still exists. Explorer destroying the WorkerW a window was in destroys the
+  // window too; it then has to be made again before attach().
+  virtual bool exists(std::uintptr_t /*window*/) const { return true; }
 
   // The monitor (HMONITOR) a window is on, the nearest one when it straddles.
   virtual std::uintptr_t monitorOf(std::uintptr_t window) const = 0;
